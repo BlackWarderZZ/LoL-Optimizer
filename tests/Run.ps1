@@ -23,6 +23,12 @@ try {
     if ($LASTEXITCODE) { throw "滤镜回归失败" }
     $exe = (Resolve-Path -LiteralPath $Binary).Path
     (Get-FileHash $exe).Hash
+    foreach ($test in 'SideTest','LatencyTest') {
+        & $compiler -nologo -platform:x64 "-out:$dir\$test.exe" "tests\$test.cs"
+        if ($LASTEXITCODE) { throw "$test 编译失败" }
+        & "$dir\$test.exe" $exe $Game
+        if ($LASTEXITCODE) { throw "$test 失败" }
+    }
     if ($PanelOnly) {
         & $compiler -nologo -platform:x64 "-out:$dir\Panel.exe" tests\Panel.cs
         if ($LASTEXITCODE) { throw "面板测试编译失败" }
@@ -43,7 +49,7 @@ try {
     if ($LASTEXITCODE) { throw 'EXE 回归失败' }
 } finally {
     Pop-Location
-    foreach ($name in 'Checks.exe','Regression.exe','Panel.exe','CrossRecordingTest.exe','FilterChannelTest.exe') {
+    foreach ($name in 'Checks.exe','Regression.exe','Panel.exe','CrossRecordingTest.exe','FilterChannelTest.exe','SideTest.exe','LatencyTest.exe') {
         $file = Join-Path $dir $name
         if (Test-Path -LiteralPath $file) { Remove-Item -LiteralPath $file }
     }

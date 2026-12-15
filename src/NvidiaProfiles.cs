@@ -23,6 +23,23 @@ internal sealed class NvidiaProfiles : IDisposable
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int ReadSetting(IntPtr session, IntPtr profile, uint id, IntPtr data);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int DeleteSetting(IntPtr session, IntPtr profile, uint id);
 
+    // The documented calls report driver-internal settings, such as the low latency fields, as missing.
+    // NVIDIA's own tools use a second set that returns every setting; older drivers may not have it.
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int ReadAnySetting(IntPtr session, IntPtr profile, uint id, IntPtr data, ref uint reserved);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int WriteAnySetting(IntPtr session, IntPtr profile, IntPtr data, uint reserved1, uint reserved2);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int FileCall(IntPtr session, IntPtr path);
+    private const uint ReadAny=0xea99498d, WriteAny=0x8a2cf5f5, DeleteAny=0xd20d29df;
+    internal static readonly bool SeesInternal=Available(ReadAny) && Available(WriteAny) && Available(DeleteAny);
+    // Tests point this at an exported copy, so that nothing reaches the real driver settings.
+    internal static string StoreFile;
+
+    private static bool Available(uint id)
+    {
+        try { return Query(id)!=IntPtr.Zero; }
+        catch(DllNotFoundException) { return false; }
+        catch(EntryPointNotFoundException) { return false; }
+    }
+
     private static T Api<T>(uint id) where T : class
     {
         var p=Query(id);
@@ -39,8 +56,20 @@ internal sealed class NvidiaProfiles : IDisposable
     {
         Check(Api<Init>(0x0150e828)());
         Check(Api<Create>(0x0694d52e)(out session));
-        try { Check(Api<SessionCall>(0x375dbd6b)(session)); }
+        try { if(StoreFile==null)Check(Api<SessionCall>(0x375dbd6b)(session)); else UseFile(0xd3ede889); }
         catch { Dispose(); throw; }
+    }
+
+    private void UseFile(uint call)
+    {
+        IntPtr path=Marshal.AllocHGlobal(UnicodeBytes);
+        try
+        {
+            Marshal.Copy(new byte[UnicodeBytes],0,path,UnicodeBytes);
+            Marshal.Copy(StoreFile.ToCharArray(),0,path,StoreFile.Length);
+            Check(Api<FileCall>(call)(session,path));
+        }
+        finally {Marshal.FreeHGlobal(path);}
     }
 
     private static IntPtr Buffer(int size,int version)
@@ -98,7 +127,9 @@ internal sealed class NvidiaProfiles : IDisposable
         IntPtr buffer=Buffer(SettingSize,1);
         try
         {
-            int code=Api<ReadSetting>(0x73bf8338)(session,profile.Handle,id,buffer);
+            uint reserved=0;
+            int code=SeesInternal ? Api<ReadAnySetting>(ReadAny)(session,profile.Handle,id,buffer,ref reserved) :
+                Api<ReadSetting>(0x73bf8338)(session,profile.Handle,id,buffer);
             if(code==-160)return new DriverValue();
             Check(code);
             if(Marshal.ReadInt32(buffer,SettingType)!=0)throw new InvalidDataException("NVIDIA 设置类型不匹配。");
@@ -125,15 +156,19 @@ internal sealed class NvidiaProfiles : IDisposable
             {
                 Marshal.WriteInt32(buffer,SettingId,(int)id);
                 Marshal.WriteInt32(buffer,CurrentValue,value.Value);
-                Check(Api<ProfileCall>(0x577dd202)(session,profile.Handle,buffer));
+                Check(SeesInternal ? Api<WriteAnySetting>(WriteAny)(session,profile.Handle,buffer,0,0) :
+                    Api<ProfileCall>(0x577dd202)(session,profile.Handle,buffer));
             }
             finally {Marshal.FreeHGlobal(buffer);}
         }
         else if(ReadValue(profile,id).Custom.HasValue)
-            Check(Api<DeleteSetting>(0xe4a26362)(session,profile.Handle,id));
+            Check(Api<DeleteSetting>(SeesInternal ? DeleteAny : 0xe4a26362)(session,profile.Handle,id));
     }
 
-    internal void Save() { Check(Api<SessionCall>(0xfcbc7e14)(session)); }
+    internal void Save()
+    {
+        if(StoreFile==null)Check(Api<SessionCall>(0xfcbc7e14)(session)); else UseFile(0x2be25df8);
+    }
 
     internal void Write(Profile profile,int? fps)
     {

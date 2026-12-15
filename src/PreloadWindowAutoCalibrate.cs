@@ -11,9 +11,9 @@ using System.Windows.Forms;
 [assembly: AssemblyTitle("LoL Optimizer")]
 [assembly: AssemblyProduct("LoL Optimizer")]
 [assembly: AssemblyCopyright("GPL-3.0")]
-[assembly: AssemblyFileVersion("1.0.5.0")]
+[assembly: AssemblyFileVersion("1.1.0.0")]
 [assembly: AssemblyDescription("英雄联盟资源预读与出帧线程优化")]
-[assembly: AssemblyVersion("1.0.5.0")]
+[assembly: AssemblyVersion("1.1.0.0")]
 
 internal static class PreloadProgram
 {
@@ -154,7 +154,7 @@ internal sealed partial class PreloadWindow : Form
         SetAffinityStatus("绑定已关闭。");
         SetPreloadStatus("正在准备…", null);
 
-        tray = new MinimizeToTray(this, RetryWebInterface);
+        tray = new MinimizeToTray(this, new TrayMenu(TrayLogo(), ReadTrayState, TrayCommand));
 #if TEST
         string settingsPath = Path.Combine(Environment.CurrentDirectory, @"work\affinity-preferences-test\affinity.ini");
 #else
@@ -734,6 +734,8 @@ internal sealed partial class PreloadWindow : Form
         {
             liveTimer.Dispose();
             revealTimer.Dispose();
+            releaseTimer.Dispose();
+            idleTimer.Dispose();
             webStartupTimer.Dispose();
             tray.Dispose();
             timer.Dispose();

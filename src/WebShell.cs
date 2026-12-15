@@ -20,7 +20,7 @@ using Microsoft.Web.WebView2.WinForms;
 // and changes them through the handlers below, so preload and binding logic are untouched.
 internal sealed partial class PreloadWindow
 {
-    internal const string Version = "1.0.5";
+    internal const string Version = "1.1.0";
     internal static readonly string DataDir = ResolveDataDir();
     internal static readonly List<string> WebLog = new List<string>();
 
@@ -68,11 +68,18 @@ internal sealed partial class PreloadWindow
         ui = UiSettings.Load(uiFile);
         // A new install has nothing to compare with; only an update shows what changed.
         if (firstRun) ui.SeenVersion = Version;
-        Color canvas = ui.IsDark ? Color.FromArgb(10, 12, 17) : Color.FromArgb(243, 245, 249);
+        Color canvas = ui.IsDark ? Color.FromArgb(12, 18, 17) : Color.FromArgb(234, 239, 237);
         BackColor = canvas;
         BuildWebStatus();
 
-        Load += async delegate { await StartWeb(); };
+        startHidden = ui.TrayOnStartup && Environment.GetCommandLineArgs().Contains("--startup");
+        // A start in the tray needs no page at all; it is built when the window is first opened.
+        Load += async delegate { if (!startHidden) await StartWeb(); };
+        VisibleChanged += delegate { PageFollowsWindow(); };
+        releaseTimer.Tick += delegate { ReleasePage(); };
+        idleTimer.Tick += delegate { idleTimer.Stop(); SetPageMemory(true); };
+        Deactivate += delegate { idleTimer.Stop(); idleTimer.Start(); };
+        Activated += delegate { idleTimer.Stop(); SetPageMemory(false); };
         Shown += delegate
         {
             System.Threading.ThreadPool.QueueUserWorkItem(delegate
@@ -82,17 +89,52 @@ internal sealed partial class PreloadWindow
             });
         };
         // Only the sign-in task may start hidden. Opening the program by hand always shows the window.
-        Shown += delegate { if (ui.TrayOnStartup && Environment.GetCommandLineArgs().Contains("--startup")) BeginInvoke(new Action(delegate { tray.HideToTray(); })); };
+        Shown += delegate { if (startHidden) BeginInvoke(new Action(delegate { startHidden = false; tray.HideToTray(); })); };
         // The window stays cloaked until the first page is drawn; a slow start shows the loading text instead.
         revealTimer.Tick += delegate { Reveal(); };
         Shown += delegate { if (!revealed) revealTimer.Start(); };
         Activated += delegate { if (page == 3 || page == 4 || page == 8) RefreshPage(page); };
-        liveTimer.Tick += delegate { TrackActiveClient(); WatchFilterChannel(); if (page == 8 && Visible) RefreshLiveNvidia(); };
+        liveTimer.Tick += delegate { TrackActiveClient(); WatchFilterChannel(); WatchSide(); if (page == 8 && Visible) RefreshLiveNvidia(); };
         Shown += delegate { TrackActiveClient(); liveTimer.Start(); };
     }
 
     private bool revealed;
     private readonly System.Windows.Forms.Timer revealTimer = new System.Windows.Forms.Timer { Interval = 2500 };
+
+    private bool startHidden;
+    private readonly System.Windows.Forms.Timer idleTimer = new System.Windows.Forms.Timer { Interval = 8000 };
+    private readonly System.Windows.Forms.Timer releaseTimer = new System.Windows.Forms.Timer { Interval = 20000 };
+
+    // The page is most of this program's memory and is useless in the tray, which is where it sits during a match.
+    // Preloading, thread binding and monitoring all live in this class and keep running without it.
+    private async void PageFollowsWindow()
+    {
+        if (IsDisposed || Disposing) return;
+        releaseTimer.Stop();
+        if (!Visible) { releaseTimer.Start(); return; }
+        if (web != null || startHidden || !IsHandleCreated) return;
+        revealed = false;
+        DarkDwmHelper.Cloak(Handle, true);
+        revealTimer.Start();
+        await StartWeb();
+    }
+
+    private void ReleasePage()
+    {
+        // Work that reports to the page finishes first; the timer tries again.
+        if (Visible || IsDisposed || updateBusy || probeRunning || liveNvidiaChanging) return;
+        releaseTimer.Stop();
+        revealTimer.Stop();
+        webStartupTimer.Stop();
+        webReady = false;
+        pendingToasts.Clear();
+        var view = web;
+        web = null;
+        if (view == null) return;
+        Controls.Remove(view);
+        view.Dispose();
+        GC.Collect();
+    }
 
     private void Reveal()
     {
@@ -120,11 +162,11 @@ internal sealed partial class PreloadWindow
         webRetry = new Button
         {
             Name = "retryWebInterface", Text = "重新加载界面", Anchor = AnchorStyles.None, AutoSize = true, Visible = false,
-            FlatStyle = FlatStyle.Flat, BackColor = Color.FromArgb(37, 99, 235), ForeColor = Color.White, Cursor = Cursors.Hand,
+            FlatStyle = FlatStyle.Flat, BackColor = Color.FromArgb(12, 107, 88), ForeColor = Color.White, Cursor = Cursors.Hand,
             Font = new Font("Microsoft YaHei UI", 9.5F), Padding = new Padding(S(14), S(5), S(14), S(5)), UseVisualStyleBackColor = false
         };
         webRetry.FlatAppearance.BorderSize = 0;
-        webRetry.FlatAppearance.MouseOverBackColor = Color.FromArgb(29, 78, 216);
+        webRetry.FlatAppearance.MouseOverBackColor = Color.FromArgb(10, 90, 74);
         webRetry.Click += delegate { RetryWebInterface(); };
         webStatus.Controls.Add(webStatusText, 0, 1);
         webStatus.Controls.Add(webRetry, 0, 2);
@@ -134,6 +176,31 @@ internal sealed partial class PreloadWindow
     }
 
     private async void RetryWebInterface() { await StartWeb(); }
+
+    // The page is one local document, so the parts of the browser that serve web sites are left out.
+    private const string BrowserSwitches = "--enable-features=NetworkServiceInProcess2 " +
+        "--disable-features=SpareRendererForSitePerProcess,msSmartScreenProtection,OptimizationHints,MediaRouter " +
+        "--disable-background-networking --disable-component-update --disable-domain-reliability --disable-sync --disable-extensions --no-pings";
+
+    // The home page has just built its 3D model: let the browser hand back what that took, then carry on as usual.
+    private async void Settle()
+    {
+        await Task.Delay(1500);
+        SetPageMemory(true);
+        await Task.Delay(400);
+        if (ActiveForm == this) SetPageMemory(false);
+    }
+
+    // Behind another window, most of the page's memory is given back. It returns by itself as the page is used again.
+    private void SetPageMemory(bool low)
+    {
+        try
+        {
+            if (webReady && web != null && web.CoreWebView2 != null)
+                web.CoreWebView2.MemoryUsageTargetLevel = low ? CoreWebView2MemoryUsageTargetLevel.Low : CoreWebView2MemoryUsageTargetLevel.Normal;
+        }
+        catch (Exception ex) { WebLog.Add("memory: " + ex.Message); }
+    }
 
     private async Task StartWeb()
     {
@@ -159,7 +226,7 @@ internal sealed partial class PreloadWindow
             web = view;
             Controls.Add(view);
             webStatus.BringToFront();
-            var env = await CoreWebView2Environment.CreateAsync(null, Path.Combine(DataDir, "WebView2"));
+            var env = await CoreWebView2Environment.CreateAsync(null, Path.Combine(DataDir, "WebView2"), new CoreWebView2EnvironmentOptions(BrowserSwitches));
             if (IsDisposed || !ReferenceEquals(web, view)) return;
             await view.EnsureCoreWebView2Async(env);
             if (IsDisposed || !ReferenceEquals(web, view)) return;
@@ -328,6 +395,100 @@ internal sealed partial class PreloadWindow
 
     private void SyncSide() { Push(); }
 
+    private Image TrayLogo()
+    {
+        try { return LoadBrandImage(); }
+        catch (Exception) { return null; }
+    }
+
+    private TrayState ReadTrayState()
+    {
+        Color dot = status.DotColor;
+        return new TrayState
+        {
+            Status = TrayText(), Dot = dot == ThemePalette.AccentCyan ? Color.FromArgb(37, 140, 235) : dot,
+            Running = running != null, CanStart = start.Enabled, CanStop = stop.Enabled,
+            Automatic = automatic.Checked, AutomaticEnabled = automatic.Enabled, Bind = bindThread.Checked, BindEnabled = bindThread.Enabled,
+            Map = maps.SelectedIndex, MapEnabled = maps.Enabled, CloseToTray = ui.CloseToTray, Theme = ui.Theme == "dark" ? 1 : ui.Theme == "system" ? 2 : 0, Startup = startupState,
+            Dark = ui.IsDark, Accent = ui.Accent, Language = ui.Language
+        };
+    }
+
+    private string startupState;
+    private bool startupBusy;
+
+    // Asking the task scheduler takes a moment, so the menu opens first and the switch follows.
+    private void ReadStartup(bool change, bool value)
+    {
+        if (startupBusy) return;
+        startupBusy = true;
+        System.Threading.Tasks.Task.Run(delegate
+        {
+            string state = "unknown", problem = null;
+            try { if (change) StartupTask.Change(value); }
+            catch (Exception ex) { problem = ex.Message; }
+            try { state = StartupTask.State(); }
+            catch (Exception) { }
+            try
+            {
+                BeginInvoke(new Action(delegate
+                {
+                    startupState = state; startupBusy = false;
+                    if (!change) return;
+                    if (problem != null) Notify("无法更改开机自启：" + problem, true);
+                    PostStartup();
+                }));
+            }
+            catch (InvalidOperationException) { }
+        });
+    }
+
+    private void SetUi(string key, object value)
+    {
+        ui.Set(key, value);
+        try { ui.Save(); }
+        catch (Exception ex) { Notify("无法保存界面设置：" + ex.Message, true); }
+        var m = Msg("uiSaved");
+        m["ui"] = ui.ToDictionary();
+        Post(m);
+    }
+
+    private string TrayText()
+    {
+        int i = Array.IndexOf(new[] { "zh", "zh-Hant", "ja", "en" }, ui.Language);
+        if (i < 0) i = 0;
+        if (running != null) return new[] { "正在预读 ", "正在預讀 ", "先読み中 ", "Preloading " }[i] + progressBar.Value + "%";
+        string tone = Tone(status.DotColor);
+        if (tone == "warn") return new[] { "需要注意，打开窗口查看", "需要注意，開啟視窗查看", "確認が必要です", "Needs attention" }[i];
+        return automatic.Checked ? new[] { "等你开局", "等你開局", "試合を待っています", "Waiting for your match" }[i] :
+            new[] { "自动预读已关闭", "自動預讀已關閉", "自動先読みはオフ", "Automatic preload is off" }[i];
+    }
+
+    private void TrayCommand(string id)
+    {
+        switch (id)
+        {
+            case "open": tray.Restore(); break;
+            case "start": if (start.Enabled) BeginPreload(0); break;
+            case "stop": if (stop.Enabled) StopPreload(); break;
+            case "automatic": if (automatic.Enabled) automatic.Checked = !automatic.Checked; break;
+            case "bind": if (bindThread.Enabled) bindThread.Checked = !bindThread.Checked; break;
+            case "menu": ReadStartup(false, false); break;
+            case "map:0": case "map:1": case "map:2": if (maps.Enabled) maps.SelectedIndex = id[4] - '0'; break;
+            case "startup": if (!startupBusy) { bool on = startupState != "on"; startupState = on ? "on" : "off"; ReadStartup(true, on); } break;
+            case "closeToTray": SetUi("closeToTray", !ui.CloseToTray); break;
+            case "theme:0": SetUi("theme", "light"); break;
+            case "theme:1": SetUi("theme", "dark"); break;
+            case "theme:2": SetUi("theme", "system"); break;
+            case "settings": tray.Restore(); ShowPage(6); break;
+            case "update": tray.Restore(); ShowPage(6); CheckUpdate(true); break;
+            case "reload": tray.Restore(); RetryWebInterface(); break;
+            case "taskbar": System.Diagnostics.Process.Start("ms-settings:taskbar"); break;
+            case "exit": Close(); break;
+        }
+        Push();
+    }
+
     private static string Tone(Color c)
     {
         if (c == ThemePalette.StatusGreen) return "ok";
@@ -387,7 +548,14 @@ internal sealed partial class PreloadWindow
 
     private void Notify(string text, bool warn)
     {
-        if (!webReady) { pendingToasts.Add(new object[] { text, warn }); return; }
+        if (!webReady)
+        {
+            // Nobody sees these in the tray; keep only the latest few for the next time the window opens.
+            pendingToasts.RemoveAll(t => (string)t[0] == text);
+            pendingToasts.Add(new object[] { text, warn });
+            if (pendingToasts.Count > 3) pendingToasts.RemoveAt(0);
+            return;
+        }
         var m = Msg("toast");
         m["text"] = text;
         m["warn"] = warn;
@@ -409,7 +577,7 @@ internal sealed partial class PreloadWindow
         if (!webReady) return;
         if (index == 3) PostSystem();
         if (index == 7) PostGraphicsPreset();
-        if (index == 3 || index == 8) PostAdvanced();
+        if (index == 3 || index == 7 || index == 8) PostAdvanced();
         if (index == 4 || index == 8) RefreshTools();
         if (index == 1 || index == 6) ReportClients();
         if (index == 6) PostStartup();
@@ -529,6 +697,7 @@ internal sealed partial class PreloadWindow
                 if (page != 0 && page != 5) RefreshReview();
                 PostSelfCheck(false);
                 if (ui.AutoUpdate && Updater.Feed != null && ui.DueForCheck()) CheckUpdate(false);
+                else if (lastUpdate != null) Post(lastUpdate);
                 else PostUpdate(Updater.Feed == null ? "unconfigured" : "idle", null);
                 break;
             case "uiRendered":
@@ -606,6 +775,7 @@ internal sealed partial class PreloadWindow
             case "recalibrate":
                 HandleRecalibrate();
                 break;
+            case "settle": Settle(); break;
             case "advanced": PostAdvanced(); break;
             case "liveNvidia": RefreshLiveNvidia(); break;
             case "liveNvidiaChange":
@@ -1174,8 +1344,12 @@ internal sealed partial class PreloadWindow
             m["size"] = release.Size;
         }
         if (extra != null) foreach (var kv in extra) m[kv.Key] = kv.Value;
+        lastUpdate = m;
         Post(m);
     }
+
+    // A rebuilt page picks up where the last one was, for example a finished download.
+    private Dictionary<string, object> lastUpdate;
 
     private async void CheckUpdate(bool manual)
     {
@@ -1245,17 +1419,46 @@ internal sealed partial class PreloadWindow
 
     // ---------- review page ----------
 
+    // While a match runs, its log names the map and the side within a few seconds of the loading screen.
+    private string sceneMatch = "";
+    private int sceneReads;
+    private void WatchSide()
+    {
+        if (!webReady || page != 0 || !Visible) return;
+        string game = "";
+        try
+        {
+            int pid = MatchResources.FindCurrentProcess(directory.Text);
+            if (pid != 0) game = MatchResources.ProcessKey(pid, directory.Text);
+        }
+        catch (System.ComponentModel.Win32Exception) { }
+        catch (InvalidOperationException) { }
+        if (game != sceneMatch) { sceneMatch = game; sceneReads = game == "" ? 1 : 12; }
+        if (sceneReads > 0 && !reviewLoading) { sceneReads--; RefreshReview(); }
+    }
+
     private async void RefreshReview()
     {
         if (!webReady || reviewLoading) return;
         reviewLoading = true;
         string game = directory.Text;
-        try { Post(await Task.Run(() => ReviewData(game))); }
+        bool live = sceneMatch != "";
+        DateTime started = live ? MatchStart(sceneMatch) : DateTime.MaxValue;
+        try { Post(await Task.Run(() => ReviewSince(game, started))); }
         catch (Exception ex) { WebLog.Add("review: " + ex.Message); }
         finally { reviewLoading = false; }
     }
 
-    internal static Dictionary<string, object> ReviewData(string game)
+    // ProcessKey is "pid:start time in UTC ticks".
+    private static DateTime MatchStart(string key)
+    {
+        long ticks;
+        return Int64.TryParse(key.Substring(key.IndexOf(':') + 1), out ticks) ? new DateTime(ticks, DateTimeKind.Utc).ToLocalTime() : DateTime.MaxValue;
+    }
+
+    internal static Dictionary<string, object> ReviewData(string game) { return ReviewSince(game, DateTime.MaxValue); }
+
+    internal static Dictionary<string, object> ReviewSince(string game, DateTime liveSince)
     {
         var m = Msg("review");
         m["display"] = MatchLogs.Display();
@@ -1264,8 +1467,11 @@ internal sealed partial class PreloadWindow
         catch (Exception) { matches = new List<MatchLogs.Match>(); }
         m["matches"] = matches.Select(x => new Dictionary<string, object>
         {
-            { "when", x.Start.ToString("yyyy-MM-dd HH:mm") }, { "avg", x.Average }, { "max", x.Max }, { "focus", x.FocusLost }
+            { "when", x.Start.ToString("yyyy-MM-dd HH:mm") }, { "avg", x.Average }, { "max", x.Max }, { "focus", x.FocusLost },
+            { "side", x.Side }, { "map", x.Map }
         }).ToList();
+        // The folder of the running match is created right after its process starts.
+        m["live"] = matches.Count != 0 && liveSince != DateTime.MaxValue && matches[0].Start >= liveSince.AddSeconds(-2);
         return m;
     }
 }
@@ -1273,7 +1479,7 @@ internal sealed partial class PreloadWindow
 // Look-and-feel preferences of the page, kept apart from the preload settings in affinity.ini.
 internal sealed class UiSettings
 {
-    private static readonly string[] Accents = { "aurora", "violet", "emerald", "ember", "rose", "ice" };
+    private static readonly string[] Accents = { "aurora", "sea", "violet", "emerald", "ember", "rose", "ice" };
     private string path;
     internal string Accent = "aurora", Motion = "full", Theme = "light", LastCheck = "", SeenVersion = "";
     internal string Language = "zh";

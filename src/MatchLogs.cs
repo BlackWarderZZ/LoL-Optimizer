@@ -4,6 +4,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
+using System.Text.RegularExpressions;
 
 // Read-only facts for the overview and review pages: primary display mode and r3dlog summaries.
 internal static class MatchLogs
@@ -13,6 +14,10 @@ internal static class MatchLogs
         internal DateTime Start;
         internal double? Average, Max;
         internal int FocusLost;
+        // "blue" or "red", "rift" or "aram"; null when the log does not say.
+        internal string Side, Map;
+        internal bool Replay;
+        internal readonly List<KeyValuePair<string, string>> Roster = new List<KeyValuePair<string, string>>();
     }
 
     // DEVMODEW display fields (Windows x64).
@@ -43,9 +48,9 @@ internal static class MatchLogs
         string dir = Path.Combine(game, @"Logs\GameLogs");
         if (!Directory.Exists(dir)) return list;
         DateTime stamp;
-        var folders = Directory.GetDirectories(dir)
+        List<string> folders = Directory.GetDirectories(dir)
             .Where(d => DateTime.TryParseExact(Path.GetFileName(d), "yyyy-MM-dd'T'HH-mm-ss", CultureInfo.InvariantCulture, DateTimeStyles.None, out stamp))
-            .OrderByDescending(d => d, StringComparer.Ordinal);
+            .OrderByDescending(d => d, StringComparer.Ordinal).ToList();
         // Keep looking past folders without a log (crashed or replay sessions) until `take` matches are found.
         foreach (string folder in folders)
         {
@@ -61,6 +66,7 @@ internal static class MatchLogs
                     string line;
                     while ((line = reader.ReadLine()) != null)
                     {
+                        ReadIdentity(line, match);
                         if (line.Contains("X3D: Focus Lost")) match.FocusLost++;
                         if (line.Contains("Average Frame Time:")) match.Average = Number(line);
                         if (line.Contains("Max Frame Time:")) match.Max = Number(line);
@@ -71,7 +77,63 @@ internal static class MatchLogs
             catch (UnauthorizedAccessException) { continue; }
             list.Add(match);
         }
+        FindOwnSide(list, folders);
         return list;
+    }
+
+    private static readonly Regex Player = new Regex(@"CONNECTION READY \| Team(Order|Chaos) \d+\) '([^']*)'( \*\*LOCAL\*\*)?.*?(?:TeamBuilderRole\((\w+)\)|$)", RegexOptions.Compiled);
+    // The user's own name, seen in a match they played. Replays do not mark it. Kept in memory only.
+    private static string ownName;
+
+    internal static void ReadIdentity(string line, Match match)
+    {
+        if (line.Contains("Replay filepath:")) match.Replay = true;
+        int at = line.IndexOf("mapskin = ", StringComparison.Ordinal);
+        if (at >= 0)
+        {
+            // Rift skins end in SRS ("Milkshake_SRS"); the Abyss ones do not ("Bloom").
+            string skin = line.Substring(at + 10).Trim();
+            if (skin.Length != 0) match.Map = skin.EndsWith("SRS", StringComparison.OrdinalIgnoreCase) || skin.StartsWith("SR", StringComparison.OrdinalIgnoreCase) ? "rift" : "aram";
+            return;
+        }
+        if (line.IndexOf("CONNECTION READY", StringComparison.Ordinal) < 0) return;
+        var player = Player.Match(line);
+        if (!player.Success) return;
+        string side = player.Groups[1].Value == "Order" ? "blue" : "red";
+        match.Roster.Add(new KeyValuePair<string, string>(player.Groups[2].Value, side));
+        // Lanes are only assigned on the Rift.
+        string role = player.Groups[4].Value;
+        if (role.Length != 0 && role != "NONE") match.Map = "rift";
+        if (player.Groups[3].Success) { match.Side = side; ownName = player.Groups[2].Value; }
+    }
+
+    private static void FindOwnSide(List<Match> matches, IEnumerable<string> older)
+    {
+        if (!matches.Any(m => m.Side == null && m.Roster.Count != 0)) return;
+        if (ownName == null)
+            foreach (string folder in older.Take(60))
+            {
+                try
+                {
+                    string log = Directory.GetFiles(folder, "*_r3dlog.txt").FirstOrDefault();
+                    if (log == null) continue;
+                    var match = new Match();
+                    using (var file = new FileStream(log, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+                    using (var reader = new StreamReader(file))
+                        for (int i = 0; i < 400; i++)
+                        {
+                            string line = reader.ReadLine();
+                            if (line == null) break;
+                            ReadIdentity(line, match);
+                        }
+                }
+                catch (IOException) { }
+                catch (UnauthorizedAccessException) { }
+                if (ownName != null) break;
+            }
+        if (ownName == null) return;
+        foreach (var match in matches.Where(m => m.Side == null))
+            match.Side = match.Roster.Where(p => p.Key == ownName).Select(p => p.Value).FirstOrDefault();
     }
 
     private static double? Number(string line)

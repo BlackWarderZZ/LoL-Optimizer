@@ -27,15 +27,11 @@ internal sealed partial class PreloadWindow
                 var p=LatencyProfile(nv,game,client,out scope);
                 if(p!=null)
                 {
-                    var modeValue=nv.ReadValue(p,LatencyIds[0]);
-                    var ultraValue=nv.ReadValue(p,LatencyIds[1]);
-                    var queueValue=nv.ReadValue(p,LatencyIds[2]);
-                    int mode=modeValue.Origin<0?-1:modeValue.Effective;
-                    int ultra=ultraValue.Origin<0?-1:ultraValue.Effective;
-                    int queue=queueValue.Origin<0?-1:queueValue.Effective;
-                    bool valid=RecognizedLatency(mode,ultra,queue);
-                    return new { mode, scope, support=valid && IsLolProfile(p), restore=File.Exists(LatencyFile(client,scope)), profile=p.Name,
-                        raw=mode+"/"+ultra+"/"+queue };
+                    var values=LatencyIds.Select(id=>nv.ReadValue(p,id)).ToArray();
+                    int[] raw=values.Select(v=>v.Origin<0?-1:v.Effective).ToArray();
+                    int mode=LatencyMode(raw[0],raw[1],raw[2]);
+                    return new { mode, scope, support=NvidiaProfiles.SeesInternal && IsLolProfile(p), restore=File.Exists(LatencyFile(client,scope)), profile=p.Name,
+                        raw=String.Join("/",raw) };
                 }
             }
         }
@@ -43,10 +39,12 @@ internal sealed partial class PreloadWindow
         return new {mode=-1,scope="missing",support=false,restore=false,profile="",raw=""};
     }
 
-    // The driver can inherit a one-frame queue limit even with Low Latency Mode off.
-    private static bool RecognizedLatency(int mode,int ultra,int queue)
+    // -1: the game has no setting of its own. -2: a combination NVIDIA's own pages do not write.
+    private static int LatencyMode(int mode,int ultra,int queue)
     {
-        return mode>=0 && mode<=2 && ultra==(mode==2?1:0) && (queue==1 || (mode==0 && queue==0));
+        if(mode<0 && ultra<=0)return -1;
+        bool known=mode>=0 && mode<=2 && Math.Max(ultra,0)==(mode==2?1:0) && (mode==0 || queue==1);
+        return known?mode:-2;
     }
 
     private static bool IsLolProfile(NvidiaProfiles.Profile p)
@@ -76,17 +74,17 @@ internal sealed partial class PreloadWindow
                 throw new InvalidOperationException("驱动配置范围已变化，请重新读取后再改。");
             string file=LatencyFile(client,scope);
             var current=LatencyIds.Select(id=>nv.ReadValue(profile,id)).ToArray();
-            int modeNow=current[0].Effective;
-            if(!undo && (current.Any(item=>item.Origin<0) || !RecognizedLatency(modeNow,current[1].Effective,current[2].Effective)))
-                throw new InvalidOperationException("驱动返回了未验证的低延迟组合，未写入。");
+            if(!NvidiaProfiles.SeesInternal)
+                throw new InvalidOperationException("当前驱动版本不支持在这里修改低延迟，请在 NVIDIA 设置里修改。");
             var before=current.Select(v=>v.Custom).ToArray();
             var saved=File.Exists(file)?File.ReadAllLines(file):null;
             var baseline=before;
             if(saved!=null)
             {
-                if(saved.Length!=4||saved[0]!=profile.Name||saved[1]!=profile.App||saved[3]!=EncodeLatency(before))
-                    throw new InvalidOperationException("驱动设置已被外部修改，未覆盖。");
-                baseline=DecodeLatency(saved[2]);
+                bool ours=saved.Length==4&&saved[0]==profile.Name&&saved[1]==profile.App&&saved[3]==EncodeLatency(before);
+                if(undo&&!ours)throw new InvalidOperationException("驱动设置已被外部修改，未覆盖。");
+                // Changed in NVIDIA's own settings since: that value is what a later restore should return to.
+                if(ours)baseline=DecodeLatency(saved[2]);
             }
             if(undo && saved==null)return;
             var next=undo?baseline:new int?[]{mode,mode==2?1:0,mode==0?0:1};

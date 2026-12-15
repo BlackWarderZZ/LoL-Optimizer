@@ -100,6 +100,10 @@ class WebSmoke
                 }
                 if (args.Contains("--settings"))
                 {
+                    // A home page style once hid these three, so check that each can really be clicked.
+                    var buttons = await Eval(web, "go(0);['winMin','winMax','winClose'].map(id=>{const b=$(id),r=b.getBoundingClientRect(),s=getComputedStyle(b.parentElement);return r.width>20&&r.right<=innerWidth&&r.right>innerWidth-140&&r.top<20&&s.opacity==='1'&&b.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))}).join()");
+                    if (buttons != "\"true,true,true\"") throw new Exception("Window buttons are not reachable: " + buttons);
+                    Console.WriteLine("PASS minimize, maximize and close are visible and clickable on the home page");
                     await CheckSettings(web, a, w);
                     result = 0;
                     return;
