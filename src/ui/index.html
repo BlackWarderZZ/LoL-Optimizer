@@ -117,7 +117,7 @@ svg.i { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-widt
 main { display: flex; flex-direction: column; min-width: 0; }
 .top { display: flex; align-items: center; height: 74px; padding: 0 12px 0 32px; flex: none; }
 .crumb h1 { font-size: 20px; font-weight: 650; letter-spacing: .2px; }
-.crumb p { font-size: 12px; color: var(--text-3); margin-top: 1px; }
+.crumb p { display: none; }
 .crumb > * { animation: fadeUp .35s var(--ease) both; }
 .win { margin-left: auto; display: flex; gap: 2px; align-self: flex-start; margin-top: 8px; }
 .win button { width: 42px; height: 32px; border-radius: 8px; display: grid; place-items: center; color: var(--text-3); transition: background .15s, color .15s; }
@@ -435,9 +435,12 @@ input[type="number"] { width: 76px; padding: 0 8px; text-align: right; font-vari
 .quick-card .sub-label { font-size: 12px; font-weight: 600; color: var(--text-2); display: flex; gap: 10px; align-items: center; padding: 12px 16px 10px; }
 .quick-card .sub-label small { font-weight: 400; color: var(--text-3); }
 #mouseHardware .note { margin-top: 8px; }
-.preset-hero .path { margin: -8px 0 14px; font-size: 12px; color: var(--text-3); }
+.hero .actions { flex-wrap: wrap; }
+.preset-hero .path { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; margin: -8px 0 14px; font-size: 12px; color: var(--text-3); }
 .preset-hero .hero-state .help { margin-left: 2px; }
 .row.dim { opacity: .55; }
+.recommend dd { color: var(--a-fg); font-weight: 650; }
+.row .txt > b .tag { margin-left: 2px; }
 .row.dim .ico { filter: grayscale(1); }
 .fold ul { margin: 0; padding: 10px 16px 12px 34px; color: var(--text-2); font-size: 12.5px; line-height: 1.8; }
 
@@ -576,7 +579,7 @@ input[type="number"] { width: 76px; padding: 0 8px; text-align: right; font-vari
 
   <main>
     <header class="top drag">
-      <div class="crumb" id="crumb"><h1 id="title"></h1><p id="sub"></p></div>
+      <div class="crumb" id="crumb"><h1 id="title"></h1><p id="sub" hidden></p></div>
       <div class="win">
         <button id="winMin" aria-label="最小化"><svg class="i"><use href="#i-min"/></svg></button>
         <button id="winMax" aria-label="最大化"><svg class="i"><use href="#i-window"/></svg></button><button id="winClose" class="x" aria-label="关闭"><svg class="i"><use href="#i-x"/></svg></button>
@@ -722,10 +725,15 @@ input[type="number"] { width: 76px; padding: 0 8px; text-align: right; font-vari
 
       <!-- 6 settings -->
       <section class="page" data-page="6">
+        <div class="label">本机自检</div>
+        <div class="rows">
+          <div class="row preset"><span class="ico"><svg class="i"><use href="#i-check"/></svg></span><div class="txt"><b>本机自检<i class="help" data-help="selfCheck"><svg class="i"><use href="#i-info"/></svg></i></b><span id="selfCheckStatus">正在自检…</span></div>
+            <div class="tail"><button class="btn" data-act="selfCheck"><svg class="i"><use href="#i-refresh"/></svg>重新自检</button></div></div>
+        </div>
         <div class="label">常规</div>
         <div class="rows">
           <div class="row"><span class="ico"><svg class="i"><use href="#i-globe"/></svg></span><div class="txt"><b>界面语言</b><span>切换本工具的界面语言。游戏语言请在客户端里设置。</span></div><div class="seg" id="segLang"></div></div>
-          <div class="row"><span class="ico"><svg class="i"><use href="#i-power"/></svg></span><div class="txt"><b>开机自启<i class="help" data-help="startup"><svg class="i"><use href="#i-info"/></svg></i></b><span id="startupState">登录 Windows 后在托盘启动。</span></div>
+          <div class="row"><span class="ico"><svg class="i"><use href="#i-power"/></svg></span><div class="txt"><b>开机自启<span class="tag ok">推荐开启</span><i class="help" data-help="startup"><svg class="i"><use href="#i-info"/></svg></i></b><span id="startupState">登录 Windows 后在托盘启动。</span></div>
             <button class="sw" role="switch" id="startupToggle" aria-label="开机自启" disabled></button></div>
           <div class="row"><span class="ico"><svg class="i"><use href="#i-tray"/></svg></span><div class="txt"><b>启动后最小化到托盘<i class="help" data-help="startMin"><svg class="i"><use href="#i-info"/></svg></i></b><span>打开程序时不弹出窗口，双击托盘图标打开。</span></div><button class="sw" role="switch" id="swStartMin"></button></div>
           <div class="row"><span class="ico"><svg class="i"><use href="#i-x"/></svg></span><div class="txt"><b>关闭按钮<i class="help" data-help="close"><svg class="i"><use href="#i-info"/></svg></i></b><span>缩到托盘时后台监测继续，自动预读与绑核照常工作。</span></div><div class="seg" id="segClose"></div></div>
@@ -744,8 +752,6 @@ input[type="number"] { width: 76px; padding: 0 8px; text-align: right; font-vari
             <div class="tail"><label for="clientChoice" class="unit">切换客户端</label>
               <select id="clientChoice" aria-describedby="clientCandidate"><option value="cn">国服 WeGame</option><option value="riot">国际服 Riot</option></select>
               <button class="btn" id="clientApply" disabled>切换</button><button class="btn ghost" id="clientScan" data-help="clientScan"><svg class="i"><use href="#i-refresh"/></svg>重新检测</button></div></div>
-          <div class="row capability"><span class="ico"><svg class="i"><use href="#i-check"/></svg></span><div class="txt"><b>本机自检<i class="help" data-help="selfCheck"><svg class="i"><use href="#i-info"/></svg></i></b><span id="selfCheckStatus">正在自检…</span></div>
-            <div class="tail"><button class="btn" data-act="selfCheck"><svg class="i"><use href="#i-refresh"/></svg>重新自检</button></div></div>
         </div>
         <div class="label">更新</div>
         <div class="rows">
@@ -793,7 +799,7 @@ input[type="number"] { width: 76px; padding: 0 8px; text-align: right; font-vari
             <div class="path mono" id="presetTargetPath">正在检测客户端…</div>
             <div class="actions">
               <button class="btn big pri" id="applyGraphicsPreset" disabled><svg class="i"><use href="#i-sparkle"/></svg>一键应用</button>
-              <button class="btn big" id="undoGraphicsPreset" disabled><svg class="i"><use href="#i-undo"/></svg>还原到原始设置</button>
+              <button class="btn big" id="undoGraphicsPreset" disabled><svg class="i"><use href="#i-undo"/></svg>还原初始设置</button>
             </div>
           </div>
           <div class="plan">
@@ -806,8 +812,20 @@ input[type="number"] { width: 76px; padding: 0 8px; text-align: right; font-vari
           </div>
         </div>
         <div class="label">Windows 图形与兼容性 · 本机当前状态</div>
-        <p class="note">打开本页时读取的是本机现在的设置。第一次修改某一项之前，程序会把它的原始值单独保存；之后任何时候点「还原到原始设置」，都会把这三项恢复成你第一次使用前的样子。</p>
+        <p class="note">打开本页时读取的是本机现在的设置。第一次修改某一项之前，程序会把它的原始值单独保存；之后任何时候点「还原初始设置」，都会把这三项恢复成你第一次使用前的样子。</p>
         <div id="graphicsPresetRows" class="rows"></div>
+        <div class="label">作者推荐配置 · 玩 LOL 时这样设</div>
+        <p class="note">这是作者自己在用的组合（i9-13900HX + RTX 5070 Ti 笔记本，240 FPS 上限）。不同电脑效果不同，可以先照着设，再按自己的帧时间微调。</p>
+        <dl class="card preset-list recommend">
+          <div><span class="ico"><svg class="i"><use href="#i-power"/></svg></span><dt>开机自启 + 关闭到托盘<small>资源预读必须在进入游戏前就在后台运行</small></dt><dd>开启</dd></div>
+          <div><span class="ico"><svg class="i"><use href="#i-preload"/></svg></span><dt>资源预读<small>峡谷 + 大乱斗、共用资源、本局英雄、着色器缓存、进局自动开始、低内存保护</small></dt><dd>全部开启</dd></div>
+          <div><span class="ico"><svg class="i"><use href="#i-cpu"/></svg></span><dt>出帧线程<small>自动绑定到推荐的性能核，并提高该线程优先级</small></dt><dd>开启</dd></div>
+          <div><span class="ico"><svg class="i"><use href="#i-sparkle"/></svg></span><dt>Windows 三项<small>禁用全屏优化、窗口化游戏优化、高性能 GPU（本页一键应用）</small></dt><dd>开启</dd></div>
+          <div><span class="ico"><svg class="i"><use href="#i-bolt"/></svg></span><dt>NVIDIA 低延迟模式<small>在 NVIDIA App 或控制面板里按游戏设置</small></dt><dd>超高</dd></div>
+          <div><span class="ico"><svg class="i"><use href="#i-gauge"/></svg></span><dt>帧率上限<small>用驱动限帧，略低于你能稳定跑到的帧率；游戏内帧率设为不限制</small></dt><dd>240 FPS</dd></div>
+          <div><span class="ico"><svg class="i"><use href="#i-battery"/></svg></span><dt>Battery Boost（笔记本）<small>插电玩游戏，并关闭它以免用电池时被锁帧</small></dt><dd>关闭</dd></div>
+          <div><span class="ico"><svg class="i"><use href="#i-layers"/></svg></span><dt>覆盖层<small>只保留需要的一个监控浮窗，其他游戏内覆盖层尽量关闭</small></dt><dd>精简</dd></div>
+        </dl>
       </section>
 
       <!-- 8 hardware -->
@@ -834,18 +852,20 @@ input[type="number"] { width: 76px; padding: 0 8px; text-align: right; font-vari
                   <button class="btn" data-fps="fpsUndo" disabled data-help="fpsUndo">还原</button></div></div>
               <div class="row preset" id="latencyRow"><span class="ico"><svg class="i"><use href="#i-bolt"/></svg></span>
                 <div class="txt"><b>NVIDIA 低延迟模式<i class="help" data-help="latency"><svg class="i"><use href="#i-info"/></svg></i></b><span id="latencyState">正在读取驱动配置…</span></div>
-                <div class="tail"><select id="latencyMode" aria-label="NVIDIA 低延迟模式"><option value="-9" hidden>未读取</option><option value="-1" hidden>使用全局设置</option><option value="0">关闭</option><option value="1">开启</option><option value="2">超高</option></select>
-                  <button class="btn pri" id="latencyApply" disabled>应用</button><button class="btn" id="latencyUndo" disabled>还原</button></div></div>
+                <div class="tail"><select id="latencyMode" aria-label="NVIDIA 低延迟模式" hidden><option value="-9" hidden>未读取</option><option value="-1" hidden>使用全局设置</option><option value="0">关闭</option><option value="1">开启</option><option value="2">超高</option></select>
+                  <button class="btn pri" id="latencyApply" disabled hidden>应用</button><button class="btn" id="latencyUndo" disabled hidden>还原</button>
+                  <span class="tag ok">推荐：超高</span><button class="btn" data-act="nvApp" data-help="nvGuide"><svg class="i"><use href="#i-open"/></svg>打开 NVIDIA 设置</button></div></div>
               <div class="row" id="officialLatencyRow" hidden><span class="ico"><svg class="i"><use href="#i-sliders"/></svg></span>
                 <div class="txt"><b>NVIDIA App 当前页面 · 低延迟<i class="help" data-help="officialLatency"><svg class="i"><use href="#i-info"/></svg></i></b><span id="officialLatency">正在读取官方页面…</span></div>
                 <div class="tail"><select id="officialLatencyMode" disabled aria-label="NVIDIA App 当前页低延迟"><option value="-1">使用全局设置</option><option value="0">关闭</option><option value="1">开启</option><option value="2">超高</option></select>
                   <button class="btn" id="officialLatencyApply" disabled data-live="latencyApp">应用到当前页</button><button class="btn" id="officialLatencyUndo" disabled data-live="latencyAppUndo">还原</button></div></div>
               <div class="row preset" id="batteryRow" hidden><span class="ico"><svg class="i"><use href="#i-battery"/></svg></span>
                 <div class="txt"><b>Battery Boost · 推荐关闭<i class="help" data-help="battery"><svg class="i"><use href="#i-info"/></svg></i></b><span id="batteryStatus">正在读取…</span></div>
-                <div class="tail"><button class="btn" id="batteryOn" disabled data-live="batteryOn">开启</button><button class="btn pri" id="batteryOff" disabled data-live="batteryOff">关闭</button>
-                  <button class="btn" id="batteryUndo" disabled data-live="batteryUndo">还原</button><button class="btn ghost" data-act="nvBattery" data-help="nvBattery"><svg class="i"><use href="#i-open"/></svg>打开 NVIDIA</button></div></div>
+                <div class="tail"><button class="btn" id="batteryOn" disabled hidden data-live="batteryOn">开启</button><button class="btn pri" id="batteryOff" disabled hidden data-live="batteryOff">关闭</button>
+                  <button class="btn" id="batteryUndo" disabled hidden data-live="batteryUndo">还原</button><span class="tag ok">推荐：关闭</span><button class="btn" data-act="nvBattery" data-help="nvBattery"><svg class="i"><use href="#i-open"/></svg>打开 NVIDIA 设置</button></div></div>
               <div class="row"><span class="ico"><svg class="i"><use href="#i-open"/></svg></span><div class="txt"><b>NVIDIA 驱动设置<i class="help" data-help="nvApp"><svg class="i"><use href="#i-info"/></svg></i></b><span>本工具没有覆盖的选项（例如电源管理模式）请在官方设置里按游戏调整。</span></div>
                 <div class="tail"><button class="btn" id="openPerformanceDriver" data-act="nvApp" disabled><svg class="i"><use href="#i-open"/></svg>打开 NVIDIA</button></div></div>
+              <div class="row" id="noNvidiaRow" hidden><span class="ico"><svg class="i"><use href="#i-info"/></svg></span><div class="txt"><b>未检测到 NVIDIA 显卡或驱动设置</b><span>本页的 NVIDIA 选项不可用。AMD 显卡请在 AMD Software（Adrenalin）里设置帧率上限和 Anti-Lag，Intel 显卡请在 Intel Graphics Software 里设置。</span></div></div>
             </div>
             <div class="card quick-card"><div class="sub-label">NVIDIA 覆盖层快捷操作 <small id="hardwareOverlayStatus">检测中…</small></div>
             <div id="hardwareOverlayActions" class="chips-row"></div></div>
@@ -885,15 +905,15 @@ const PAGES = [
 ];
 const ACCENTS = [["aurora", "海蓝", "#2563eb"], ["violet", "紫罗兰", "#7c3aed"], ["emerald", "翡翠", "#059669"], ["ember", "琥珀橙", "#ea580c"], ["rose", "玫红", "#e11d48"], ["ice", "天蓝", "#0284c7"]];
 const OVERLAY_CATALOG = [
-  ["游戏加加", "国内", "帧率显示、硬件监控和截图覆盖层"], ["WeGame", "国内", "游戏内覆盖、截图与录像"],
-  ["国服 AI 教练 / 海斗候选", "国内", "WeGame 对局助手的覆盖层"], ["国服 iCreate", "国内", "腾讯对局录制与精彩时刻"],
-  ["KOOK", "国内", "语音软件的游戏内覆盖层"], ["YY 语音", "国内", "语音软件的游戏内覆盖层"],
-  ["Discord", "海外", "语音软件的游戏内覆盖层"], ["Steam", "海外", "Steam 游戏内界面（Shift+Tab）"],
-  ["Xbox Game Bar", "系统", "Windows 自带覆盖层（Win+G）"], ["AMD Adrenalin", "显卡", "AMD 驱动的性能覆盖层"],
-  ["Overwolf", "海外", "插件平台，常见于 LOL 助手"], ["Blitz", "海外", "LOL 出装、符文与覆盖层"],
-  ["Porofessor", "海外", "对局信息覆盖层"], ["OP.GG", "海外", "出装与符文助手"],
-  ["Mobalytics", "海外", "对局分析覆盖层"], ["League of Graphs", "海外", "对局数据助手"],
-  ["OBS", "录制", "录屏与直播"], ["Medal", "录制", "自动剪辑录制"], ["Outplayed", "录制", "Overwolf 录制工具"]
+  ["游戏加加", "国内", "帧率显示、硬件监控和截图覆盖层", "i-gauge"], ["WeGame", "国内", "游戏内覆盖、截图与录像", "i-gamepad"],
+  ["国服 AI 教练 / 海斗候选", "国内", "WeGame 对局助手的覆盖层", "i-user"], ["国服 iCreate", "国内", "腾讯对局录制与精彩时刻", "i-record"],
+  ["KOOK", "国内", "语音软件的游戏内覆盖层", "i-wave"], ["YY 语音", "国内", "语音软件的游戏内覆盖层", "i-wave"],
+  ["Discord", "海外", "语音软件的游戏内覆盖层", "i-wave"], ["Steam", "海外", "Steam 游戏内界面（Shift+Tab）", "i-gamepad"],
+  ["Xbox Game Bar", "系统", "Windows 自带覆盖层（Win+G）", "i-window"], ["AMD Adrenalin", "显卡", "AMD 驱动的性能覆盖层", "i-gpu"],
+  ["Overwolf", "海外", "插件平台，常见于 LOL 助手", "i-cube"], ["Blitz", "海外", "LOL 出装、符文与覆盖层", "i-chart"],
+  ["Porofessor", "海外", "对局信息覆盖层", "i-chart"], ["OP.GG", "海外", "出装与符文助手", "i-chart"],
+  ["Mobalytics", "海外", "对局分析覆盖层", "i-chart"], ["League of Graphs", "海外", "对局数据助手", "i-chart"],
+  ["OBS", "录制", "录屏与直播", "i-record"], ["Medal", "录制", "自动剪辑录制", "i-record"], ["Outplayed", "录制", "Overwolf 录制工具", "i-record"]
 ];
 const MAPS = ["极地大乱斗", "召唤师峡谷", "峡谷 + 大乱斗"];
 const ZOOMS = [90, 100, 110, 125];
@@ -1343,6 +1363,9 @@ const translations = {
 };
 
 const HELP_TEXT = {
+  nvGuide: ["打开 NVIDIA App；没有安装 NVIDIA App 时打开旧版 NVIDIA 控制面板。两者都能设置低延迟模式。",
+    "Opens the NVIDIA App, or the classic NVIDIA Control Panel if the app is not installed. Both can set Low Latency Mode.",
+    "NVIDIA App を開きます。未インストールの場合は旧 NVIDIA コントロールパネルを開きます。どちらでも低遅延モードを設定できます。"],
   automatic: ["检测到对局程序（League of Legends.exe）启动后，自动把所选地图和资源读进 Windows 文件缓存。\n加载和首次团战时少读磁盘，卡顿更少。只读取文件，不修改游戏。\n需要本工具在后台或托盘运行。",
     "When the match program (League of Legends.exe) starts, the selected maps and resources are read into the Windows file cache.\nLoading and the first team fights hit the disk less. Files are only read, never modified.\nThis app must be running, in the tray is fine.",
     "試合のプログラム（League of Legends.exe）の起動を検知すると、選択したマップとリソースを Windows のファイルキャッシュに読み込みます。\nロード中や最初の集団戦でのディスク読み込みが減ります。ファイルは読み取るだけです。\nこのアプリがトレイで動いている必要があります。"],
@@ -1436,7 +1459,7 @@ const HELP_TEXT = {
   rtss: ["打开 RTSS，可以按程序单独设置屏幕显示。", "Opens RTSS to set the on-screen display per application.", "RTSS を開き、アプリごとに表示を設定します。"],
   cross: ["打开 WeGame Cross 所在文件夹，只是定位，不会删除任何文件。", "Opens the WeGame Cross folder. Nothing is deleted.", "WeGame Cross のフォルダーを開きます。何も削除しません。"],
   capture: ["打开 Windows 设置 → 游戏 → 捕获，核对录制和后台录制开关。", "Opens Windows Settings → Gaming → Captures.", "Windows 設定 → ゲーム → キャプチャを開きます。"],
-  graphicsPreset: ["一次开启「禁用全屏优化」「窗口化游戏优化」「高性能 GPU」三项，只作用于当前客户端的游戏程序。\n页面显示的是本机现在的实际设置。每一项在第一次被修改前都会备份原始值，点「还原到原始设置」随时恢复成使用前的样子；对局进行中不会写入。",
+  graphicsPreset: ["一次开启「禁用全屏优化」「窗口化游戏优化」「高性能 GPU」三项，只作用于当前客户端的游戏程序。\n页面显示的是本机现在的实际设置。每一项在第一次被修改前都会备份原始值，点「还原初始设置」随时恢复成使用前的样子；对局进行中不会写入。",
     "Turns on Disable fullscreen optimizations, Optimizations for windowed games and High-performance GPU for the selected client's game only.\nThe page shows your PC's current settings. Each item's original value is saved before its first change, and Restore original settings puts everything back at any time. Nothing is written during a match.",
     "選択中クライアントのゲームに対して「全画面最適化を無効」「ウィンドウゲームの最適化」「高パフォーマンス GPU」を一括でオンにします。\n表示はこの PC の現在の設定です。各項目は初回変更前に元の値を保存し、「元の設定に戻す」でいつでも復元できます。試合中は書き込みません。"],
   driverConfig: ["NVIDIA 驱动按游戏程序匹配配置。大多数电脑上国服和国际服用的是同一个「League of Legends」配置，这时只显示一组设置，改动同时作用于两端；两端各有独立配置时，可以在这里选择客户端分别设置。",
@@ -1450,22 +1473,22 @@ const HELP_TEXT = {
     "Writes the limit to the NVIDIA driver and reads it back. When both clients share one driver profile, the limit applies to both. The original value is saved before the first write; Restore puts it back.",
     "NVIDIA ドライバーに書き込み、読み戻して確認します。両クライアントが同じプロファイルを共有している場合は両方に適用されます。初回変更前の値は保存され、「元に戻す」で復元できます。"],
   fpsUndo: ["恢复本工具第一次修改前的驱动帧率设置。", "Restores the driver value from before this app's first change.", "最初の変更前のドライバー設定に戻します。"],
-  latency: ["NVIDIA 低延迟模式。关闭：由游戏决定预渲染帧数；开启：最多预渲染 1 帧；超高：即时提交帧，延迟最低（推荐）。\nGPU 占满时降低输入延迟最明显，CPU 瓶颈时作用较小。\n能直接写驱动时直接写；驱动不返回该值时，会通过 NVIDIA App 的英雄联盟程序页读写，这时请让 NVIDIA App 停在该页面。",
-    "NVIDIA Low Latency Mode. Off: the game decides how many frames are queued; On: at most 1 queued frame; Ultra: frames are submitted just in time, lowest latency (recommended).\nThe benefit is largest when the GPU is fully loaded.\nThe driver is written directly when possible; otherwise the setting is read and written through the League of Legends page in the NVIDIA App, so keep the app open on that page.",
-    "NVIDIA 低遅延モード。オフ：ゲームが先行レンダリング数を決定、オン：最大 1 フレーム、ウルトラ：ジャストインタイムで最小遅延（推奨）。\nGPU が使い切られているときに最も効果があります。\n可能ならドライバーに直接書き込み、取得できない場合は NVIDIA App の League of Legends ページ経由で読み書きします。そのページを開いたままにしてください。"],
+  latency: ["NVIDIA 低延迟模式。关闭：由游戏决定预渲染帧数；开启：最多预渲染 1 帧；超高：即时提交帧，延迟最低（推荐）。\n这一项请直接在 NVIDIA 设置里改：\n· NVIDIA App：图形 → 程序设置 → 英雄联盟 → 低延迟模式\n· 旧版 NVIDIA 控制面板：管理 3D 设置 → 程序设置 → 选择英雄联盟 → 低延迟模式",
+    "NVIDIA Low Latency Mode. Off: the game decides; On: at most 1 queued frame; Ultra: just-in-time frames, lowest latency (recommended).\nChange it directly in NVIDIA's settings:\n· NVIDIA App: Graphics → Program settings → League of Legends → Low Latency Mode\n· Classic NVIDIA Control Panel: Manage 3D settings → Program Settings → League of Legends → Low Latency Mode",
+    "NVIDIA 低遅延モード。オフ：ゲーム任せ、オン：最大 1 フレーム、ウルトラ：最小遅延（推奨）。\nNVIDIA の設定で直接変更してください：\n· NVIDIA App：グラフィックス → プログラム設定 → League of Legends → 低遅延モード\n· 旧コントロールパネル：3D 設定の管理 → プログラム設定 → League of Legends → 低遅延モード"],
   officialLatency: ["直接读写 NVIDIA App 当前打开的「英雄联盟」程序设置页。先在 NVIDIA App 里打开该页面，再回来操作。",
     "Reads and changes the League page currently open in NVIDIA App. Open that page in NVIDIA App first.",
     "NVIDIA App で開いている League のページを直接読み書きします。先にそのページを開いてください。"],
-  battery: ["笔记本用电池时，NVIDIA 会把游戏帧率限制在较低的目标（通常 30–60 FPS）来省电。\n推荐关闭：插电时没有影响，用电池玩 LOL 时则不会被锁帧。台式机没有此项。\n需要打开 NVIDIA App 的「图形 → 全局设置」页才能读写。",
-    "On battery, NVIDIA caps games at a low frame rate (usually 30–60 FPS) to save power.\nRecommended: off. It has no effect when plugged in, and keeps LOL from being capped on battery. Desktops do not have it.\nThe NVIDIA App must be open on Graphics → Global settings.",
-    "バッテリー駆動時、NVIDIA は省電力のためフレームレートを低く制限します（通常 30–60 FPS）。\n推奨はオフ。電源接続時は影響がなく、バッテリーでも LOL が制限されません。デスクトップにはありません。\nNVIDIA App の「グラフィックス → グローバル設定」を開いておく必要があります。"],
+  battery: ["笔记本用电池时，NVIDIA 会把游戏帧率限制在较低的目标（通常 30–60 FPS）来省电。推荐关闭。\n在 NVIDIA App：图形 → 全局设置 → Battery Boost → 关闭。台式机和没有 NVIDIA 独显的笔记本没有此项。",
+    "On battery, NVIDIA caps games at a low frame rate (usually 30–60 FPS). Recommended: off.\nNVIDIA App: Graphics → Global settings → Battery Boost → Off. Desktops and laptops without an NVIDIA GPU do not have it.",
+    "バッテリー駆動時、NVIDIA はフレームレートを低く制限します（通常 30–60 FPS）。オフ推奨。\nNVIDIA App：グラフィックス → グローバル設定 → Battery Boost → オフ。デスクトップや NVIDIA GPU のないノートにはありません。"],
   nvBattery: ["打开 NVIDIA App 的「图形 → 全局设置」，在那里查看 Battery Boost。", "Opens Graphics → Global settings in NVIDIA App.", "NVIDIA App のグラフィックス → グローバル設定を開きます。"],
   polling: ["移动鼠标约 6 秒，统计 Windows 实际收到的鼠标报告次数。\n用来确认驱动里设置的 1000 / 2000 / 4000 Hz 是否真的生效。结果受移动速度和 USB 接口影响，以厂商软件为准。",
     "Move the mouse for about 6 seconds to count the reports Windows receives.\nUse it to confirm the 1000 / 2000 / 4000 Hz set in the driver is active. Speed and USB port affect the result; the vendor tool is authoritative.",
     "約 6 秒マウスを動かし、Windows が受け取るレポート数を数えます。\nドライバーで設定した 1000 / 2000 / 4000 Hz が有効か確認できます。"],
-  startup: ["登录 Windows 后自动在托盘启动，进入对局时自动预读和绑核就能直接工作。\n使用当前用户的计划任务；关闭开关会删除该任务。",
-    "Starts in the tray when you sign in to Windows, so automatic preloading and pinning work in every match.\nUses a scheduled task for this user; turning it off removes the task.",
-    "Windows サインイン時にトレイで起動し、自動先読みとコア固定が常に動くようにします。\nオフにするとタスクを削除します。"],
+  startup: ["推荐开启。资源预读要在进入游戏之前就在后台运行，开机自启后程序会在登录时最小化到托盘，进局时自动预读和绑核。\n使用当前用户的计划任务，关闭开关即删除该任务。",
+    "Recommended. Preloading must already be running before the match starts; with this on, the app starts minimized to the tray at sign-in and preloads and binds automatically.\nUses a per-user scheduled task; turning it off removes the task.",
+    "推奨。先読みは試合に入る前からバックグラウンドで動いている必要があります。オンにするとサインイン時にトレイで起動し、試合開始時に自動で先読みとスレッド固定を行います。\nユーザー単位のタスクを使い、オフにすると削除されます。"],
   startMin: ["启动时不弹出主窗口，直接进入托盘。双击托盘图标打开。", "Starts in the tray without opening the window. Double-click the tray icon to open it.", "ウィンドウを開かずトレイで起動します。"],
   close: ["选「最小化到托盘」时，点右上角 × 只隐藏窗口，后台监测继续。\n彻底退出请用托盘菜单或「设置 → 退出程序」。",
     "With Minimize to tray, the × button only hides the window and monitoring continues.\nTo quit, use the tray menu or Settings → Exit.",
@@ -1581,7 +1604,7 @@ for (const [zh, en, ja] of [
   ["请先在「资源预读」选择已安装的游戏客户端。", "Select an installed game client on the Resource preload page first.", "先に「リソース先読み」でインストール済みのクライアントを選んでください。"],
   ["正在读取本机当前设置…", "Reading this PC's current settings…", "現在の設定を読み込み中…"],
   ["Windows 图形与兼容性 · 本机当前状态", "Windows graphics & compatibility · current state", "Windows グラフィックスと互換性 · 現在の状態"],
-  ["打开本页时读取的是本机现在的设置。第一次修改某一项之前，程序会把它的原始值单独保存；之后任何时候点「还原到原始设置」，都会把这三项恢复成你第一次使用前的样子。", "This page shows your PC's current settings. Before an item is changed for the first time its original value is saved, so Restore original settings can always put all three back as they were.", "このページは PC の現在の設定を表示します。各項目は初回変更前に元の値を保存するため、「元の設定に戻す」でいつでも使用前の状態に戻せます。"],
+  ["打开本页时读取的是本机现在的设置。第一次修改某一项之前，程序会把它的原始值单独保存；之后任何时候点「还原初始设置」，都会把这三项恢复成你第一次使用前的样子。", "This page shows your PC's current settings. Before an item is changed for the first time its original value is saved, so Restore original settings can always put all three back as they were.", "このページは PC の現在の設定を表示します。各項目は初回変更前に元の値を保存するため、「元の設定に戻す」でいつでも使用前の状態に戻せます。"],
   ["NVIDIA 建议值", "NVIDIA suggestions", "NVIDIA 推奨値"],
   ["去设置", "Set up", "設定へ"],
   ["低延迟模式", "Low latency mode", "低遅延モード"],
@@ -1637,6 +1660,36 @@ for (const [zh, en, ja] of [
   ["进局时把地图、英雄和着色器资源提前读进内存缓存，减少首次加载的卡顿；把负责出帧的线程固定到合适的 CPU 核心；集中管理对 LOL 有影响的 Windows、NVIDIA、电源和鼠标设置。所有修改第一次写入前都会备份原值，可随时还原。", "Preloads map, champion and shader files into the memory cache when a match starts to reduce first-load hitches; pins the frame thread to a suitable CPU core; and gathers the Windows, NVIDIA, power and mouse settings that matter for LOL. Every change backs up the original value first and can be restored.", "試合開始時にマップ・チャンピオン・シェーダーをメモリキャッシュに読み込み初回読み込みの引っかかりを減らし、描画スレッドを適切な CPU コアに固定し、LOL に関わる Windows・NVIDIA・電源・マウス設定をまとめて管理します。すべての変更は事前に元の値を保存し、いつでも戻せます。"],
   ["免责声明", "Disclaimer", "免責事項"],
   ["本工具不包含外挂、内存修改或自动操作逻辑。优化效果取决于硬件与场景，不保证提升帧率；游戏环境政策以官方为准，请自行判断是否使用。", "This tool contains no cheats, memory editing or automation. Results depend on hardware and scenario and higher frame rates are not guaranteed; the game's official policy applies, so decide for yourself whether to use it.", "本ツールにチート、メモリ改変、自動操作はありません。効果はハードウェアと状況次第でフレームレート向上は保証されません。ゲームの公式方針に従い、ご自身の判断でご利用ください。"],
+  ["推荐开启", "Recommended", "推奨"],
+  ["还原初始设置", "Restore initial settings", "初期設定に戻す"],
+  ["作者推荐配置 · 玩 LOL 时这样设", "Author's recommended setup for LOL", "作者のおすすめ設定（LOL 用）"],
+  ["这是作者自己在用的组合（i9-13900HX + RTX 5070 Ti 笔记本，240 FPS 上限）。不同电脑效果不同，可以先照着设，再按自己的帧时间微调。", "This is the setup the author uses (i9-13900HX + RTX 5070 Ti laptop, 240 FPS cap). Results vary by PC: start here, then tune by your own frame times.", "作者が実際に使っている組み合わせです（i9-13900HX + RTX 5070 Ti ノート、240 FPS 上限）。PC により効果は異なるので、まずこの通りに設定し、フレームタイムを見て調整してください。"],
+  ["开机自启 + 关闭到托盘", "Start with Windows + close to tray", "自動起動 + トレイに閉じる"],
+  ["资源预读必须在进入游戏前就在后台运行", "Preloading must be running before you enter the match", "先読みは試合前から常駐している必要があります"],
+  ["峡谷 + 大乱斗、共用资源、本局英雄、着色器缓存、进局自动开始、低内存保护", "Rift + ARAM, shared packs, match champions, shader cache, auto start, low-memory guard", "サモナーズリフト + ARAM、共通リソース、試合のチャンピオン、シェーダー、自動開始、メモリ保護"],
+  ["全部开启", "All on", "すべてオン"],
+  ["自动绑定到推荐的性能核，并提高该线程优先级", "Auto-bind to the recommended performance core and raise the thread priority", "推奨コアに自動固定し、スレッド優先度を上げる"],
+  ["Windows 三项", "Windows trio", "Windows の 3 項目"],
+  ["禁用全屏优化、窗口化游戏优化、高性能 GPU（本页一键应用）", "Disable fullscreen optimizations, windowed optimizations, high-performance GPU (apply on this page)", "全画面最適化の無効化・ウィンドウ最適化・高パフォーマンス GPU（このページで適用）"],
+  ["在 NVIDIA App 或控制面板里按游戏设置", "Set per game in the NVIDIA App or Control Panel", "NVIDIA App またはコントロールパネルでゲームごとに設定"],
+  ["帧率上限", "Frame rate cap", "フレームレート上限"],
+  ["用驱动限帧，略低于你能稳定跑到的帧率；游戏内帧率设为不限制", "Cap in the driver slightly below what you can hold steadily; set the in-game cap to uncapped", "ドライバーで安定して出せる値より少し低く制限し、ゲーム内は無制限に"],
+  ["Battery Boost（笔记本）", "Battery Boost (laptops)", "Battery Boost（ノート）"],
+  ["插电玩游戏，并关闭它以免用电池时被锁帧", "Play plugged in, and turn it off so battery play is not capped", "電源につないでプレイし、バッテリー時の制限を避けるためオフに"],
+  ["覆盖层", "Overlays", "オーバーレイ"],
+  ["只保留需要的一个监控浮窗，其他游戏内覆盖层尽量关闭", "Keep one monitoring overlay you need and turn the others off", "必要な監視オーバーレイを 1 つだけ残し、他はオフに"],
+  ["精简", "Minimal", "最小限"],
+  ["推荐：超高", "Recommended: Ultra", "推奨：ウルトラ"],
+  ["推荐：关闭", "Recommended: Off", "推奨：オフ"],
+  ["打开 NVIDIA 设置", "Open NVIDIA settings", "NVIDIA 設定を開く"],
+  ["未检测到 NVIDIA 显卡或驱动设置", "No NVIDIA GPU or driver settings found", "NVIDIA GPU またはドライバー設定が見つかりません"],
+  ["本页的 NVIDIA 选项不可用。AMD 显卡请在 AMD Software（Adrenalin）里设置帧率上限和 Anti-Lag，Intel 显卡请在 Intel Graphics Software 里设置。", "NVIDIA options are unavailable. On AMD, set the frame cap and Anti-Lag in AMD Software (Adrenalin); on Intel, use Intel Graphics Software.", "NVIDIA の項目は使えません。AMD は AMD Software（Adrenalin）でフレーム上限と Anti-Lag を、Intel は Intel Graphics Software で設定してください。"],
+  ["在 NVIDIA App：图形 → 程序设置 → 英雄联盟 → 低延迟模式；或旧版控制面板：管理 3D 设置 → 程序设置 → 低延迟模式。", "NVIDIA App: Graphics → Program settings → League of Legends → Low Latency Mode; classic Control Panel: Manage 3D settings → Program Settings → Low Latency Mode.", "NVIDIA App：グラフィックス → プログラム設定 → League of Legends → 低遅延モード、旧コントロールパネル：3D 設定の管理 → プログラム設定 → 低遅延モード。"],
+  ["在 NVIDIA App：图形 → 全局设置 → Battery Boost，选择关闭。只有带 NVIDIA 独显的笔记本才有此项。", "NVIDIA App: Graphics → Global settings → Battery Boost → Off. Only laptops with an NVIDIA GPU have it.", "NVIDIA App：グラフィックス → グローバル設定 → Battery Boost → オフ。NVIDIA GPU 搭載ノートのみ。"],
+  ["。在 NVIDIA 设置里改成「超高」即可。", ". Set it to Ultra in NVIDIA settings.", "。NVIDIA 設定でウルトラにしてください。"],
+  ["。在 NVIDIA App 里关闭即可。", ". Turn it off in the NVIDIA App.", "。NVIDIA App でオフにしてください。"],
+  ["当前：", "Current: ", "現在："],
+  ["本机自检", "System check", "システムチェック"],
   ["预读计划", "Preload plan", "先読みプラン"], ["修改范围", "Change scope", "範囲を変更"], ["本局英雄", "Match champions", "試合のチャンピオン"],
   ["着色器缓存", "Shader cache", "シェーダーキャッシュ"], ["进局自动开始", "Start on match", "試合で自動開始"],
   ["未读取", "Not read", "未取得"],
@@ -1705,7 +1758,7 @@ function buildNav() {
     const [name, , ic] = PAGES[i];
     const b = document.createElement("button");
     b.className = "nav-item nodrag"; b.dataset.page = i;
-    b.innerHTML = icon(ic) + `<span>${name}</span>` + (i === 0 ? '<i class="dot ok" id="navLive"></i>' : i === 6 ? '<i class="dot busy" id="navUpd"></i>' : "");
+    b.innerHTML = icon(ic) + `<span>${name}</span>` + (i === 6 ? '<i class="dot busy" id="navUpd"></i>' : "");
     b.onclick = () => go(i);
     (i === 6 ? foot : nav).appendChild(b);
   });
@@ -1867,7 +1920,6 @@ function onState(s) {
   setText($("liveTitle"), s.running ? s.pct + "%" : TONE_TITLE[s.tone] && s.tone !== "warn" ? (s.badge || "就绪") : s.badge);
   setText($("liveText"), s.running ? "正在预读" : s.automatic ? "自动预读已开" : "");
   $("liveBar").style.width = (s.running ? s.pct : 0) + "%";
-  $("navLive").classList.toggle("show", s.tone === "ok" || s.running);
   // tiles
   setText($("tDir"), s.dirValid ? "已定位" : "未定位");
   setText($("tDirS"), s.dirValid ? tail(s.dir) : "到「资源预读」选择游戏目录");
@@ -2002,30 +2054,20 @@ function renderDriverControls() {
     row.querySelector('[data-fps="fpsUndo"]').disabled = !(item.isolated || item.shared) || !item.restore;
   }
   $("driverClient").hidden=!!m.cn.shared;
+  const noNvidia=!m.nvidia && m.cn.fps===null && m.riot.fps===null;
+  $("noNvidiaRow").hidden=!noNvidia;
+  for (const id of ["fps-cn","fps-riot","latencyRow"]) if (noNvidia) $(id).hidden=true; else if (id==="latencyRow") $(id).hidden=false;
   setText($("driverScope"), m.cn.shared ? "国服和国际服使用同一个 NVIDIA 驱动配置，下面的帧率和低延迟会同时作用于两端。" :
     "驱动按游戏程序匹配配置。选择要调整的客户端。");
   renderLatency();
 }
 function renderLatency() {
   const m=S.advanced; if (!m) return;
-  const live=S.live||{}, app=live.app||{}, busy=!!S.nvidiaBusy;
-  const latency=$("driverClient").value==="cn"?m.latencyCn:m.latencyRiot;
-  const modes={Ultra:2,On:1,Off:0,"超高":2,"开启":1,"关闭":0,"開啟":1,"關閉":0,"ウルトラ":2,"オン":1,"オフ":0};
-  const driver=!!(latency&&latency.support), viaApp=!busy&&!!app.latencyControl;
-  S.latencyPath=driver?"driver":viaApp?"app":"";
-  let value="-9";
-  if (driver && latency.mode>=0 && latency.mode<3) value=String(latency.mode);
-  else if (Object.prototype.hasOwnProperty.call(modes,app.latency)) value=String(modes[app.latency]);
-  else if (/^(Global|全局|全域|グローバル)/i.test(app.latency||"")) value="-1";
-  const reading=(driver?latency.mode:"")+"|"+(app.latency||"");
-  if ($("latencyMode").dataset.read!==reading) { $("latencyMode").value=value; $("latencyMode").dataset.read=reading; }
-  $("latencyMode").disabled=!S.latencyPath;
-  $("latencyApply").disabled=!S.latencyPath;
-  $("latencyUndo").disabled=driver ? !latency.restore : viaApp ? !live.latencyUndo : true;
-  setText($("latencyState"), busy ? "等待 NVIDIA 回读…" :
-    driver ? (latency.scope==="shared"?"两端共用 · ":"") + latency.profile + " · 直接写入驱动" :
-    viaApp ? (app.latency||"已连接") + " · 通过 NVIDIA App 读写（保持 App 停在英雄联盟程序页）" :
-    "驱动没有返回低延迟模式。打开 NVIDIA App → 图形 → 程序设置 → 英雄联盟，即可在这里调整。");
+  const app=(S.live||{}).app||{}, latency=$("driverClient").value==="cn"?m.latencyCn:m.latencyRiot;
+  const names=["关闭","开启","超高"], modes={Ultra:"超高",On:"开启",Off:"关闭"};
+  const reading=latency && latency.mode>=0 && latency.mode<3 ? names[latency.mode] : modes[app.latency] || (/^(Global|全局)/i.test(app.latency||"") ? "使用全局设置" : "");
+  setText($("latencyState"), reading ? "当前：" + reading + "。在 NVIDIA 设置里改成「超高」即可。" :
+    "在 NVIDIA App：图形 → 程序设置 → 英雄联盟 → 低延迟模式；或旧版控制面板：管理 3D 设置 → 程序设置 → 低延迟模式。");
 }
 function drawLiveNvidia(m) {
   S.live=m;
@@ -2049,8 +2091,8 @@ function drawLiveNvidia(m) {
   $("batteryOff").disabled=!usable||!enabled;
   $("batteryUndo").disabled=!usable||!m.batteryUndo;
   const batteryReading=app.battery ? app.battery + " · NVIDIA App 页面读数。" : "";
-  setText($("batteryStatus"),busy ? "等待 NVIDIA 回读" : usable ? (enabled?"开启":"关闭") + " · 全局设置实读" :
-    batteryReading + "打开 NVIDIA App 的图形 → 全局设置，可操作全局开关。");
+  setText($("batteryStatus"), app.battery ? "当前：" + (enabled ? "开启" : "关闭") + "。在 NVIDIA App 里关闭即可。" :
+    "在 NVIDIA App：图形 → 全局设置 → Battery Boost，选择关闭。只有带 NVIDIA 独显的笔记本才有此项。");
 }
 document.addEventListener("click",e=>{
   const button=e.target.closest("[data-live]");
@@ -2116,11 +2158,11 @@ function onTools(m) {
   ).join("");
   rowsInto("appRows", m.apps.filter(row => !["nvApp","rtss","afterburner"].includes(row.id)), 1);
   const found=new Map((m.otherOverlays || []).map(item=>[item.name,item]));
-  const known=OVERLAY_CATALOG.map(([name,where,note])=>{ const hit=found.get(name); found.delete(name); return [name,where,note,hit]; });
-  for (const [name,hit] of found) known.unshift([name,"",[...hit.evidence].slice(0,1).join(""),hit]);
+  const known=OVERLAY_CATALOG.map(([name,where,note,ic])=>{ const hit=found.get(name); found.delete(name); return [name,where,note,hit,ic]; });
+  for (const [name,hit] of found) known.unshift([name,"",[...hit.evidence].slice(0,1).join(""),hit,"i-search"]);
   known.sort((a,b)=>(b[3]?1:0)-(a[3]?1:0));
-  $("otherOverlayCards").innerHTML=`<div class="label">常见覆盖层工具 · 国内与海外 <small>${known.filter(k=>k[3]).length} 个正在运行</small></div><div class="rows">`+known.map(([name,where,note,hit]) =>
-    `<div class="row${hit?"":" dim"}"><span class="ico">${icon("i-layers")}</span><div class="txt"><b>${esc(name)}</b><span>${esc(hit ? hit.evidence.slice(0,2).join(" · ") : note)}</span></div>
+  $("otherOverlayCards").innerHTML=`<div class="label">常见覆盖层工具 · 国内与海外 <small>${known.filter(k=>k[3]).length} 个正在运行</small></div><div class="rows">`+known.map(([name,where,note,hit,ic]) =>
+    `<div class="row${hit?"":" dim"}"><span class="ico">${icon(ic||"i-layers")}</span><div class="txt"><b>${esc(name)}</b><span>${esc(hit ? hit.evidence.slice(0,2).join(" · ") : note)}</span></div>
       <div class="tail">${where?`<span class="tag">${esc(where)}</span>`:""}<span class="tag${hit?" ok":""}">${hit?"运行中":"未检测到"}</span></div></div>`).join("")+`</div>`;
 }
 function drawClientChoice() {
@@ -2319,8 +2361,8 @@ document.addEventListener("contextmenu", (e) => e.preventDefault());
 const Demo = {
   handle(m) {
     const s = Demo.state;
-    if (m.t === "ready") { setTimeout(() => { receive(Demo.init); receive(s); receive(Demo.review); receive({ t: "update", state: "available", current: "1.0.1", version: "1.0.2", size: 1520000, lastCheck: "2026-12-15 09:00" }); }, 300); return; }
-    if (m.t === "update" && m.action === "download") { let p = 0; const tick = () => { p += 20; receive({ t: "update", state: p >= 100 ? "ready" : "downloading", pct: p, current: "1.0.1", version: "1.0.2" }); if (p < 100) setTimeout(tick, 250); }; tick(); return; }
+    if (m.t === "ready") { setTimeout(() => { receive(Demo.init); receive(s); receive(Demo.review); receive({ t: "update", state: "available", current: "1.0.2", version: "1.0.3", size: 1520000, lastCheck: "2026-12-15 09:00" }); }, 300); return; }
+    if (m.t === "update" && m.action === "download") { let p = 0; const tick = () => { p += 20; receive({ t: "update", state: p >= 100 ? "ready" : "downloading", pct: p, current: "1.0.2", version: "1.0.3" }); if (p < 100) setTimeout(tick, 250); }; tick(); return; }
     if (m.t === "set") { s[m.key] = m.value; }
     if (m.t === "map") s.map = m.value;
     if (m.t === "core") s.core = m.value;
@@ -2341,7 +2383,7 @@ const Demo = {
     if (m.t === "ui") return;
     if (["set", "map", "core", "stop"].includes(m.t)) receive(Object.assign({}, s));
   },
-  init: { t: "init", version: "1.0.1 · 演示", icon: "", recommended: 14, configDir: "%LOCALAPPDATA%\\LoLOptimize", exePath: "dist\\LoL-Optimize.exe",
+  init: { t: "init", version: "1.0.2 · 演示", icon: "", recommended: 14, configDir: "%LOCALAPPDATA%\\LoLOptimize", exePath: "dist\\LoL-Optimize.exe",
     cores: [...Array(8)].flatMap((_, p) => [{ cpu: p * 2, core: p, perf: true, hybrid: true }, { cpu: p * 2 + 1, core: p, perf: true, hybrid: true }]).concat([...Array(16)].map((_, e) => ({ cpu: 16 + e, core: 8 + e, perf: false, hybrid: true }))) },
   state: { t: "state", status: "正在监测下一次对局启动。窗口可最小化。", tone: "ok", badge: "监测中", pct: 0, running: false, canStart: true, canStop: false, locked: false,
     dir: "C:\\WeGameApps\\英雄联盟\\Game", dirValid: true, map: 2, shared: true, shaders: true, heroes: true, automatic: true, guard: true, bind: false, boost: false,

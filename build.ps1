@@ -12,7 +12,11 @@ try {
         -reference:lib\webview2\Microsoft.Web.WebView2.Core.dll -reference:lib\webview2\Microsoft.Web.WebView2.WinForms.dll `
         -out:dist\LoL-Optimize.exe src\*.cs
     if ($LASTEXITCODE) { throw '编译失败' }
-    Copy-Item lib\webview2\*.dll dist\ -Force
+    # Skip unchanged DLLs: a running copy of the app keeps them locked.
+    Get-ChildItem lib\webview2\*.dll | ForEach-Object {
+        $target = Join-Path dist $_.Name
+        if (-not (Test-Path $target) -or (Get-FileHash $target).Hash -ne (Get-FileHash $_.FullName).Hash) { Copy-Item $_.FullName $target -Force }
+    }
     Copy-Item LICENSE dist\LICENSE.txt -Force
     Get-ChildItem dist -File | Where-Object Extension -in '.exe', '.dll' | ForEach-Object { '{0,-40} {1,8:N0} KB' -f $_.Name, ($_.Length / 1KB) }
 } finally { Pop-Location }

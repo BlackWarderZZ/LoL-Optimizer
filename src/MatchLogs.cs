@@ -45,9 +45,11 @@ internal static class MatchLogs
         DateTime stamp;
         var folders = Directory.GetDirectories(dir)
             .Where(d => DateTime.TryParseExact(Path.GetFileName(d), "yyyy-MM-dd'T'HH-mm-ss", CultureInfo.InvariantCulture, DateTimeStyles.None, out stamp))
-            .OrderByDescending(d => d, StringComparer.Ordinal).Take(take);
+            .OrderByDescending(d => d, StringComparer.Ordinal);
+        // Keep looking past folders without a log (crashed or replay sessions) until `take` matches are found.
         foreach (string folder in folders)
         {
+            if (list.Count >= take) break;
             string log = Directory.GetFiles(folder, "*_r3dlog.txt").FirstOrDefault();
             if (log == null) continue;
             var match = new Match { Start = DateTime.ParseExact(Path.GetFileName(folder), "yyyy-MM-dd'T'HH-mm-ss", CultureInfo.InvariantCulture) };
