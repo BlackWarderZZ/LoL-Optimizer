@@ -87,9 +87,17 @@ internal sealed partial class PreloadWindow
         {
             Anchor = AnchorStyles.None, AutoSize = true, TextAlign = ContentAlignment.MiddleCenter,
             ForeColor = ui.IsDark ? Color.Gainsboro : Color.FromArgb(51, 65, 85),
-            MaximumSize = new Size(S(500), 0), Text = "正在加载界面…", Margin = new Padding(12)
+            MaximumSize = new Size(S(500), 0), Text = "正在加载界面…", Margin = new Padding(12), Font = new Font("Microsoft YaHei UI", 10F)
         };
-        webRetry = new Button { Name = "retryWebInterface", Text = "重新加载界面", Anchor = AnchorStyles.None, AutoSize = true, Visible = false };
+        // Explicit colours: the form still carries the old dark theme's light ForeColor.
+        webRetry = new Button
+        {
+            Name = "retryWebInterface", Text = "重新加载界面", Anchor = AnchorStyles.None, AutoSize = true, Visible = false,
+            FlatStyle = FlatStyle.Flat, BackColor = Color.FromArgb(37, 99, 235), ForeColor = Color.White, Cursor = Cursors.Hand,
+            Font = new Font("Microsoft YaHei UI", 9.5F), Padding = new Padding(S(14), S(5), S(14), S(5)), UseVisualStyleBackColor = false
+        };
+        webRetry.FlatAppearance.BorderSize = 0;
+        webRetry.FlatAppearance.MouseOverBackColor = Color.FromArgb(29, 78, 216);
         webRetry.Click += delegate { RetryWebInterface(); };
         webStatus.Controls.Add(webStatusText, 0, 1);
         webStatus.Controls.Add(webRetry, 0, 2);
@@ -239,6 +247,12 @@ internal sealed partial class PreloadWindow
     private void Post(object message)
     {
         if (!webReady || web == null || IsDisposed) return;
+        // WebView2 may only be touched on the UI thread; background work used to lose its messages here.
+        if (InvokeRequired)
+        {
+            try { BeginInvoke(new Action(() => Post(message))); } catch (InvalidOperationException) { }
+            return;
+        }
         // Even reading CoreWebView2 throws once its browser process is gone (0x8007139F), so all of it stays inside the try.
         try
         {
@@ -248,7 +262,7 @@ internal sealed partial class PreloadWindow
         catch (Exception ex)
         {
             WebLog.Add("post: " + ex.Message);
-            if (ex is System.Runtime.InteropServices.COMException || ex is InvalidOperationException) RecoverWebInterface("post: 0x" + ex.HResult.ToString("X8"));
+            if (ex is System.Runtime.InteropServices.COMException) RecoverWebInterface("post: 0x" + ex.HResult.ToString("X8"));
         }
     }
 

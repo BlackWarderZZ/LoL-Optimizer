@@ -162,7 +162,7 @@ internal static class Updater
         text.AppendLine("chcp 65001 >nul");
         text.AppendLine(":wait");
         text.AppendLine("tasklist /fi \"PID eq " + pid + "\" /nh | find \" " + pid + " \" >nul && (timeout /t 1 /nobreak >nul & goto wait)");
-        text.AppendLine("robocopy \"" + staged.TrimEnd('\\') + "\" \"" + appDir.TrimEnd('\\') + "\" /E /R:5 /W:1 /NFL /NDL /NJH /NJS >nul");
+        text.AppendLine("robocopy \"" + staged.TrimEnd('\\') + "\" \"" + appDir.TrimEnd('\\') + "\" /E /R:30 /W:1 /NFL /NDL /NJH /NJS >nul");
         text.AppendLine("start \"\" \"" + Path.Combine(appDir, "LoL-Optimize.exe") + "\"");
         text.AppendLine("del \"%~f0\"");
         File.WriteAllText(script, text.ToString(), new UTF8Encoding(false));

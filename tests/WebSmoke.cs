@@ -198,24 +198,38 @@ class WebSmoke
 
     static async Task CheckWebRecovery(object web, Form window)
     {
-        var core=web.GetType().GetProperty("CoreWebView2").GetValue(web,null);
-        var call=core.GetType().GetMethod("CallDevToolsProtocolMethodAsync");
-        var crash=(Task)call.Invoke(core,new object[]{"Page.crash","{}"});
-        GC.KeepAlive(crash.ContinueWith(failed => { if(failed.IsFaulted) GC.KeepAlive(failed.Exception); }));
+        // First crash: the window rebuilds WebView2 by itself.
+        Crash(web);
+        for(int i=0;i<100 && (ReferenceEquals(Field(window,"web"),web) || !(bool)Field(window,"webReady"));i++)await Task.Delay(100);
+        var reloaded=Field(window,"web");
+        if(ReferenceEquals(reloaded,web)||!(bool)Field(window,"webReady"))throw new Exception("WebView2 did not reload itself after the first renderer crash");
+        await WaitForValue(reloaded,"document.title==='LoL Optimizer' && !!S.state && $('boot').classList.contains('gone')","true");
+        if(window.Controls.Find("retryWebInterface",true).Any(control=>control.Visible))throw new Exception("Retry button shown although the reload succeeded");
+        Console.WriteLine("PASS first renderer crash reloads the interface automatically");
+        // Second crash within a minute: ask the user instead of looping.
+        Crash(reloaded);
         Control retry=null;
-        for(int i=0;i<35 && retry==null;i++)
+        for(int i=0;i<50 && retry==null;i++)
         {
             retry=window.Controls.Find("retryWebInterface",true).FirstOrDefault(control=>control.Visible && control.Enabled);
             if(retry==null)await Task.Delay(100);
         }
-        if(retry==null)throw new Exception("No recovery action appeared after the isolated WebView2 renderer crashed");
+        if(retry==null)throw new Exception("No recovery action appeared after a second crash");
         ((Button)retry).PerformClick();
         for(int i=0;i<100 && !(bool)Field(window,"webReady");i++)await Task.Delay(100);
         var recovered=Field(window,"web");
-        if(!(bool)Field(window,"webReady")||ReferenceEquals(recovered,web))throw new Exception("WebView2 did not restart in this window");
+        if(!(bool)Field(window,"webReady")||ReferenceEquals(recovered,reloaded))throw new Exception("WebView2 did not restart in this window");
         await WaitForValue(recovered,"document.title==='LoL Optimizer' && !!S.state && $('boot').classList.contains('gone')","true");
         if(retry.Visible)throw new Exception("Recovery surface still covers the loaded page");
-        Console.WriteLine("PASS renderer crash offers native recovery and restarts the interface without exiting the app");
+        Console.WriteLine("PASS second crash offers native recovery and restarts the interface without exiting the app");
+    }
+
+    static void Crash(object web)
+    {
+        var core=web.GetType().GetProperty("CoreWebView2").GetValue(web,null);
+        var call=core.GetType().GetMethod("CallDevToolsProtocolMethodAsync");
+        var crash=(Task)call.Invoke(core,new object[]{"Page.crash","{}"});
+        GC.KeepAlive(crash.ContinueWith(failed => { if(failed.IsFaulted) GC.KeepAlive(failed.Exception); }));
     }
 
     static async Task CheckSettings(object web, Assembly assembly, Form window)
