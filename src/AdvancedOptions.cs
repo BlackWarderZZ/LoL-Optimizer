@@ -111,6 +111,7 @@ internal sealed partial class PreloadWindow
         m["riot"]=FpsData(game,"riot",targetRiot);
         m["latencyCn"]=LatencyInfo(game,"cn");
         m["latencyRiot"]=LatencyInfo(game,"riot");
+        m["filter"]=FilterInfo(game);
         m["nvidia"]=InstalledApps.NvidiaSettings()!=null;
         m["nvidiaGpu"]=GpuVendor.HasNvidia();
         return m;

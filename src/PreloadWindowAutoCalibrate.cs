@@ -11,9 +11,9 @@ using System.Windows.Forms;
 [assembly: AssemblyTitle("LoL Optimizer")]
 [assembly: AssemblyProduct("LoL Optimizer")]
 [assembly: AssemblyCopyright("GPL-3.0")]
-[assembly: AssemblyFileVersion("1.0.3.0")]
+[assembly: AssemblyFileVersion("1.0.4.0")]
 [assembly: AssemblyDescription("英雄联盟资源预读与出帧线程优化")]
-[assembly: AssemblyVersion("1.0.3.0")]
+[assembly: AssemblyVersion("1.0.4.0")]
 
 internal static class PreloadProgram
 {
@@ -271,6 +271,7 @@ internal sealed partial class PreloadWindow : Form
     {
         base.OnHandleCreated(e);
         DarkDwmHelper.ApplyWindowChrome(Handle);
+        if (!revealed) DarkDwmHelper.Cloak(Handle, true);
     }
 
     protected override void OnPaint(PaintEventArgs e)
@@ -732,6 +733,7 @@ internal sealed partial class PreloadWindow : Form
         if (disposing)
         {
             liveTimer.Dispose();
+            revealTimer.Dispose();
             webStartupTimer.Dispose();
             tray.Dispose();
             timer.Dispose();

@@ -13,6 +13,14 @@ try {
     if (-not $PanelOnly -and (Get-Process 'League of Legends','LoL-Preloader','LoL-Optimize' -ErrorAction SilentlyContinue)) {
         throw '请先退出对局和预读器。'
     }
+    & $compiler -nologo -platform:x64 "-out:$dir\CrossRecordingTest.exe" src\CrossRecording.cs tests\CrossRecordingTest.cs
+    if ($LASTEXITCODE) { throw "Cross 测试编译失败" }
+    & "$dir\CrossRecordingTest.exe"
+    if ($LASTEXITCODE) { throw "Cross 回归失败" }
+    & $compiler -nologo -platform:x64 "-out:$dir\FilterChannelTest.exe" src\FilterChannel.cs src\NvidiaProfiles.cs tests\FilterChannelTest.cs
+    if ($LASTEXITCODE) { throw "滤镜测试编译失败" }
+    & "$dir\FilterChannelTest.exe"
+    if ($LASTEXITCODE) { throw "滤镜回归失败" }
     $exe = (Resolve-Path -LiteralPath $Binary).Path
     (Get-FileHash $exe).Hash
     if ($PanelOnly) {
@@ -35,7 +43,7 @@ try {
     if ($LASTEXITCODE) { throw 'EXE 回归失败' }
 } finally {
     Pop-Location
-    foreach ($name in 'Checks.exe','Regression.exe','Panel.exe') {
+    foreach ($name in 'Checks.exe','Regression.exe','Panel.exe','CrossRecordingTest.exe','FilterChannelTest.exe') {
         $file = Join-Path $dir $name
         if (Test-Path -LiteralPath $file) { Remove-Item -LiteralPath $file }
     }

@@ -76,6 +76,9 @@ body {
   transition: background .3s, color .3s;
 }
 button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+/* Focus rings only for people who move with Tab. The window also hands focus to the page at startup. */
+:focus { outline: none; }
+html[data-keys] :focus-visible { outline: 2px solid rgba(var(--a-rgb), .65); outline-offset: 1px; }
 svg.i { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 .num { font-family: "Segoe UI Variable Display", "Segoe UI", sans-serif; font-variant-numeric: tabular-nums; }
 
@@ -379,8 +382,8 @@ html[data-motion="reduced"] *, html[data-motion="reduced"] *::before, html[data-
   animation-duration: .001s !important; animation-delay: 0s !important; transition-duration: .1s !important;
 }
 html[data-motion="reduced"] .page { transform: none; }
-.boot { position: fixed; inset: 0; z-index: 99; display: grid; place-items: center; background: var(--bg); transition: opacity .3s var(--ease), visibility 0s .3s; }
-.boot.gone { opacity: 0; visibility: hidden; }
+.boot { position: fixed; inset: 0; z-index: 99; display: grid; place-items: center; background: var(--bg); }
+.boot.gone { display: none; }
 
 /* ---------- consolidated components ---------- */
 [hidden] { display: none !important; }
@@ -693,6 +696,7 @@ input[type="number"] { width: 76px; padding: 0 8px; text-align: right; font-vari
         </div>
         <div class="label">客户端存储</div>
         <div id="storageRows" class="rows"></div>
+        <p class="note">录制组件单独还原，不参与一键优化或 Windows 设置还原。</p>
         <div class="label">还原</div>
         <div class="row"><span class="ico"><svg class="i"><use href="#i-undo"/></svg></span><div class="txt"><b>还原所选客户端与捕获设置<i class="help" data-help="restoreAll"><svg class="i"><use href="#i-info"/></svg></i></b><span>恢复本工具记录的 Windows 原值；被其他程序改过的项会跳过，保留现状。</span></div>
           <div class="tail"><button class="btn" id="btnRestoreAll"><svg class="i"><use href="#i-undo"/></svg>全部还原</button></div></div>
@@ -735,7 +739,7 @@ input[type="number"] { width: 76px; padding: 0 8px; text-align: right; font-vari
           <div class="row"><span class="ico"><svg class="i"><use href="#i-globe"/></svg></span><div class="txt"><b>界面语言</b><span>切换本工具的界面语言。游戏语言请在客户端里设置。</span></div><div class="seg" id="segLang"></div></div>
           <div class="row"><span class="ico"><svg class="i"><use href="#i-power"/></svg></span><div class="txt"><b>开机自启<span class="tag ok">推荐开启</span><i class="help" data-help="startup"><svg class="i"><use href="#i-info"/></svg></i></b><span id="startupState">登录 Windows 后在托盘启动。</span></div>
             <button class="sw" role="switch" id="startupToggle" aria-label="开机自启" disabled></button></div>
-          <div class="row"><span class="ico"><svg class="i"><use href="#i-tray"/></svg></span><div class="txt"><b>启动后最小化到托盘<i class="help" data-help="startMin"><svg class="i"><use href="#i-info"/></svg></i></b><span>打开程序时不弹出窗口，双击托盘图标打开。</span></div><button class="sw" role="switch" id="swStartMin"></button></div>
+          <div class="row"><span class="ico"><svg class="i"><use href="#i-tray"/></svg></span><div class="txt"><b>开机自启时最小化到托盘<i class="help" data-help="startMin"><svg class="i"><use href="#i-info"/></svg></i></b><span>只影响开机自启。自己打开程序时总是显示主页。</span></div><button class="sw" role="switch" id="swStartMin"></button></div>
           <div class="row"><span class="ico"><svg class="i"><use href="#i-x"/></svg></span><div class="txt"><b>关闭按钮<i class="help" data-help="close"><svg class="i"><use href="#i-info"/></svg></i></b><span>缩到托盘时后台监测继续，自动预读与绑核照常工作。</span></div><div class="seg" id="segClose"></div></div>
         </div>
         <div class="label">外观</div>
@@ -866,6 +870,9 @@ input[type="number"] { width: 76px; padding: 0 8px; text-align: right; font-vari
                   <button class="btn" id="batteryUndo" disabled hidden data-live="batteryUndo">还原</button><span class="tag ok">推荐：关闭</span><button class="btn" data-act="nvBattery" data-help="nvBattery"><svg class="i"><use href="#i-open"/></svg>打开 NVIDIA 设置</button></div></div>
               <div class="row"><span class="ico"><svg class="i"><use href="#i-open"/></svg></span><div class="txt"><b>NVIDIA 驱动设置<i class="help" data-help="nvApp"><svg class="i"><use href="#i-info"/></svg></i></b><span>本工具没有覆盖的选项（例如电源管理模式）请在官方设置里按游戏调整。</span></div>
                 <div class="tail"><button class="btn" id="openPerformanceDriver" data-act="nvApp" disabled><svg class="i"><use href="#i-open"/></svg>打开 NVIDIA</button></div></div>
+              <div class="row" id="filterRow"><span class="ico"><svg class="i"><use href="#i-filter"/></svg></span>
+                <div class="txt"><b>滤镜优先给英雄联盟（Alt+F3）<span class="tag ok">推荐开启</span><i class="help" data-help="filterChannel"><svg class="i"><use href="#i-info"/></svg></i></b><span id="filterState">正在检测…</span></div>
+                <div class="tail"><span class="tag warn" id="filterTag" hidden></span><button class="sw" role="switch" id="swFilter" aria-label="滤镜优先给英雄联盟" disabled></button></div></div>
             </div>
             <div class="card quick-card"><div class="sub-label">NVIDIA 覆盖层快捷操作 <small id="hardwareOverlayStatus">检测中…</small></div>
             <div id="hardwareOverlayActions" class="chips-row"></div></div>
@@ -890,7 +897,7 @@ input[type="number"] { width: 76px; padding: 0 8px; text-align: right; font-vari
 "use strict";
 const $ = (id) => document.getElementById(id);
 const host = window.chrome && window.chrome.webview;
-const S = { page: 0, state: null, init: null, system: null, tools: null, review: null, ui: { theme: "light", accent: "aurora", motion: "full", zoom: 100, closeToTray: true, startMinimized: false, autoUpdate: true }, update: null };
+const S = { page: 0, state: null, init: null, system: null, tools: null, review: null, ui: { theme: "light", accent: "aurora", motion: "full", zoom: 100, closeToTray: true, trayOnStartup: true, autoUpdate: true }, update: null };
 
 const PAGES = [
   ["总览", "预读、出帧线程和最近对局的状态", "i-home"],
@@ -1093,7 +1100,18 @@ const translations = {
   "笔记本请使用厂商性能模式": ["筆電請使用廠商效能模式", "ノート PC ではメーカーのパフォーマンスモードを使用してください", "Use your laptop vendor’s performance mode"],
   "请先选择已安装的游戏客户端": ["請先選擇已安裝的遊戲用戶端", "インストール済みのゲームクライアントを選択してください", "Select an installed game client"],
   "还原所选客户端已记录的 Windows 图形和兼容性原值": ["還原所選用戶端已記錄的 Windows 圖形和相容性原值", "選択したクライアントの Windows グラフィックスと互換性を復元", "Restore saved Windows graphics and compatibility settings for this client"],
-  "不使用海斗小机器人和录制功能时，推荐手动清理 Cross。清理可能影响这些功能，版本更新可能补回。": ["不使用海斗小機器人和錄製功能時，可以手動清理 Cross。版本更新可能補回檔案。", "海斗アシスタントと録画を使わない場合は、Cross を手動で整理できます。更新で再取得される場合があります。", "Consider cleaning Cross only if you do not use the Haidou assistant or recording. Game updates can restore the files."],
+  "包含海斗、录制和共享组件。清空目录会影响海斗。": [null,"海斗と録画の共通ファイルです。空にすると海斗に影響します。","Shared by Haidou and recording. Clearing Cross affects Haidou."],
+  "只停录制，保留海斗助手": [null,"録画のみ停止（海斗は残す）","Pause recording, keep Haidou"],
+  "可单独停用 iCreate，保留海斗。退出大厅后操作。": [null,"ロビー終了後に海斗を残して iCreate のみ停止できます。","Exit the lobby to pause iCreate and keep Haidou."],
+  "已停用 iCreate，海斗文件保留。退出大厅后可还原。": [null,"iCreate は停止中。海斗は保持。ロビー終了後に復元できます。","iCreate paused. Haidou files kept. Exit the lobby to restore."],
+  "更新已补回录制组件，旧备份保留，不覆盖。": [null,"更新で録画が復元されました。バックアップは上書きしません。","Recording is back. The previous backup will not be overwritten."],
+  "未识别录制组件，未做更改。": [null,"録画機能を検出できません。変更なし。","Recording component not recognized. No changes made."],
+  "还原录制": [null,"録画を復元","Restore recording"],
+  "停用录制": [null,"録画を停止","Pause recording"],
+  "请先退出对局、大厅和录制工具，再重试。": [null,"試合、ロビー、録画ツールを終了してください。","Exit the game, lobby and recorder first."],
+  "已还原录制组件。": [null,"録画を復元しました。","Recording restored."],
+  "已停用录制组件，保留海斗。": [null,"録画を停止し海斗を残しました。","Recording paused. Haidou files kept."],
+  "组件状态已变化，请重新检查。": [null,"状態が変わりました。再確認してください。","Component state changed. Check again."],
   "不推荐手动移除。客户端更新可能重新下载。": ["不建議手動移除。用戶端更新可能重新下載。", "手動削除は推奨しません。更新で再取得される場合があります。", "Manual removal is discouraged. Client updates may download the files again."],
   "笔记本使用电池时的节能与限帧功能。请在 NVIDIA App 查看支持情况和开关。": ["筆記本使用電池時的節能與限幀功能。請在 NVIDIA App 查看支持情況和開關。", "バッテリー駆動時の省電力と FPS 制御。対応状況と設定は NVIDIA App で確認できます。", "Power and FPS control on battery. Check support and the toggle in NVIDIA App."],
   "在 NVIDIA App 内操作，按原状态恢复": ["在 NVIDIA App 內操作，按原狀態恢復", "NVIDIA App で操作し、同じ場所で元の設定に戻す", "Use NVIDIA App and restore the original setting there"],
@@ -1140,7 +1158,6 @@ const translations = {
   "行为": ["行為", "動作", "Behavior"],
   "关闭按钮": ["關閉按鈕", "閉じるボタン", "Close button"],
   "最小化到托盘时，自动预读与绑核继续工作": ["最小化到托盤時，自動預讀與綁核繼續工作", "トレイに最小化しても自動先読みと固定は動作します", "Automatic preload and binding keep running in the tray"],
-  "启动后最小化到托盘": ["啟動后最小化到托盤", "起動時にトレイに最小化", "Start minimized"],
   "打开程序时直接进入托盘，双击托盘图标恢复": ["打開程序時直接進入托盤，雙擊托盤圖標恢復", "起動時はトレイに表示。アイコンをダブルクリックして復元。", "Start in the tray. Double-click the tray icon to restore."],
   "更新": ["更新", "更新", "Updates"],
   "当前版本": ["當前版本", "現在のバージョン", "Current version"],
@@ -1431,9 +1448,9 @@ const HELP_TEXT = {
   powerUndo: ["恢复本工具第一次切换前的电源计划。", "Return to the plan that was active before this app first switched it.", "このアプリが最初に切り替える前のプランに戻します。"],
   powerPage: ["打开控制面板的电源选项，查看全部电源计划。", "Open Power Options in Control Panel.", "コントロールパネルの電源オプションを開きます。"],
   powerModePage: ["打开 Windows 设置的「电源」页面，查看当前供电下的电源模式。", "Open the Power page in Windows Settings.", "Windows 設定の電源ページを開きます。"],
-  storageCross: ["Cross 是 WeGame 的英雄联盟助手组件（海斗、录制等），其中包含反作弊相关文件。\n本工具只显示占用并打开位置，不会删除。不用这些功能时推荐手动清理；客户端更新可能重新下载。",
-    "Cross is WeGame's League companion (match assistant, recording). It contains anti-cheat files.\nThis app only shows its size and opens the folder. If you do not use those features, clearing it by hand is recommended; updates may download it again.",
-    "Cross は WeGame の LoL アシスタント（録画など）で、アンチチート関連ファイルを含みます。\nこのアプリは容量表示と場所を開くだけで削除しません。"],
+  storageCross: ["查看 Cross 占用。保留海斗时请勿清空整个目录。", "Check disk usage. Keep Cross intact for Haidou.", "容量を確認します。海斗を使う場合は Cross を空にしないでください。"],
+  pauseRecording: ["只重命名 Cross 下的 icreate 目录，不删文件，不释放空间。游戏更新可能补回。", "Renames only icreate. No files are deleted or space freed. Updates may restore it.", "icreate の名前だけを変更します。容量は変わりません。更新で戻る場合があります。"],
+  restoreRecording: ["把原目录改回 icreate。不会覆盖更新后的文件。", "Restores the original folder name without overwriting updated files.", "更新後のファイルを上書きせず元の名前に戻します。"],
   storageTft: ["云顶之弈的独立资源。只显示占用和位置；手动删除会导致云顶无法启动，客户端更新可能重新下载。",
     "Teamfight Tactics resources. Shows size and location only; deleting them breaks TFT and updates may download them again.",
     "TFT のリソースです。容量と場所の表示のみ。削除すると TFT が起動しなくなります。"],
@@ -1449,6 +1466,9 @@ const HELP_TEXT = {
   nvStats: ["等同按下 Alt+R，显示或隐藏 NVIDIA 性能统计浮窗（帧率、延迟、GPU 占用）。再按一次恢复。",
     "Same as pressing Alt+R: shows or hides NVIDIA performance stats (FPS, latency, GPU load). Press again to restore.",
     "Alt+R と同じです。NVIDIA のパフォーマンス統計を表示／非表示にします。"],
+  filterChannel: ["NVIDIA 滤镜同时只能接一个程序。QQ 先启动时会占住它，这时 Alt+F3 面板能打开，但滤镜不全或没有效果。\n打开后，本工具在显卡驱动里关闭 QQ 的滤镜组件（聊天、截图等功能不受影响），之后发现别的程序占用也会同样处理。不修改游戏。\n第一次打开后，请完全退出并重新打开 QQ 和游戏。关闭开关即还原。",
+    "NVIDIA filters serve only one program at a time. When QQ starts first it holds them: the Alt+F3 panel opens, but filters are missing or do nothing.\nWith this on, the app turns off QQ's filter component in the graphics driver (chat and screenshots are unaffected) and does the same for other programs that take it. The game is not modified.\nAfter turning it on, fully quit and reopen QQ and the game. Turning it off restores everything.",
+    "NVIDIA フィルターは同時に 1 つのプログラムしか使えません。QQ が先に起動すると占有され、Alt+F3 は開いてもフィルターが不足したり効かなかったりします。\nオンにするとドライバーで QQ のフィルター機能だけをオフにし（チャットやスクリーンショットには影響なし）、他のプログラムが占有した場合も同様に処理します。ゲームは変更しません。\n初回は QQ とゲームを完全に終了して開き直してください。オフにすると元に戻ります。"],
   nvFilters: ["等同按下 Alt+F3，在支持的游戏里打开 NVIDIA 滤镜面板，按 Esc 返回。",
     "Same as pressing Alt+F3: opens NVIDIA game filters in supported games. Press Esc to return.",
     "Alt+F3 と同じです。対応ゲームでフィルターを開き、Esc で戻ります。"],
@@ -1489,7 +1509,9 @@ const HELP_TEXT = {
   startup: ["推荐开启。资源预读要在进入游戏之前就在后台运行，开机自启后程序会在登录时最小化到托盘，进局时自动预读和绑核。\n使用当前用户的计划任务，关闭开关即删除该任务。",
     "Recommended. Preloading must already be running before the match starts; with this on, the app starts minimized to the tray at sign-in and preloads and binds automatically.\nUses a per-user scheduled task; turning it off removes the task.",
     "推奨。先読みは試合に入る前からバックグラウンドで動いている必要があります。オンにするとサインイン時にトレイで起動し、試合開始時に自動で先読みとスレッド固定を行います。\nユーザー単位のタスクを使い、オフにすると削除されます。"],
-  startMin: ["启动时不弹出主窗口，直接进入托盘。双击托盘图标打开。", "Starts in the tray without opening the window. Double-click the tray icon to open it.", "ウィンドウを開かずトレイで起動します。"],
+  startMin: ["开机自启时不弹出窗口，直接在托盘运行，双击托盘图标打开。关闭后，开机自启会弹出主窗口。手动打开程序不受影响。",
+    "At sign-in the app starts in the tray without a window; double-click the tray icon to open it. When off, the window opens at sign-in. Opening the app yourself always shows the window.",
+    "サインイン時はウィンドウを開かずトレイで起動します。トレイアイコンをダブルクリックで開きます。オフにするとサインイン時に開きます。手動で開いた場合は常に表示します。"],
   close: ["选「最小化到托盘」时，点右上角 × 只隐藏窗口，后台监测继续。\n彻底退出请用托盘菜单或「设置 → 退出程序」。",
     "With Minimize to tray, the × button only hides the window and monitoring continues.\nTo quit, use the tray menu or Settings → Exit.",
     "「トレイに最小化」では × でウィンドウを隠すだけで監視は続きます。\n終了はトレイメニューか設定から行います。"],
@@ -1552,8 +1574,6 @@ for (const [zh, en, ja] of [
   ["条线索", "clues", "件の手がかり"],
   ["常规", "General", "一般"],
   ["切换本工具的界面语言。游戏语言请在客户端里设置。", "Language of this app. Set the game language in the client.", "このアプリの表示言語。ゲームの言語はクライアントで設定します。"],
-  ["启动后最小化到托盘", "Start minimized to tray", "トレイに最小化して起動"],
-  ["打开程序时不弹出窗口，双击托盘图标打开。", "Starts without a window; double-click the tray icon to open.", "ウィンドウなしで起動し、トレイアイコンのダブルクリックで開きます。"],
   ["关闭按钮", "Close button", "閉じるボタン"],
   ["缩到托盘时后台监测继续，自动预读与绑核照常工作。", "In the tray, monitoring continues and automatic preloading and pinning keep working.", "トレイでも監視は続き、自動先読みとコア固定は動作します。"],
   ["跟随系统时随 Windows 的浅色 / 深色设置切换。", "System follows the Windows light or dark setting.", "システムに合わせると Windows のライト／ダーク設定に従います。"],
@@ -1692,8 +1712,28 @@ for (const [zh, en, ja] of [
   ["。在 NVIDIA App 里关闭即可。", ". Turn it off in the NVIDIA App.", "。NVIDIA App でオフにしてください。"],
   ["当前：", "Current: ", "現在："],
   ["本机自检", "System check", "システムチェック"],
+  ["占用程序：", "Held by: ", "占有中："],
+  ["。英雄联盟因此加载不了滤镜。", ". League of Legends cannot load filters. ", "。League of Legends はフィルターを読み込めません。"],
+  ["请先退出它，进游戏后再打开。", "Quit it first, then open it again once you are in the game.", "先に終了し、ゲーム開始後に開いてください。"],
+  ["。已设置解除，完全退出并重新打开它后生效。", ". Release is set. Fully quit and reopen it to apply.", "。解除を設定しました。完全に終了して開き直すと有効になります。"],
+  ["英雄联盟正在使用滤镜，状态正常。", "League of Legends holds the filter. All good.", "League of Legends が使用中です。正常です。"],
+  ["没有读到 NVIDIA App 的记录，无法判断。", "No NVIDIA App record found, so the state is unknown.", "NVIDIA App の記録がなく、判定できません。"],
+  ["被占用", "In use", "占有中"],
+  ["待重启", "Restart needed", "再起動待ち"],
+  ["已还原，重启对应程序后生效。", "Restored. Restart that program to apply.", "元に戻しました。プログラムの再起動後に有効です。"],
+  ["这个程序没有单独的 NVIDIA 配置。请先退出它，进游戏后再打开。", "This program has no NVIDIA profile of its own. Quit it first and reopen it once you are in the game.", "このプログラム専用の NVIDIA プロファイルがありません。先に終了し、ゲーム開始後に開いてください。"],
+  ["滤镜优先给英雄联盟（Alt+F3）", "Game filter goes to LOL first (Alt+F3)", "フィルターを LoL に優先（Alt+F3）"],
+  ["滤镜优先给英雄联盟", "Game filter goes to LOL first", "フィルターを LoL に優先"],
+  ["打开右侧开关即可解决。", "Turn on the switch to fix it.", "右のスイッチをオンにすると解決します。"],
+  ["已开启。QQ 等软件可以照常使用，发现占用会自动处理。", "On. Use QQ as usual; anything that takes the filter is handled automatically.", "オン。QQ などは通常どおり使えます。占有は自動で処理します。"],
+  ["QQ 等软件先启动时会占住滤镜，导致游戏里滤镜不全或没有效果。", "QQ and similar apps take the filter when they start first, so filters are missing or do nothing in game.", "QQ などが先に起動するとフィルターを占有し、ゲーム内で不足したり効かなくなります。"],
+  ["已开启。请完全退出并重新打开占用程序，再重开游戏。", "On. Fully quit and reopen that program, then restart the game.", "オンにしました。そのプログラムを完全に終了して開き直し、ゲームも再起動してください。"],
+  ["已开启，下次进游戏生效。", "On. Applies the next time you start a game.", "オンにしました。次回のゲームから有効です。"],
+  ["开机自启时最小化到托盘", "Start in the tray at sign-in", "サインイン時はトレイで起動"],
+  ["只影响开机自启。自己打开程序时总是显示主页。", "Affects sign-in only. Opening the app yourself always shows the home page.", "サインイン時のみ。手動で開いた場合は常にホームを表示します。"],
   ["预读计划", "Preload plan", "先読みプラン"], ["修改范围", "Change scope", "範囲を変更"], ["本局英雄", "Match champions", "試合のチャンピオン"],
   ["着色器缓存", "Shader cache", "シェーダーキャッシュ"], ["进局自动开始", "Start on match", "試合で自動開始"],
+  ["录制组件单独还原，不参与一键优化或 Windows 设置还原。", "Restore recording separately. One-click tuning and Windows restore leave it unchanged.", "録画は個別に復元します。一括最適化や Windows 設定の復元には含まれません。"],
   ["未读取", "Not read", "未取得"],
 ]) translations[zh] = [null, ja, en];
 const traditionalChars = {"与": "與", "两": "兩", "个": "個", "为": "為", "义": "義", "乱": "亂", "仅": "僅", "从": "從", "仓": "倉", "优": "優", "会": "會", "传": "傳", "体": "體", "储": "儲", "兰": "蘭", "关": "關", "内": "內", "写": "寫", "决": "決", "况": "況", "准": "準", "减": "減", "几": "幾", "击": "擊", "划": "劃", "刚": "剛", "删": "刪", "别": "別", "务": "務", "动": "動", "区": "區", "单": "單", "厂": "廠", "历": "歷", "压": "壓", "参": "參", "双": "雙", "发": "發", "变": "變", "叠": "疊", "台": "臺", "吗": "嗎", "启": "啟", "员": "員", "响": "響", "唤": "喚", "围": "圍", "国": "國", "图": "圖", "块": "塊", "处": "處", "备": "備", "复": "復", "头": "頭", "夹": "夾", "实": "實", "对": "對", "将": "將", "尝": "嘗", "层": "層", "属": "屬", "峡": "峽", "师": "師", "帧": "幀", "库": "庫", "应": "應", "开": "開", "异": "異", "张": "張", "强": "強", "当": "當", "录": "錄", "径": "徑", "态": "態", "总": "總", "戏": "戲", "户": "戶", "扑": "撲", "执": "執", "护": "護", "报": "報", "拦": "攔", "择": "擇", "挂": "掛", "换": "換", "据": "據", "数": "數", "无": "無", "旧": "舊", "时": "時", "显": "顯", "暂": "暫", "机": "機", "权": "權", "条": "條", "来": "來", "极": "極", "构": "構", "标": "標", "样": "樣", "档": "檔", "检": "檢", "没": "沒", "浅": "淺", "测": "測", "浏": "瀏", "温": "溫", "滤": "濾", "点": "點", "热": "熱", "状": "狀", "独": "獨", "现": "現", "电": "電", "画": "畫", "监": "監", "盖": "蓋", "盘": "盤", "着": "著", "确": "確", "稳": "穩", "笔": "筆", "简": "簡", "类": "類", "紧": "緊", "红": "紅", "约": "約", "级": "級", "纹": "紋", "线": "線", "练": "練", "组": "組", "细": "細", "经": "經", "绑": "綁", "结": "結", "给": "給", "绝": "絕", "统": "統", "继": "繼", "绪": "緒", "续": "續", "缓": "緩", "编": "編", "缩": "縮", "罗": "羅", "联": "聯", "脑": "腦", "腾": "騰", "节": "節", "荐": "薦", "获": "獲", "蓝": "藍", "补": "補", "装": "裝", "见": "見", "观": "觀", "览": "覽", "计": "計", "认": "認", "议": "議", "讯": "訊", "记": "記", "许": "許", "设": "設", "访": "訪", "证": "證", "识": "識", "译": "譯", "试": "試", "话": "話", "询": "詢", "该": "該", "语": "語", "误": "誤", "说": "說", "请": "請", "读": "讀", "调": "調", "败": "敗", "资": "資", "跃": "躍", "转": "轉", "轮": "輪", "软": "軟", "载": "載", "较": "較", "辑": "輯", "输": "輸", "边": "邊", "过": "過", "运": "運", "还": "還", "这": "這", "进": "進", "连": "連", "迟": "遲", "选": "選", "钩": "鉤", "钮": "鈕", "错": "錯", "键": "鍵", "镜": "鏡", "闭": "閉", "问": "問", "闲": "閑", "间": "間", "际": "際", "随": "隨", "隐": "隱", "页": "頁", "顶": "頂", "项": "項", "顾": "顧", "预": "預", "频": "頻", "题": "題", "饰": "飾", "驱": "驅", "验": "驗"};
@@ -1839,7 +1879,7 @@ function buildStatic() {
   $("btnUpdPage").onclick = () => send("update", { action: "page" });
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", applyUi);
   $("swatches").onclick = (e) => { const s = e.target.closest(".swatch"); if (s) setUi("accent", s.dataset.accent); };
-  $("swStartMin").onclick = () => setUi("startMinimized", !S.ui.startMinimized);
+  $("swStartMin").onclick = () => setUi("trayOnStartup", !S.ui.trayOnStartup);
 
   $("btnStart").onclick = () => send("start");
   $("btnStop").onclick = () => send("stop");
@@ -1848,6 +1888,7 @@ function buildStatic() {
   $("btnAutoSearch").onclick = () => send("scanClients");
   $("preloadClient").onchange = () => { const id = $("preloadClient").value; if(id) send("client",{id}); };
   $("driverClient").onchange = renderDriverControls;
+  $("swFilter").onclick = () => send("act", { id: $("swFilter").getAttribute("aria-checked")==="true" ? "filterOff" : "filterOn" });
   $("readNvidiaLive").onclick = () => send("advanced");
   $("latencyApply").onclick = () => S.latencyPath==="app" ? send("liveNvidiaChange",{action:"latencyApp",value:Number($("latencyMode").value)}) : driverLatency(false);
   $("latencyUndo").onclick = () => S.latencyPath==="app" ? send("liveNvidiaChange",{action:"latencyAppUndo",value:Number($("latencyMode").value)}) : driverLatency(true);
@@ -2001,7 +2042,8 @@ function rowsInto(id, rows, start) {
     if (r.saved) tailHtml += `<span class="tag">已修改</span><button class="btn ghost" data-undo="${r.id}" data-tip="${esc(r.undoTip || "还原为首次修改前的值")}">${icon("i-undo")}还原</button>`;
     if (r.kind === "switch") tailHtml += `<button class="sw" role="switch" data-act="${r.id}" aria-checked="${r.on}" ${r.enabled ? "" : "disabled"}></button>`;
     if (r.kind === "key") tailHtml += `<button class="btn" data-act="${r.id}" ${r.enabled ? "" : "disabled"}><kbd>${r.label.split("+").map((k) => `<i>${esc(k.trim())}</i>`).join("+")}</kbd></button>`;
-    if (r.kind === "open") tailHtml += `<button class="btn${cross ? " caution" : ""}" data-act="${r.id}" ${r.enabled ? "" : "disabled"}>${icon("i-open")}${esc(r.label || "打开")}</button>`;
+    if (r.id === "pauseRecording" || r.id === "restoreRecording") tailHtml += `<button class="btn${r.enabled ? " preset" : ""}" data-act="${r.id}" ${r.enabled ? "" : "disabled"}>${icon(r.id === "restoreRecording" ? "i-undo" : "i-stop")}${esc(r.label)}</button>`;
+    else if (r.kind === "open") tailHtml += `<button class="btn${cross ? " caution" : ""}" data-act="${r.id}" ${r.enabled ? "" : "disabled"}>${icon("i-open")}${esc(r.label || "打开")}</button>`;
     return `<div class="row rise${preset ? " preset" : ""}${cross ? " caution" : ""}${r.enabled === false && r.kind !== "open" ? " off" : ""}" style="--i:${(start || 1) + n}"><span class="ico">${icon(r.icon)}</span>
       <div class="txt"><b>${esc(r.title)}${helpMark(r.id)}</b><span ${r.tip ? `data-tip="${esc(r.tip)}"` : ""}>${esc(r.detail)}</span></div><div class="tail">${tailHtml}</div></div>`;
   }).join("");
@@ -2019,6 +2061,7 @@ function drawAdvanced(m) {
     setText($("mouseDevices"), m.devices || "未识别到鼠标品牌，可直接测量");
     rowsInto("mouseTools", m.mouseTools, 1);
     renderDriverControls();
+    renderFilter(m.filter);
     applyNvidiaGpu(m.nvidiaGpu);
   }
 }
@@ -2060,6 +2103,22 @@ function renderDriverControls() {
   setText($("driverScope"), m.cn.shared ? "国服和国际服使用同一个 NVIDIA 驱动配置，下面的帧率和低延迟会同时作用于两端。" :
     "驱动按游戏程序匹配配置。选择要调整的客户端。");
   renderLatency();
+}
+function renderFilter(f) {
+  if (!f) return;
+  const busy=f.state==="busy", pending=f.state==="pending";
+  setText($("filterState"), busy ? "占用程序：" + f.name + "。英雄联盟因此加载不了滤镜。" + (f.can && !f.guard ? "打开右侧开关即可解决。" : "请先退出它，进游戏后再打开。") :
+    pending ? "占用程序：" + f.name + "。已设置解除，完全退出并重新打开它后生效。" :
+    f.state==="game" ? "英雄联盟正在使用滤镜，状态正常。" :
+    f.state==="unknown" ? "没有读到 NVIDIA App 的记录，无法判断。" :
+    f.guard ? "已开启。QQ 等软件可以照常使用，发现占用会自动处理。" : "QQ 等软件先启动时会占住滤镜，导致游戏里滤镜不全或没有效果。");
+  const tag=$("filterTag");
+  tag.hidden=!busy && !pending;
+  setText(tag, pending ? "待重启" : "被占用");
+  $("filterRow").classList.toggle("caution",busy);
+  $("filterRow").classList.toggle("preset",!busy);
+  setSw($("swFilter"), f.guard);
+  $("swFilter").disabled=f.state==="unknown" && !f.guard;
 }
 // PCs without an NVIDIA GPU: keep the rows visible, but grey and not clickable.
 function applyNvidiaGpu(has) {
@@ -2284,7 +2343,7 @@ function applyUi() {
   setText($("accentName"), (ACCENTS.find((a) => a[0] === u.accent) || ACCENTS[0])[1]);
   segSet($("segMotion"), u.motion === "reduced" ? 1 : 0);
   segSet($("segClose"), u.closeToTray ? 0 : 1);
-  setSw($("swStartMin"), u.startMinimized);
+  setSw($("swStartMin"), u.trayOnStartup);
 }
 
 /* ---------- updates ---------- */
@@ -2334,7 +2393,11 @@ function receive(m) {
       const boot=$("boot");
       if (!boot.classList.contains("gone")) {
         boot.classList.add("gone");
-        send("uiRendered");
+        // Entrance animations would replay the fade the window just avoided. Report after the first real paint;
+        // the timer covers a hidden window, where animation frames do not run.
+        document.getAnimations().forEach(a => { try { if (a.effect.getComputedTiming().iterations !== Infinity) a.finish(); } catch (_) {} });
+        let told=false; const tell=()=>{ if (!told) { told=true; send("uiRendered"); } };
+        requestAnimationFrame(()=>requestAnimationFrame(tell)); setTimeout(tell,150);
       }
       break;
     }
@@ -2374,8 +2437,8 @@ document.addEventListener("contextmenu", (e) => e.preventDefault());
 const Demo = {
   handle(m) {
     const s = Demo.state;
-    if (m.t === "ready") { setTimeout(() => { receive(Demo.init); receive(s); receive(Demo.review); receive({ t: "update", state: "available", current: "1.0.3", version: "1.0.4", size: 1520000, lastCheck: "2026-12-15 09:00" }); }, 300); return; }
-    if (m.t === "update" && m.action === "download") { let p = 0; const tick = () => { p += 20; receive({ t: "update", state: p >= 100 ? "ready" : "downloading", pct: p, current: "1.0.3", version: "1.0.4" }); if (p < 100) setTimeout(tick, 250); }; tick(); return; }
+    if (m.t === "ready") { setTimeout(() => { receive(Demo.init); receive(s); receive(Demo.review); receive({ t: "update", state: "available", current: "1.0.4", version: "1.0.5", size: 1520000, lastCheck: "2026-12-15 09:00" }); }, 300); return; }
+    if (m.t === "update" && m.action === "download") { let p = 0; const tick = () => { p += 20; receive({ t: "update", state: p >= 100 ? "ready" : "downloading", pct: p, current: "1.0.4", version: "1.0.5" }); if (p < 100) setTimeout(tick, 250); }; tick(); return; }
     if (m.t === "set") { s[m.key] = m.value; }
     if (m.t === "map") s.map = m.value;
     if (m.t === "core") s.core = m.value;
@@ -2396,7 +2459,7 @@ const Demo = {
     if (m.t === "ui") return;
     if (["set", "map", "core", "stop"].includes(m.t)) receive(Object.assign({}, s));
   },
-  init: { t: "init", version: "1.0.3 · 演示", icon: "", recommended: 14, configDir: "%LOCALAPPDATA%\\LoLOptimize", exePath: "dist\\LoL-Optimize.exe",
+  init: { t: "init", version: "1.0.4 · 演示", icon: "", recommended: 14, configDir: "%LOCALAPPDATA%\\LoLOptimize", exePath: "dist\\LoL-Optimize.exe",
     cores: [...Array(8)].flatMap((_, p) => [{ cpu: p * 2, core: p, perf: true, hybrid: true }, { cpu: p * 2 + 1, core: p, perf: true, hybrid: true }]).concat([...Array(16)].map((_, e) => ({ cpu: 16 + e, core: 8 + e, perf: false, hybrid: true }))) },
   state: { t: "state", status: "正在监测下一次对局启动。窗口可最小化。", tone: "ok", badge: "监测中", pct: 0, running: false, canStart: true, canStop: false, locked: false,
     dir: "C:\\WeGameApps\\英雄联盟\\Game", dirValid: true, map: 2, shared: true, shaders: true, heroes: true, automatic: true, guard: true, bind: false, boost: false,
@@ -2421,6 +2484,8 @@ const Demo = {
     { when: "2026-12-15 01:54", avg: 5.43, max: 1150.6, focus: 3 }, { when: "2026-12-14 01:00", avg: 4.23, max: 1124.5, focus: 0 } ] },
 };
 
+document.addEventListener("keydown", e => { if (e.key==="Tab") document.documentElement.dataset.keys=""; }, true);
+document.addEventListener("pointerdown", () => { delete document.documentElement.dataset.keys; }, true);
 watchTranslations();
 const tooltip=$("globalTip");
 document.addEventListener("pointermove", e => {

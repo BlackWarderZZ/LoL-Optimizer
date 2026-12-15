@@ -145,6 +145,15 @@ internal static class DarkDwmHelper
         catch (Exception) { }
     }
 
+    // DWMWA_CLOAK = 13. A cloaked window exists and renders but is not shown on screen.
+    internal static void Cloak(IntPtr hwnd, bool on)
+    {
+        if (hwnd == IntPtr.Zero) return;
+        int value = on ? 1 : 0;
+        try { DwmSetWindowAttribute(hwnd, 13, ref value, 4); }
+        catch (Exception) { }
+    }
+
     internal static void BeginWindowDrag(IntPtr hwnd, int hit = 2)
     {
         if (hwnd == IntPtr.Zero) return;

@@ -50,6 +50,8 @@ class PanelTest
                     var review = (Dictionary<string, object>)type.GetMethod("ReviewData", B).Invoke(null, new object[] { folder.Text });
                     if (!show) continue;
                     Console.WriteLine("系统优化"); bad += Print(system, true);
+                    var storage = (IEnumerable)type.GetMethod("StorageRows", B).Invoke(null, new object[] { folder.Text });
+                    Console.WriteLine("客户端存储"); bad += Print(storage, true);
                     Console.WriteLine("覆盖层"); bad += Print((IEnumerable)tools["overlay"], true);
                     Console.WriteLine("官方入口"); bad += Print((IEnumerable)tools["apps"], true);
                     var d = (int[])review["display"];

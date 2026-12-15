@@ -20,7 +20,7 @@ using Microsoft.Web.WebView2.WinForms;
 // and changes them through the handlers below, so preload and binding logic are untouched.
 internal sealed partial class PreloadWindow
 {
-    internal const string Version = "1.0.3";
+    internal const string Version = "1.0.4";
     internal static readonly string DataDir = ResolveDataDir();
     internal static readonly List<string> WebLog = new List<string>();
 
@@ -77,10 +77,25 @@ internal sealed partial class PreloadWindow
                 catch (Exception ex) { LogUnexpected(ex); }
             });
         };
-        Shown += delegate { if (ui.StartMinimized || Environment.GetCommandLineArgs().Contains("--startup")) BeginInvoke(new Action(delegate { tray.HideToTray(); })); };
+        // Only the sign-in task may start hidden. Opening the program by hand always shows the window.
+        Shown += delegate { if (ui.TrayOnStartup && Environment.GetCommandLineArgs().Contains("--startup")) BeginInvoke(new Action(delegate { tray.HideToTray(); })); };
+        // The window stays cloaked until the first page is drawn; a slow start shows the loading text instead.
+        revealTimer.Tick += delegate { Reveal(); };
+        Shown += delegate { if (!revealed) revealTimer.Start(); };
         Activated += delegate { if (page == 3 || page == 4 || page == 8) RefreshPage(page); };
-        liveTimer.Tick += delegate { TrackActiveClient(); if (page == 8 && Visible) RefreshLiveNvidia(); };
+        liveTimer.Tick += delegate { TrackActiveClient(); WatchFilterChannel(); if (page == 8 && Visible) RefreshLiveNvidia(); };
         Shown += delegate { TrackActiveClient(); liveTimer.Start(); };
+    }
+
+    private bool revealed;
+    private readonly System.Windows.Forms.Timer revealTimer = new System.Windows.Forms.Timer { Interval = 2500 };
+
+    private void Reveal()
+    {
+        revealTimer.Stop();
+        if (revealed || IsDisposed) return;
+        revealed = true;
+        if (IsHandleCreated) DarkDwmHelper.Cloak(Handle, false);
     }
 
     private void BuildWebStatus()
@@ -172,7 +187,7 @@ internal sealed partial class PreloadWindow
                 if (kind != CoreWebView2ProcessFailedKind.BrowserProcessExited &&
                     kind != CoreWebView2ProcessFailedKind.RenderProcessExited &&
                     kind != CoreWebView2ProcessFailedKind.RenderProcessUnresponsive) return;
-                RecoverWebInterface("process: " + kind);
+                RecoverWebInterface("process: " + kind + ", reason " + e.Reason + ", exit 0x" + e.ExitCode.ToString("X8"));
             };
             view.NavigateToString(Resource("ui.html"));
         }
@@ -188,6 +203,7 @@ internal sealed partial class PreloadWindow
     private void ShowWebProblem(string message,string diagnostic)
     {
         if (IsDisposed || Disposing) return;
+        Reveal();
         webStartupTimer.Stop();
         webStatusText.Text = message;
         webRetry.Visible = true;
@@ -515,6 +531,7 @@ internal sealed partial class PreloadWindow
                 if (!webReady) break;
                 webStartupTimer.Stop();
                 webStatus.Visible = false;
+                Reveal();
                 break;
             case "update":
                 string step = Str(m, "action");
@@ -636,6 +653,7 @@ internal sealed partial class PreloadWindow
             case "ui":
                 object value;
                 m.TryGetValue("value", out value);
+                if (Str(m, "key") == "filterGuard") break;
                 ui.Set(Str(m, "key"), value);
                 if (Str(m, "key") == "zoom") ApplyZoom(web);
                 try { ui.Save(); Notify("已保存。",false); }
@@ -719,7 +737,7 @@ internal sealed partial class PreloadWindow
     {
         if (section=="appearance")
         {
-            ui.Theme="light"; ui.Accent="aurora"; ui.Motion="full"; ui.Zoom=100; ui.CloseToTray=true; ui.StartMinimized=false;
+            ui.Theme="light"; ui.Accent="aurora"; ui.Motion="full"; ui.Zoom=100; ui.CloseToTray=true; ui.TrayOnStartup=true;
             ui.Save();
             ApplyZoom(web);
             var preferences=Msg("uiSaved");
@@ -855,10 +873,21 @@ internal sealed partial class PreloadWindow
     internal static List<Dictionary<string, object>> StorageRows(string selected)
     {
         string game = ClientDiagnostics.Find(selected, false);
+        string cross = ClientDiagnostics.ComponentFolder(game, "Cross");
+        var state = CrossRecording.Read(cross);
+        bool paused = state == CrossRecording.State.Paused;
+        var recording = AppRow(paused ? "restoreRecording" : "pauseRecording", "i-record",
+            "只停录制，保留海斗助手", cross,
+            paused ? "已停用 iCreate，海斗文件保留。退出大厅后可还原。" :
+            state == CrossRecording.State.Conflict ? "更新已补回录制组件，旧备份保留，不覆盖。" :
+            state == CrossRecording.State.Present ? "可单独停用 iCreate，保留海斗。退出大厅后操作。" :
+            "未识别录制组件，未做更改。", paused ? "还原录制" : "停用录制");
+        recording["enabled"] = paused || state == CrossRecording.State.Present;
         return new List<Dictionary<string, object>>
         {
-            AppRow("storageCross", "i-gamepad", "WeGame Cross", ClientDiagnostics.ComponentFolder(game, "Cross"),
-                "不使用海斗小机器人和录制功能时，推荐手动清理 Cross。清理可能影响这些功能，版本更新可能补回。", "查看占用"),
+            AppRow("storageCross", "i-gamepad", "WeGame Cross", cross,
+                "包含海斗、录制和共享组件。清空目录会影响海斗。", "查看占用"),
+            recording,
             AppRow("storageTft", "i-cube", "云顶之弈 TFT", ClientDiagnostics.ComponentFolder(game, "TFT"),
                 "不推荐手动移除。客户端更新可能重新下载。", "查看占用")
         };
@@ -972,6 +1001,10 @@ internal sealed partial class PreloadWindow
             case "powerModePage": Process.Start("ms-settings:powersleep"); break;
             case "nvBattery":
             case "nvLatency": InstalledApps.OpenNvidiaSettings(); break;
+            case "filterOn": case "filterOff": SetFilterGuard(id == "filterOn"); break;
+            case "pauseRecording": case "restoreRecording":
+                ChangeCrossRecording(id == "restoreRecording");
+                break;
             case "storageTft": case "storageCross":
                 InspectComponent(id == "storageTft" ? "TFT" : "Cross");
                 break;
@@ -996,6 +1029,25 @@ internal sealed partial class PreloadWindow
         }
     }
 
+    private void ChangeCrossRecording(bool restore)
+    {
+        string cross = ClientDiagnostics.ComponentFolder(ClientDiagnostics.Find(directory.Text, false), "Cross");
+        string prompt = ui.Language == "en" ? (restore ? "Restore recording and highlights?" : "Pause recording and highlights? Only the iCreate folder will be renamed. Haidou files stay in place. Updates may restore recording.") :
+            ui.Language == "ja" ? (restore ? "録画とハイライトを復元しますか？" : "録画とハイライトを停止しますか？iCreate のみ名前を変更し、海斗は残します。更新で元に戻る場合があります。") :
+            ui.Language == "zh-Hant" ? (restore ? "還原錄製與精彩時刻？" : "停用錄製與精彩時刻？只重新命名 iCreate，保留海斗。遊戲更新可能補回。") :
+            (restore ? "还原录制与精彩时刻？" : "停用录制与精彩时刻？仅重命名 iCreate 文件夹，保留海斗。游戏更新可能补回。");
+        try
+        {
+            if (cross == null) throw new DirectoryNotFoundException("未找到 Cross 目录");
+            if (MessageBox.Show(this, prompt + "\r\n\r\n" + cross, "WeGame · iCreate",
+                MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+            CrossRecording.Change(cross, restore);
+            Notify(restore ? "已还原录制组件。" : "已停用录制组件，保留海斗。", false);
+        }
+        catch (Exception ex) { Notify(ex.GetBaseException().Message, true); }
+        finally { PostSystem(); }
+    }
+
     private async void InspectComponent(string name)
     {
         string path = ClientDiagnostics.ComponentFolder(ClientDiagnostics.Find(directory.Text, false), name);
@@ -1007,7 +1059,7 @@ internal sealed partial class PreloadWindow
             if (IsDisposed) return;
             string info = path + "\r\n\r\n文件总大小 " + (bytes / 1073741824.0).ToString("F2") +
                 " GiB。\r\n" + (name=="Cross"
-                    ? "不使用海斗小机器人和录制功能时可考虑手动清理。清理可能影响这些功能，游戏更新也可能补回。"
+                    ? "海斗和录制共用 Cross。保留海斗时请勿清空目录，可在系统优化中单独停用录制。"
                     : "不推荐手动移除。目录可能包含 ACE 组件，游戏更新也可能补回。") +
                 "\r\n\r\n要在资源管理器中查看吗？";
             if (MessageBox.Show(this, info, name + " · 磁盘占用", MessageBoxButtons.YesNo,
@@ -1222,7 +1274,8 @@ internal sealed class UiSettings
     internal string Accent = "aurora", Motion = "full", Theme = "light", LastCheck = "";
     internal string Language = "zh";
     internal int FpsCn = 240, FpsRiot = 240, Zoom = 100;
-    internal bool CloseToTray = true, StartMinimized, AutoUpdate = true;
+    internal bool CloseToTray = true, TrayOnStartup = true, AutoUpdate = true;
+    internal bool FilterGuard;
 
     internal bool IsDark
     {
@@ -1288,7 +1341,8 @@ internal sealed class UiSettings
             case "autoUpdate": AutoUpdate = flag; break;
             case "lastCheck": LastCheck = text; break;
             case "closeToTray": CloseToTray = flag; break;
-            case "startMinimized": StartMinimized = flag; break;
+            case "trayOnStartup": TrayOnStartup = flag; break;
+            case "filterGuard": FilterGuard = flag; break;
         }
     }
 
@@ -1297,8 +1351,8 @@ internal sealed class UiSettings
         Directory.CreateDirectory(Path.GetDirectoryName(path));
         File.WriteAllLines(path, new[]
         {
-            "language=" + Language, "fpsCn=" + FpsCn, "fpsRiot=" + FpsRiot, "theme=" + Theme, "zoom=" + Zoom, "accent=" + Accent, "motion=" + Motion, "closeToTray=" + CloseToTray, "startMinimized=" + StartMinimized,
-            "autoUpdate=" + AutoUpdate, "lastCheck=" + LastCheck
+            "language=" + Language, "fpsCn=" + FpsCn, "fpsRiot=" + FpsRiot, "theme=" + Theme, "zoom=" + Zoom, "accent=" + Accent, "motion=" + Motion, "closeToTray=" + CloseToTray, "trayOnStartup=" + TrayOnStartup,
+            "autoUpdate=" + AutoUpdate, "lastCheck=" + LastCheck, "filterGuard=" + FilterGuard
         });
     }
 
@@ -1306,7 +1360,7 @@ internal sealed class UiSettings
     {
         return new Dictionary<string, object>
         {
-            { "language", Language }, { "theme", Theme }, { "zoom", Zoom }, { "accent", Accent }, { "motion", Motion }, { "closeToTray", CloseToTray }, { "startMinimized", StartMinimized },
+            { "language", Language }, { "theme", Theme }, { "zoom", Zoom }, { "accent", Accent }, { "motion", Motion }, { "closeToTray", CloseToTray }, { "trayOnStartup", TrayOnStartup },
             { "autoUpdate", AutoUpdate }
         };
     }
