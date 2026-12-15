@@ -176,13 +176,22 @@ internal sealed partial class PreloadWindow
             {
                 bool isolated;
                 var profile=ResolveProfile(nv,game,client,out isolated);
+                bool shared=!isolated && SharedProfile(nv,game);
                 if(profile!=null)
-                    return new { target, fps=(int?)profile.Value, profile=profile.Name, isolated,
-                        restore=File.Exists(ConfigFile("fps-"+client+"-restore.txt")) };
+                    return new { target, fps=(int?)profile.Value, profile=profile.Name, isolated, shared,
+                        restore=File.Exists(ConfigFile("fps-"+(shared?"shared":client)+"-restore.txt")) };
             }
         }
         catch (Exception) { }
-        return new { target, fps=(int?)null, profile="", isolated=false, restore=false };
+        return new { target, fps=(int?)null, profile="", isolated=false, shared=false, restore=false };
+    }
+
+    // Both clients resolve to the same driver profile (the usual "League of Legends" one): one setting serves both.
+    private static bool SharedProfile(NvidiaProfiles nv,string game)
+    {
+        var cn=nv.Read(GameExe(ClientDiagnostics.Find(game,false)));
+        var riot=nv.Read(GameExe(ClientDiagnostics.Find(game,true)));
+        return cn!=null && riot!=null && cn.Handle==riot.Handle;
     }
 
     private static NvidiaProfiles.Profile ResolveProfile(NvidiaProfiles nv,string game,string client,out bool isolated)
@@ -209,12 +218,14 @@ internal sealed partial class PreloadWindow
         }
 
         if(InstalledApps.Running(GameResources.ProcessName))throw new InvalidOperationException("请退出对局后再改驱动配置。");
-        string file=ConfigFile("fps-"+client+"-restore.txt");
         using(var nv=new NvidiaProfiles())
         {
             bool isolated;
             var profile=ResolveProfile(nv,directory.Text,client,out isolated);
-            if(!isolated)throw new InvalidOperationException("驱动配置未独立绑定此客户端，请在 NVIDIA App 中核对。");
+            if(profile==null)throw new InvalidOperationException("没有找到英雄联盟的 NVIDIA 驱动配置，请先在 NVIDIA App 中打开一次游戏的程序设置。");
+            bool shared=!isolated && SharedProfile(nv,directory.Text);
+            if(!isolated && !shared)throw new InvalidOperationException("驱动配置未独立绑定此客户端，请在 NVIDIA App 中核对。");
+            string file=ConfigFile("fps-"+(shared?"shared":client)+"-restore.txt");
             var state=File.Exists(file)?File.ReadAllLines(file):null;
             int? original=profile.Override?(int?)profile.Value:null;
             if(state!=null)
@@ -245,7 +256,7 @@ internal sealed partial class PreloadWindow
                 {
                     bool stillIsolated;
                     var current=ResolveProfile(read,directory.Text,client,out stillIsolated);
-                    if(stillIsolated && current.Override==profile.Override && current.Value==profile.Value)
+                    if(current!=null && current.Handle==profile.Handle && current.Override==profile.Override && current.Value==profile.Value)
                     {
                         if(state==null)File.Delete(file);else File.WriteAllLines(file,state);
                     }
@@ -261,7 +272,7 @@ internal sealed partial class PreloadWindow
         {
             bool isolated;
             var result=ResolveProfile(nv,directory.Text,client,out isolated);
-            if(!isolated || result.Override!=expected.HasValue || (expected.HasValue && result.Value!=expected.Value))
+            if(result==null || result.Override!=expected.HasValue || (expected.HasValue && result.Value!=expected.Value))
                 throw new InvalidOperationException("驱动回读与预期不一致，请在 NVIDIA App 核对。");
         }
     }

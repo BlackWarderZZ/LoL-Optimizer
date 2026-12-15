@@ -18,7 +18,8 @@ internal static class ClientDiagnostics
         {"OP.GG","OP.GG"}, {"Mobalytics","Mobalytics"}, {"LeagueofGraphs","League of Graphs"},
         {"Discord","Discord"}, {"DiscordCanary","Discord"}, {"GameBar","Xbox Game Bar"},
         {"GameOverlayUI","Steam"}, {"obs64","OBS"}, {"MSIAfterburner","MSI Afterburner"},
-        {"NVIDIA Overlay","NVIDIA Overlay"}, {"RTSS","RTSS"}, {"Medal","Medal"}, {"Outplayed","Outplayed"}
+        {"NVIDIA Overlay","NVIDIA Overlay"}, {"RTSS","RTSS"}, {"Medal","Medal"}, {"Outplayed","Outplayed"},
+        {"KOOK","KOOK"}, {"KaiHeiLa","KOOK"}, {"YY","YY 语音"}, {"RadeonSoftware","AMD Adrenalin"}, {"steam","Steam"}
     };
 
     private delegate bool Visit(IntPtr hwnd, IntPtr state);

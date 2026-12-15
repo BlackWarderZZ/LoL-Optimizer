@@ -280,7 +280,7 @@ class WebSmoke
         await WaitForValue(web, "!$('rtssRows').closest('details').open", "true");
         await Eval(web, "$('rtssRows').closest('details').querySelector('summary').click()");
         await WaitForValue(web, "$('rtssRows').closest('details').open", "true");
-        await WaitForValue(web,"$('rtssRows').closest('details').querySelector('summary').textContent.includes('MSI Afterburner') && $('otherOverlayCards').childElementCount===S.tools.otherOverlays.length", "true");
+        await WaitForValue(web,"$('rtssRows').closest('details').querySelector('summary').textContent.includes('MSI Afterburner') && $('otherOverlayCards').querySelectorAll('.row').length>=OVERLAY_CATALOG.length && $('otherOverlayCards').querySelectorAll('.row:not(.dim)').length>=S.tools.otherOverlays.length", "true");
         Console.WriteLine("PASS RTSS group folds and reopens");
 
         await Eval(web, "document.querySelector('#nav [data-page=\"7\"]').click()");
@@ -309,10 +309,21 @@ class WebSmoke
         Console.WriteLine("Hardware/overlay navigation mean ms " + await Eval(web,"(()=>{const started=performance.now();for(let i=0;i<20;i++){go(4,true);go(8,true);}return (performance.now()-started)/40;})()"));
         Console.WriteLine("PASS device discovery " + await Eval(web, "[S.advanced.devices,S.advanced.mouseTools.map(x=>x.title)]"));
         Console.WriteLine("Driver readback " + await Eval(web,"[S.advanced.cn,S.advanced.riot]"));
-        await Eval(web,"$('driverClient').value='riot';renderDriverControls()");
-        await WaitForValue(web,"$('fps-cn').hidden&&!$('fps-riot').hidden","true");
-        await Eval(web,"$('driverClient').value='cn';renderDriverControls()");
-        await WaitForValue(web,"!$('fps-cn').hidden&&$('fps-riot').hidden","true");
+        if(await Eval(web,"!!S.advanced.cn.shared")=="true")
+        {
+            // One driver profile serves both clients: a single frame-rate row, no client picker.
+            await WaitForValue(web,"!$('fps-cn').hidden&&$('fps-riot').hidden&&$('driverClient').hidden&&!$('fps-cn').querySelector('[data-fps=fpsApply]').disabled","true");
+            Console.WriteLine("PASS shared driver profile shows one frame-rate row that can be applied");
+        }
+        else
+        {
+            await Eval(web,"$('driverClient').value='riot';renderDriverControls()");
+            await WaitForValue(web,"$('fps-cn').hidden&&!$('fps-riot').hidden","true");
+            await Eval(web,"$('driverClient').value='cn';renderDriverControls()");
+            await WaitForValue(web,"!$('fps-cn').hidden&&$('fps-riot').hidden","true");
+        }
+        await WaitForValue(web,"$('officialLatencyRow').hidden && document.querySelectorAll('#nvidiaPerformance .row:not([hidden]) #latencyMode').length===1","true");
+        Console.WriteLine("PASS one low latency row");
         Console.WriteLine("Low latency "+await Eval(web,"[S.advanced.latencyCn,S.advanced.latencyRiot]"));
         await Eval(web, "$('fps-cn').querySelector('input').value=237;$('fps-cn').querySelector('[data-fps=fpsTarget]').click()");
         await WaitForValue(web, "S.advanced.cn.target===237 && S.advanced.riot.target!==237", "true");

@@ -20,7 +20,7 @@ using Microsoft.Web.WebView2.WinForms;
 // and changes them through the handlers below, so preload and binding logic are untouched.
 internal sealed partial class PreloadWindow
 {
-    internal const string Version = "1.0.0";
+    internal const string Version = "1.0.1";
     internal static readonly string DataDir = ResolveDataDir();
     internal static readonly List<string> WebLog = new List<string>();
 
@@ -613,6 +613,13 @@ internal sealed partial class PreloadWindow
                 break;
             case "open":
                 Open(Str(m, "id"));
+                break;
+            case "openUrl":
+                // Only the project pages shown on the About card; never an address coming from elsewhere.
+                string url = Str(m, "url");
+                if (url == "https://github.com/Unde2Sky/LoL-Resource-Preloader" || url == "https://github.com/BlackWarderZZ/LoL-Optimizer" ||
+                    url == "https://github.com/BlackWarderZZ/LoL-Optimizer/issues")
+                    Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
                 break;
             case "reload":
                 RefreshReview();
