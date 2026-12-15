@@ -20,7 +20,7 @@ using Microsoft.Web.WebView2.WinForms;
 // and changes them through the handlers below, so preload and binding logic are untouched.
 internal sealed partial class PreloadWindow
 {
-    internal const string Version = "1.0.2";
+    internal const string Version = "1.0.3";
     internal static readonly string DataDir = ResolveDataDir();
     internal static readonly List<string> WebLog = new List<string>();
 
@@ -69,6 +69,14 @@ internal sealed partial class PreloadWindow
         BuildWebStatus();
 
         Load += async delegate { await StartWeb(); };
+        Shown += delegate
+        {
+            System.Threading.ThreadPool.QueueUserWorkItem(delegate
+            {
+                try { StartupTask.RepairPriority(); }
+                catch (Exception ex) { LogUnexpected(ex); }
+            });
+        };
         Shown += delegate { if (ui.StartMinimized || Environment.GetCommandLineArgs().Contains("--startup")) BeginInvoke(new Action(delegate { tray.HideToTray(); })); };
         Activated += delegate { if (page == 3 || page == 4 || page == 8) RefreshPage(page); };
         liveTimer.Tick += delegate { TrackActiveClient(); if (page == 8 && Visible) RefreshLiveNvidia(); };

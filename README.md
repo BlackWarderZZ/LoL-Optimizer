@@ -35,7 +35,7 @@
 | Battery Boost（笔记本） | 关闭 | NVIDIA App：图形 → 全局设置。插电玩游戏 |
 | 覆盖层 | 精简 | 只保留需要的一个监控浮窗，其他游戏内覆盖层尽量关闭 |
 
-NVIDIA 的低延迟模式和 Battery Boost 依赖 NVIDIA App 的界面，程序无法在所有电脑上可靠地代为修改，因此只显示推荐值，并提供「打开 NVIDIA 设置」按钮（没有 NVIDIA App 时打开旧版控制面板）。AMD / Intel 显卡请在各自的驱动软件里设置帧率上限。
+NVIDIA 的低延迟模式和 Battery Boost 依赖 NVIDIA App 的界面，程序无法在所有电脑上可靠地代为修改，因此只显示推荐值，并提供「打开 NVIDIA 设置」按钮（没有 NVIDIA App 时打开旧版控制面板）。没有 NVIDIA 显卡时，这些选项会变灰不可点，AMD / Intel 显卡请在各自的驱动软件里设置帧率上限。
 
 ## 安装与更新
 

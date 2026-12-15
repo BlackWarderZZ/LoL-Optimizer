@@ -10,6 +10,8 @@ internal static class StartupTask
 {
     private const string Ns = "http://schemas.microsoft.com/windows/2004/02/mit/task";
 
+    private const string NormalPriority = "5";
+
     private static string Sid
     {
         get { using (var user=WindowsIdentity.GetCurrent()) return user.User.Value; }
@@ -50,6 +52,15 @@ internal static class StartupTask
         return String.Equals(command.InnerText.Trim('"'),Application.ExecutablePath,StringComparison.OrdinalIgnoreCase)?"on":"old";
     }
 
+    // Tasks registered before 1.0.3 have no priority. Only a task that starts this exact program is rewritten.
+    internal static void RepairPriority()
+    {
+        string xml;
+        if(State()!="on"||Run("/Query /TN "+Name+" /XML",out xml)!=0)return;
+        if(xml.Contains("<Priority>"+NormalPriority+"</Priority>"))return;
+        Change(true);
+    }
+
     internal static void Change(bool enabled)
     {
         string result;
@@ -86,6 +97,8 @@ internal static class StartupTask
                 x.WriteElementString("DisallowStartIfOnBatteries","false");
                 x.WriteElementString("StopIfGoingOnBatteries","false");
                 x.WriteElementString("ExecutionTimeLimit","PT0S");
+                // Without this Windows uses 7: below-normal CPU and low disk priority, which slows preloading.
+                x.WriteElementString("Priority",NormalPriority);
                 x.WriteEndElement();
                 x.WriteStartElement("Actions");
                 x.WriteAttributeString("Context","CurrentUser");

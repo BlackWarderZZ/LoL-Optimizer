@@ -438,7 +438,7 @@ input[type="number"] { width: 76px; padding: 0 8px; text-align: right; font-vari
 .hero .actions { flex-wrap: wrap; }
 .preset-hero .path { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; margin: -8px 0 14px; font-size: 12px; color: var(--text-3); }
 .preset-hero .hero-state .help { margin-left: 2px; }
-.row.dim { opacity: .55; }
+.row.dim, .plan.dim, .quick-card.dim { opacity: .55; }
 .recommend dd { color: var(--a-fg); font-weight: 650; }
 .row .txt > b .tag { margin-left: 2px; }
 .row.dim .ico { filter: grayscale(1); }
@@ -802,7 +802,7 @@ input[type="number"] { width: 76px; padding: 0 8px; text-align: right; font-vari
               <button class="btn big" id="undoGraphicsPreset" disabled><svg class="i"><use href="#i-undo"/></svg>还原初始设置</button>
             </div>
           </div>
-          <div class="plan">
+          <div class="plan" id="presetNvidia">
             <div class="plan-title">NVIDIA 建议值<button class="btn ghost" data-go="8">去设置<svg class="i"><use href="#i-arrow"/></svg></button></div>
             <ul>
               <li class="on"><svg class="i"><use href="#i-bolt"/></svg><span>低延迟模式</span><b>超高</b></li>
@@ -832,6 +832,7 @@ input[type="number"] { width: 76px; padding: 0 8px; text-align: right; font-vari
       <section class="page" data-page="8">
         <div class="label">NVIDIA 显卡</div>
         <p class="note">「应用」会写入显卡驱动，退出本工具后仍然有效；每项都记录首次修改前的值，可随时「还原」。</p>
+        <div class="rows" id="noNvidiaRow" hidden style="margin-bottom:8px"><div class="row"><span class="ico"><svg class="i"><use href="#i-info"/></svg></span><div class="txt"><b>未检测到 NVIDIA 显卡，下面的选项不可用</b><span>AMD 显卡请在 AMD Software（Adrenalin）里设置帧率上限和 Anti-Lag，Intel 显卡请在 Intel Graphics Software 里设置。</span></div></div></div>
         <div id="nvidiaPerformance">
             <div class="rows">
               <div class="row capability" id="driverConfig"><span class="ico"><svg class="i"><use href="#i-gamepad"/></svg></span>
@@ -865,7 +866,6 @@ input[type="number"] { width: 76px; padding: 0 8px; text-align: right; font-vari
                   <button class="btn" id="batteryUndo" disabled hidden data-live="batteryUndo">还原</button><span class="tag ok">推荐：关闭</span><button class="btn" data-act="nvBattery" data-help="nvBattery"><svg class="i"><use href="#i-open"/></svg>打开 NVIDIA 设置</button></div></div>
               <div class="row"><span class="ico"><svg class="i"><use href="#i-open"/></svg></span><div class="txt"><b>NVIDIA 驱动设置<i class="help" data-help="nvApp"><svg class="i"><use href="#i-info"/></svg></i></b><span>本工具没有覆盖的选项（例如电源管理模式）请在官方设置里按游戏调整。</span></div>
                 <div class="tail"><button class="btn" id="openPerformanceDriver" data-act="nvApp" disabled><svg class="i"><use href="#i-open"/></svg>打开 NVIDIA</button></div></div>
-              <div class="row" id="noNvidiaRow" hidden><span class="ico"><svg class="i"><use href="#i-info"/></svg></span><div class="txt"><b>未检测到 NVIDIA 显卡或驱动设置</b><span>本页的 NVIDIA 选项不可用。AMD 显卡请在 AMD Software（Adrenalin）里设置帧率上限和 Anti-Lag，Intel 显卡请在 Intel Graphics Software 里设置。</span></div></div>
             </div>
             <div class="card quick-card"><div class="sub-label">NVIDIA 覆盖层快捷操作 <small id="hardwareOverlayStatus">检测中…</small></div>
             <div id="hardwareOverlayActions" class="chips-row"></div></div>
@@ -1682,8 +1682,10 @@ for (const [zh, en, ja] of [
   ["推荐：超高", "Recommended: Ultra", "推奨：ウルトラ"],
   ["推荐：关闭", "Recommended: Off", "推奨：オフ"],
   ["打开 NVIDIA 设置", "Open NVIDIA settings", "NVIDIA 設定を開く"],
-  ["未检测到 NVIDIA 显卡或驱动设置", "No NVIDIA GPU or driver settings found", "NVIDIA GPU またはドライバー設定が見つかりません"],
-  ["本页的 NVIDIA 选项不可用。AMD 显卡请在 AMD Software（Adrenalin）里设置帧率上限和 Anti-Lag，Intel 显卡请在 Intel Graphics Software 里设置。", "NVIDIA options are unavailable. On AMD, set the frame cap and Anti-Lag in AMD Software (Adrenalin); on Intel, use Intel Graphics Software.", "NVIDIA の項目は使えません。AMD は AMD Software（Adrenalin）でフレーム上限と Anti-Lag を、Intel は Intel Graphics Software で設定してください。"],
+  ["未检测到 NVIDIA 显卡，下面的选项不可用", "No NVIDIA GPU found. The options below are unavailable", "NVIDIA GPU が見つからないため、以下の項目は使えません"],
+  ["非 NVIDIA 显卡", "Non-NVIDIA GPU", "NVIDIA 以外の GPU"],
+  ["仅支持 NVIDIA 显卡", "NVIDIA GPUs only", "NVIDIA GPU のみ対応"],
+  ["AMD 显卡请在 AMD Software（Adrenalin）里设置帧率上限和 Anti-Lag，Intel 显卡请在 Intel Graphics Software 里设置。", "On AMD, set the frame cap and Anti-Lag in AMD Software (Adrenalin); on Intel, use Intel Graphics Software.", "AMD は AMD Software（Adrenalin）でフレーム上限と Anti-Lag を、Intel は Intel Graphics Software で設定してください。"],
   ["在 NVIDIA App：图形 → 程序设置 → 英雄联盟 → 低延迟模式；或旧版控制面板：管理 3D 设置 → 程序设置 → 低延迟模式。", "NVIDIA App: Graphics → Program settings → League of Legends → Low Latency Mode; classic Control Panel: Manage 3D settings → Program Settings → Low Latency Mode.", "NVIDIA App：グラフィックス → プログラム設定 → League of Legends → 低遅延モード、旧コントロールパネル：3D 設定の管理 → プログラム設定 → 低遅延モード。"],
   ["在 NVIDIA App：图形 → 全局设置 → Battery Boost，选择关闭。只有带 NVIDIA 独显的笔记本才有此项。", "NVIDIA App: Graphics → Global settings → Battery Boost → Off. Only laptops with an NVIDIA GPU have it.", "NVIDIA App：グラフィックス → グローバル設定 → Battery Boost → オフ。NVIDIA GPU 搭載ノートのみ。"],
   ["。在 NVIDIA 设置里改成「超高」即可。", ". Set it to Ultra in NVIDIA settings.", "。NVIDIA 設定でウルトラにしてください。"],
@@ -2017,6 +2019,7 @@ function drawAdvanced(m) {
     setText($("mouseDevices"), m.devices || "未识别到鼠标品牌，可直接测量");
     rowsInto("mouseTools", m.mouseTools, 1);
     renderDriverControls();
+    applyNvidiaGpu(m.nvidiaGpu);
   }
 }
 function drawPowerSettings(m) {
@@ -2054,15 +2057,24 @@ function renderDriverControls() {
     row.querySelector('[data-fps="fpsUndo"]').disabled = !(item.isolated || item.shared) || !item.restore;
   }
   $("driverClient").hidden=!!m.cn.shared;
-  const noNvidia=!m.nvidia && m.cn.fps===null && m.riot.fps===null;
-  $("noNvidiaRow").hidden=!noNvidia;
-  for (const id of ["fps-cn","fps-riot","latencyRow"]) if (noNvidia) $(id).hidden=true; else if (id==="latencyRow") $(id).hidden=false;
   setText($("driverScope"), m.cn.shared ? "国服和国际服使用同一个 NVIDIA 驱动配置，下面的帧率和低延迟会同时作用于两端。" :
     "驱动按游戏程序匹配配置。选择要调整的客户端。");
   renderLatency();
 }
+// PCs without an NVIDIA GPU: keep the rows visible, but grey and not clickable.
+function applyNvidiaGpu(has) {
+  if (has===undefined) return;
+  S.noNvidia=!has;
+  $("noNvidiaRow").hidden=has;
+  for (const el of document.querySelectorAll("#nvidiaPerformance .row, #nvidiaPerformance .quick-card, #presetNvidia")) {
+    el.inert=!has;
+    el.classList.toggle("dim",!has);
+  }
+  if (!has) for (const el of document.querySelectorAll("#nvidiaPerformance .driver-state, #latencyState")) setText(el,"仅支持 NVIDIA 显卡");
+  else renderLatency();
+}
 function renderLatency() {
-  const m=S.advanced; if (!m) return;
+  const m=S.advanced; if (!m || S.noNvidia) return;
   const app=(S.live||{}).app||{}, latency=$("driverClient").value==="cn"?m.latencyCn:m.latencyRiot;
   const names=["关闭","开启","超高"], modes={Ultra:"超高",On:"开启",Off:"关闭"};
   const reading=latency && latency.mode>=0 && latency.mode<3 ? names[latency.mode] : modes[app.latency] || (/^(Global|全局)/i.test(app.latency||"") ? "使用全局设置" : "");
@@ -2338,8 +2350,9 @@ function receive(m) {
       setText($("startupState"),m.state==="old"?"旧安装位置需要重新登记。":m.state==="unknown"?"无法确认启动任务。":"登录 Windows 后在托盘启动。");
       break;
     case "selfCheck":
+      applyNvidiaGpu(m.nvidiaGpu);
       setText($("selfCheckStatus"), [m.game ? "游戏已定位" : "游戏目录未定位",
-        m.nvidia ? "NVIDIA 设置可打开" : "驱动入口未检测到", m.mouse || "鼠标品牌未识别"].join(" · "));
+        m.nvidiaGpu===false ? "非 NVIDIA 显卡" : m.nvidia ? "NVIDIA 设置可打开" : "驱动入口未检测到", m.mouse || "鼠标品牌未识别"].join(" · "));
       break;
     case "clients": onClients(m); break;
     case "tools": onTools(m); break;
@@ -2361,8 +2374,8 @@ document.addEventListener("contextmenu", (e) => e.preventDefault());
 const Demo = {
   handle(m) {
     const s = Demo.state;
-    if (m.t === "ready") { setTimeout(() => { receive(Demo.init); receive(s); receive(Demo.review); receive({ t: "update", state: "available", current: "1.0.2", version: "1.0.3", size: 1520000, lastCheck: "2026-12-15 09:00" }); }, 300); return; }
-    if (m.t === "update" && m.action === "download") { let p = 0; const tick = () => { p += 20; receive({ t: "update", state: p >= 100 ? "ready" : "downloading", pct: p, current: "1.0.2", version: "1.0.3" }); if (p < 100) setTimeout(tick, 250); }; tick(); return; }
+    if (m.t === "ready") { setTimeout(() => { receive(Demo.init); receive(s); receive(Demo.review); receive({ t: "update", state: "available", current: "1.0.3", version: "1.0.4", size: 1520000, lastCheck: "2026-12-15 09:00" }); }, 300); return; }
+    if (m.t === "update" && m.action === "download") { let p = 0; const tick = () => { p += 20; receive({ t: "update", state: p >= 100 ? "ready" : "downloading", pct: p, current: "1.0.3", version: "1.0.4" }); if (p < 100) setTimeout(tick, 250); }; tick(); return; }
     if (m.t === "set") { s[m.key] = m.value; }
     if (m.t === "map") s.map = m.value;
     if (m.t === "core") s.core = m.value;
@@ -2383,7 +2396,7 @@ const Demo = {
     if (m.t === "ui") return;
     if (["set", "map", "core", "stop"].includes(m.t)) receive(Object.assign({}, s));
   },
-  init: { t: "init", version: "1.0.2 · 演示", icon: "", recommended: 14, configDir: "%LOCALAPPDATA%\\LoLOptimize", exePath: "dist\\LoL-Optimize.exe",
+  init: { t: "init", version: "1.0.3 · 演示", icon: "", recommended: 14, configDir: "%LOCALAPPDATA%\\LoLOptimize", exePath: "dist\\LoL-Optimize.exe",
     cores: [...Array(8)].flatMap((_, p) => [{ cpu: p * 2, core: p, perf: true, hybrid: true }, { cpu: p * 2 + 1, core: p, perf: true, hybrid: true }]).concat([...Array(16)].map((_, e) => ({ cpu: 16 + e, core: 8 + e, perf: false, hybrid: true }))) },
   state: { t: "state", status: "正在监测下一次对局启动。窗口可最小化。", tone: "ok", badge: "监测中", pct: 0, running: false, canStart: true, canStop: false, locked: false,
     dir: "C:\\WeGameApps\\英雄联盟\\Game", dirValid: true, map: 2, shared: true, shaders: true, heroes: true, automatic: true, guard: true, bind: false, boost: false,

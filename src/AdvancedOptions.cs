@@ -26,6 +26,7 @@ internal sealed partial class PreloadWindow
         var m=Msg("selfCheck");
         m["game"]=GameResources.IsGameDirectory(directory.Text);
         m["nvidia"]=InstalledApps.NvidiaSettings()!=null;
+        m["nvidiaGpu"]=GpuVendor.HasNvidia();
         m["mouse"]=MouseVendors.Detect();
         Post(m);
         if(first)
@@ -111,6 +112,7 @@ internal sealed partial class PreloadWindow
         m["latencyCn"]=LatencyInfo(game,"cn");
         m["latencyRiot"]=LatencyInfo(game,"riot");
         m["nvidia"]=InstalledApps.NvidiaSettings()!=null;
+        m["nvidiaGpu"]=GpuVendor.HasNvidia();
         return m;
     }
 
