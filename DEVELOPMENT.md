@@ -1,6 +1,6 @@
 # LoL Optimizer 开发说明
 
-当前版本 **1.0.4**。C# 5 / .NET Framework 4.8 x64，WinForms 宿主 + WebView2 界面，Inno Setup 安装包，GitHub Releases 自动更新。
+当前版本 **1.0.5**。C# 5 / .NET Framework 4.8 x64，WinForms 宿主 + WebView2 界面，Inno Setup 安装包，GitHub Releases 自动更新。
 
 ## 目录
 
@@ -140,6 +140,11 @@ Tag 必须是 `v` 加版本号，不能标成 pre-release 或 draft，否则 `/r
 - 自动更新：不重复弹安装向导，日常静默检查，确认后下载、校验、替换、重启。（完成）
 
 ## 版本记录
+
+### 1.0.5（2026-12-15）
+
+- 新增「更新说明」弹窗。更新后主页标题旁出现小按钮「已更新到 x」，点开后不再出现，首次安装不显示。设置 → 更新 → 更新说明可随时查看。
+- 内容写在 `src/ui/index.html` 的 `CHANGES`（中、英、日），已读版本存在 `ui.ini` 的 `seenVersion`。**每次发布都要加一条**，缺少时 `release.ps1` 会停止。
 
 ### 1.0.4（2026-12-15）
 

@@ -225,6 +225,20 @@ html[data-theme="dark"] .seg .thumb { background: var(--line-2); box-shadow: non
 .tone-busy .dot, .dot.busy { background: var(--a-fg); }
 .tone-warn .dot, .dot.warn { background: var(--warn); }
 
+/* ---------- what changed ---------- */
+.news-pill { display: inline-flex; align-items: center; gap: 6px; height: 26px; margin-left: 12px; padding: 0 11px 0 9px; border-radius: 99px; font-size: 12px; font-weight: 600; white-space: nowrap;
+  color: var(--a-fg); background: rgba(var(--a-rgb), .09); transition: background .15s; }
+.news-pill:hover { background: rgba(var(--a-rgb), .16); }
+.news-pill svg { width: 14px; height: 14px; }
+dialog.news { margin: auto; width: min(560px, calc(100vw - 48px)); max-height: min(560px, calc(100vh - 64px)); border: 1px solid var(--line); border-radius: var(--r); background: var(--panel); color: var(--text); box-shadow: var(--shadow-lg); overflow: hidden; }
+dialog.news[open] { display: flex; flex-direction: column; animation: fadeIn .15s both; }
+dialog.news::backdrop { background: rgba(15, 23, 42, .35); }
+.news-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px 14px 20px; border-bottom: 1px solid var(--line); }
+.news-head h3 { font-size: 15px; font-weight: 600; }
+.news-body { overflow-y: auto; padding: 4px 20px 18px; }
+.news-ver { display: flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 600; margin: 14px 0 4px; }
+.news-list { padding-left: 17px; color: var(--text-2); font-size: 13px; line-height: 1.75; }
+
 /* ---------- overview ---------- */
 .hero { display: grid; grid-template-columns: 150px minmax(0, 1fr) 230px; gap: 26px; padding: 24px 24px 24px 26px; align-items: center;
   background: linear-gradient(120deg, rgba(var(--a-rgb), .06), transparent 45%), var(--panel); }
@@ -583,6 +597,7 @@ input[type="number"] { width: 76px; padding: 0 8px; text-align: right; font-vari
   <main>
     <header class="top drag">
       <div class="crumb" id="crumb"><h1 id="title"></h1><p id="sub" hidden></p></div>
+      <button class="news-pill nodrag" id="newsPill" hidden><svg class="i"><use href="#i-sparkle"/></svg><span id="newsPillText">更新说明</span></button>
       <div class="win">
         <button id="winMin" aria-label="最小化"><svg class="i"><use href="#i-min"/></svg></button>
         <button id="winMax" aria-label="最大化"><svg class="i"><use href="#i-window"/></svg></button><button id="winClose" class="x" aria-label="关闭"><svg class="i"><use href="#i-x"/></svg></button>
@@ -761,7 +776,8 @@ input[type="number"] { width: 76px; padding: 0 8px; text-align: right; font-vari
         <div class="rows">
           <div class="row"><span class="ico"><svg class="i"><use href="#i-download"/></svg></span>
             <div class="txt"><b><span id="updTitle">当前版本</span><i class="help" data-help="update"><svg class="i"><use href="#i-info"/></svg></i></b><span id="updLine">—</span><div class="upd-bar" id="updBar"><i id="updFill"></i></div></div>
-            <div class="tail"><button class="btn ghost" id="btnUpdPage" style="display:none">更新说明</button><button class="btn" id="btnUpd">检查更新</button></div></div>
+            <div class="tail"><button class="btn ghost" id="btnUpdPage" style="display:none">新版说明</button><button class="btn" id="btnUpd">检查更新</button></div></div>
+          <div class="row"><span class="ico"><svg class="i"><use href="#i-doc"/></svg></span><div class="txt"><b>更新说明</b><span>最近几个版本改了什么</span></div><div class="tail"><button class="btn" id="newsOpen">打开</button></div></div>
           <div class="row"><span class="ico"><svg class="i"><use href="#i-refresh"/></svg></span><div class="txt"><b>自动检查更新<i class="help" data-help="autoUpdate"><svg class="i"><use href="#i-info"/></svg></i></b><span>启动时检查 GitHub 发布页。有新版本只提示，下载和安装都需要你确认。</span></div><button class="sw" role="switch" id="swAutoUpd"></button></div>
         </div>
         <div class="label">数据与支持</div>
@@ -890,6 +906,7 @@ input[type="number"] { width: 76px; padding: 0 8px; text-align: right; font-vari
     </div>
   </main>
 </div>
+<dialog class="news" id="news" aria-labelledby="newsTitle"><div class="news-head"><h3 id="newsTitle">更新说明</h3><button class="btn" id="newsOk">知道了</button></div><div class="news-body" id="newsBody" tabindex="-1"></div></dialog>
 <div id="toasts" aria-live="polite"></div><div id="globalTip" hidden></div>
 <div class="boot" id="boot"><span class="spinner"></span></div>
 
@@ -1731,6 +1748,10 @@ for (const [zh, en, ja] of [
   ["已开启，下次进游戏生效。", "On. Applies the next time you start a game.", "オンにしました。次回のゲームから有効です。"],
   ["开机自启时最小化到托盘", "Start in the tray at sign-in", "サインイン時はトレイで起動"],
   ["只影响开机自启。自己打开程序时总是显示主页。", "Affects sign-in only. Opening the app yourself always shows the home page.", "サインイン時のみ。手動で開いた場合は常にホームを表示します。"],
+  ["已更新到 ", "Updated to ", "更新しました："],
+  ["最近几个版本改了什么", "What changed in recent versions", "最近のバージョンの変更点"],
+  ["新版说明", "Release page", "新版の説明"],
+  ["知道了", "Got it", "OK"],
   ["预读计划", "Preload plan", "先読みプラン"], ["修改范围", "Change scope", "範囲を変更"], ["本局英雄", "Match champions", "試合のチャンピオン"],
   ["着色器缓存", "Shader cache", "シェーダーキャッシュ"], ["进局自动开始", "Start on match", "試合で自動開始"],
   ["录制组件单独还原，不参与一键优化或 Windows 设置还原。", "Restore recording separately. One-click tuning and Windows restore leave it unchanged.", "録画は個別に復元します。一括最適化や Windows 設定の復元には含まれません。"],
@@ -1739,6 +1760,20 @@ for (const [zh, en, ja] of [
 const traditionalChars = {"与": "與", "两": "兩", "个": "個", "为": "為", "义": "義", "乱": "亂", "仅": "僅", "从": "從", "仓": "倉", "优": "優", "会": "會", "传": "傳", "体": "體", "储": "儲", "兰": "蘭", "关": "關", "内": "內", "写": "寫", "决": "決", "况": "況", "准": "準", "减": "減", "几": "幾", "击": "擊", "划": "劃", "刚": "剛", "删": "刪", "别": "別", "务": "務", "动": "動", "区": "區", "单": "單", "厂": "廠", "历": "歷", "压": "壓", "参": "參", "双": "雙", "发": "發", "变": "變", "叠": "疊", "台": "臺", "吗": "嗎", "启": "啟", "员": "員", "响": "響", "唤": "喚", "围": "圍", "国": "國", "图": "圖", "块": "塊", "处": "處", "备": "備", "复": "復", "头": "頭", "夹": "夾", "实": "實", "对": "對", "将": "將", "尝": "嘗", "层": "層", "属": "屬", "峡": "峽", "师": "師", "帧": "幀", "库": "庫", "应": "應", "开": "開", "异": "異", "张": "張", "强": "強", "当": "當", "录": "錄", "径": "徑", "态": "態", "总": "總", "戏": "戲", "户": "戶", "扑": "撲", "执": "執", "护": "護", "报": "報", "拦": "攔", "择": "擇", "挂": "掛", "换": "換", "据": "據", "数": "數", "无": "無", "旧": "舊", "时": "時", "显": "顯", "暂": "暫", "机": "機", "权": "權", "条": "條", "来": "來", "极": "極", "构": "構", "标": "標", "样": "樣", "档": "檔", "检": "檢", "没": "沒", "浅": "淺", "测": "測", "浏": "瀏", "温": "溫", "滤": "濾", "点": "點", "热": "熱", "状": "狀", "独": "獨", "现": "現", "电": "電", "画": "畫", "监": "監", "盖": "蓋", "盘": "盤", "着": "著", "确": "確", "稳": "穩", "笔": "筆", "简": "簡", "类": "類", "紧": "緊", "红": "紅", "约": "約", "级": "級", "纹": "紋", "线": "線", "练": "練", "组": "組", "细": "細", "经": "經", "绑": "綁", "结": "結", "给": "給", "绝": "絕", "统": "統", "继": "繼", "绪": "緒", "续": "續", "缓": "緩", "编": "編", "缩": "縮", "罗": "羅", "联": "聯", "脑": "腦", "腾": "騰", "节": "節", "荐": "薦", "获": "獲", "蓝": "藍", "补": "補", "装": "裝", "见": "見", "观": "觀", "览": "覽", "计": "計", "认": "認", "议": "議", "讯": "訊", "记": "記", "许": "許", "设": "設", "访": "訪", "证": "證", "识": "識", "译": "譯", "试": "試", "话": "話", "询": "詢", "该": "該", "语": "語", "误": "誤", "说": "說", "请": "請", "读": "讀", "调": "調", "败": "敗", "资": "資", "跃": "躍", "转": "轉", "轮": "輪", "软": "軟", "载": "載", "较": "較", "辑": "輯", "输": "輸", "边": "邊", "过": "過", "运": "運", "还": "還", "这": "這", "进": "進", "连": "連", "迟": "遲", "选": "選", "钩": "鉤", "钮": "鈕", "错": "錯", "键": "鍵", "镜": "鏡", "闭": "閉", "问": "問", "闲": "閑", "间": "間", "际": "際", "随": "隨", "隐": "隱", "页": "頁", "顶": "頂", "项": "項", "顾": "顧", "预": "預", "频": "頻", "题": "題", "饰": "飾", "驱": "驅", "验": "驗"};
 const textSources = new WeakMap();
 const attrSources = new WeakMap();
+// Newest first. Add an entry for every release: release.ps1 stops when the current version is missing.
+const CHANGES = [
+  { v: "1.0.5", items: [
+    ["新增「更新说明」。更新后主页标题旁会出现按钮，点开查看；设置里也能随时打开。", "Added release notes. After an update, a button appears next to the home page title; they are also in Settings.", "更新内容の表示を追加しました。更新後、ホームのタイトル横にボタンが表示されます。設定からも開けます。"] ] },
+  { v: "1.0.4", items: [
+    ["新增「滤镜优先给英雄联盟」开关，避免 QQ 等软件占住 NVIDIA 滤镜。在「硬件设备」页开启。", "New switch that keeps QQ and similar apps from taking the NVIDIA game filter. Find it on the Hardware page.", "QQ などが NVIDIA フィルターを占有するのを防ぐスイッチを追加しました。「ハードウェア」ページにあります。"],
+    ["国服 Cross 可以只停录制，保留海斗助手，随时还原。", "For the CN client, Cross recording can be paused while the coach keeps working. Reversible at any time.", "中国版 Cross の録画だけを停止し、コーチ機能は残せます。いつでも元に戻せます。"],
+    ["自己打开程序时总是显示主页，只有开机自启才进托盘。", "Opening the app yourself always shows the home page; only sign-in starts it in the tray.", "手動で開くと常にホームを表示し、サインイン時だけトレイで起動します。"],
+    ["修复启动时的白屏过渡和「总览」黑框。", "Fixed the white flash at startup and the black frame around Overview.", "起動時の白い画面と「概要」の黒い枠を修正しました。"] ] },
+  { v: "1.0.3", items: [
+    ["修复开机自启后程序优先级偏低。", "Fixed the low process priority after starting at sign-in.", "サインイン時の起動でプロセス優先度が低くなる問題を修正しました。"],
+    ["没有 NVIDIA 显卡的电脑上，相关选项会变灰。", "NVIDIA options are greyed out on PCs without an NVIDIA GPU.", "NVIDIA GPU がない PC では関連項目を選択できないようにしました。"] ] }
+];
+for (const c of CHANGES) for (const [zh, en, ja] of c.items) translations[zh] = [null, ja, en];
 const dictionaryKeys = Object.keys(translations).sort((a,b) => b.length - a.length);
 const escapedKeys = dictionaryKeys.map(key => key.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&"));
 const phrasePattern = new RegExp(escapedKeys.join("|"), "g");
@@ -1816,6 +1851,7 @@ function go(i, fromHost) {
   if (btn) { ind.style.opacity = 1; ind.style.transform = `translateY(${btn.offsetTop}px)`; } else ind.style.opacity = 0;
   const crumb = $("crumb");
   crumb.innerHTML = `<h1>${PAGES[i][0]}</h1><p>${PAGES[i][1]}</p>`;
+  renderNews();
   if (i === 3 && !S.system) skeleton("sysRows", 4);
   if (i === 4 && !S.tools) { skeleton("toolRows", 4); skeleton("appRows", 4); }
   if (i === 8 && !S.tools) skeleton("hardwareOverlayActions", 1);
@@ -1876,6 +1912,9 @@ function buildStatic() {
   fillHelp();
   $("swAutoUpd").onclick = () => setUi("autoUpdate", !S.ui.autoUpdate);
   $("btnUpd").onclick = () => { const st = S.update && S.update.state; send("update", { action: st === "available" || st === "error" && S.update.version ? "download" : st === "ready" ? "apply" : "check" }); };
+  $("newsPill").onclick = $("newsOpen").onclick = openNews;
+  $("newsOk").onclick = () => $("news").close();
+  $("news").onclick = e => { if (e.target === $("news")) $("news").close(); };
   $("btnUpdPage").onclick = () => send("update", { action: "page" });
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", applyUi);
   $("swatches").onclick = (e) => { const s = e.target.closest(".swatch"); if (s) setUi("accent", s.dataset.accent); };
@@ -2346,6 +2385,33 @@ function applyUi() {
   setSw($("swStartMin"), u.trayOnStartup);
 }
 
+/* ---------- what changed ---------- */
+const newer = (a, b) => { const x = a.split(".").map(Number), y = b.split(".").map(Number); for (let i = 0; i < 3; i++) if ((x[i]||0) !== (y[i]||0)) return (x[i]||0) > (y[i]||0); return false; };
+const appVersion = () => (S.init && S.init.version || "").split(" ")[0];
+function fillChanges() {
+  $("newsBody").replaceChildren(...CHANGES.flatMap(c => {
+    const h = document.createElement("div"); h.className = "news-ver"; h.append(c.v);
+    if (c.v === appVersion()) { const t = document.createElement("span"); t.className = "tag ok"; t.textContent = "当前版本"; h.append(t); }
+    const ul = document.createElement("ul"); ul.className = "news-list";
+    ul.append(...c.items.map(t => { const li = document.createElement("li"); li.textContent = t[0]; return li; }));
+    return [h, ul];
+  }));
+}
+// The small button on the home page stays until the notes of this version have been opened once.
+// Versions before 1.0.5 did not record that, so they count as 1.0.3.
+function renderNews() {
+  const current = appVersion();
+  $("newsPill").hidden = S.page !== 0 || !current || !newer(current, S.ui.seenVersion || "1.0.3");
+  setText($("newsPillText"), "已更新到 " + current);
+}
+function openNews() {
+  fillChanges();
+  $("news").showModal();
+  $("newsBody").scrollTop = 0;
+  if (S.ui.seenVersion !== appVersion()) setUi("seenVersion", appVersion());
+  renderNews();
+}
+
 /* ---------- updates ---------- */
 function onUpdate(m) {
   S.update = m;
@@ -2385,6 +2451,7 @@ function receive(m) {
       S.init = m; S.ui = Object.assign(S.ui, m.ui || {}); applyUi();
       $("logo").src = $("logo2").src = m.icon || "";
       setText($("ver"), "版本 " + m.version); setText($("ver2"), "版本 " + m.version);
+      renderNews();
       setText($("cfgPath"), m.configDir); setText($("exePath"), m.exePath);
       if (typeof m.page === "number") S.page = m.page;
       break;
@@ -2437,8 +2504,8 @@ document.addEventListener("contextmenu", (e) => e.preventDefault());
 const Demo = {
   handle(m) {
     const s = Demo.state;
-    if (m.t === "ready") { setTimeout(() => { receive(Demo.init); receive(s); receive(Demo.review); receive({ t: "update", state: "available", current: "1.0.4", version: "1.0.5", size: 1520000, lastCheck: "2026-12-15 09:00" }); }, 300); return; }
-    if (m.t === "update" && m.action === "download") { let p = 0; const tick = () => { p += 20; receive({ t: "update", state: p >= 100 ? "ready" : "downloading", pct: p, current: "1.0.4", version: "1.0.5" }); if (p < 100) setTimeout(tick, 250); }; tick(); return; }
+    if (m.t === "ready") { setTimeout(() => { receive(Demo.init); receive(s); receive(Demo.review); receive({ t: "update", state: "available", current: "1.0.5", version: "1.0.6", size: 1520000, lastCheck: "2026-12-15 09:00" }); }, 300); return; }
+    if (m.t === "update" && m.action === "download") { let p = 0; const tick = () => { p += 20; receive({ t: "update", state: p >= 100 ? "ready" : "downloading", pct: p, current: "1.0.5", version: "1.0.6" }); if (p < 100) setTimeout(tick, 250); }; tick(); return; }
     if (m.t === "set") { s[m.key] = m.value; }
     if (m.t === "map") s.map = m.value;
     if (m.t === "core") s.core = m.value;
@@ -2459,7 +2526,7 @@ const Demo = {
     if (m.t === "ui") return;
     if (["set", "map", "core", "stop"].includes(m.t)) receive(Object.assign({}, s));
   },
-  init: { t: "init", version: "1.0.4 · 演示", icon: "", recommended: 14, configDir: "%LOCALAPPDATA%\\LoLOptimize", exePath: "dist\\LoL-Optimize.exe",
+  init: { t: "init", version: "1.0.5 · 演示", icon: "", recommended: 14, configDir: "%LOCALAPPDATA%\\LoLOptimize", exePath: "dist\\LoL-Optimize.exe",
     cores: [...Array(8)].flatMap((_, p) => [{ cpu: p * 2, core: p, perf: true, hybrid: true }, { cpu: p * 2 + 1, core: p, perf: true, hybrid: true }]).concat([...Array(16)].map((_, e) => ({ cpu: 16 + e, core: 8 + e, perf: false, hybrid: true }))) },
   state: { t: "state", status: "正在监测下一次对局启动。窗口可最小化。", tone: "ok", badge: "监测中", pct: 0, running: false, canStart: true, canStop: false, locked: false,
     dir: "C:\\WeGameApps\\英雄联盟\\Game", dirValid: true, map: 2, shared: true, shaders: true, heroes: true, automatic: true, guard: true, bind: false, boost: false,

@@ -20,7 +20,7 @@ using Microsoft.Web.WebView2.WinForms;
 // and changes them through the handlers below, so preload and binding logic are untouched.
 internal sealed partial class PreloadWindow
 {
-    internal const string Version = "1.0.4";
+    internal const string Version = "1.0.5";
     internal static readonly string DataDir = ResolveDataDir();
     internal static readonly List<string> WebLog = new List<string>();
 
@@ -63,7 +63,11 @@ internal sealed partial class PreloadWindow
         foreach (Control c in model.Controls) c.TabStop = false;
         Controls.Add(model);
 
-        ui = UiSettings.Load(Path.Combine(DataDir, "ui.ini"));
+        string uiFile = Path.Combine(DataDir, "ui.ini");
+        bool firstRun = !File.Exists(uiFile);
+        ui = UiSettings.Load(uiFile);
+        // A new install has nothing to compare with; only an update shows what changed.
+        if (firstRun) ui.SeenVersion = Version;
         Color canvas = ui.IsDark ? Color.FromArgb(10, 12, 17) : Color.FromArgb(243, 245, 249);
         BackColor = canvas;
         BuildWebStatus();
@@ -656,7 +660,7 @@ internal sealed partial class PreloadWindow
                 if (Str(m, "key") == "filterGuard") break;
                 ui.Set(Str(m, "key"), value);
                 if (Str(m, "key") == "zoom") ApplyZoom(web);
-                try { ui.Save(); Notify("已保存。",false); }
+                try { ui.Save(); if (Str(m, "key") != "seenVersion") Notify("已保存。",false); }
                 catch (Exception ex) { Notify("无法保存界面设置：" + ex.Message, true); }
                 break;
             case "reset":
@@ -1271,7 +1275,7 @@ internal sealed class UiSettings
 {
     private static readonly string[] Accents = { "aurora", "violet", "emerald", "ember", "rose", "ice" };
     private string path;
-    internal string Accent = "aurora", Motion = "full", Theme = "light", LastCheck = "";
+    internal string Accent = "aurora", Motion = "full", Theme = "light", LastCheck = "", SeenVersion = "";
     internal string Language = "zh";
     internal int FpsCn = 240, FpsRiot = 240, Zoom = 100;
     internal bool CloseToTray = true, TrayOnStartup = true, AutoUpdate = true;
@@ -1340,6 +1344,10 @@ internal sealed class UiSettings
                 break;
             case "autoUpdate": AutoUpdate = flag; break;
             case "lastCheck": LastCheck = text; break;
+            case "seenVersion":
+                System.Version seen;
+                if (System.Version.TryParse(text, out seen)) SeenVersion = text;
+                break;
             case "closeToTray": CloseToTray = flag; break;
             case "trayOnStartup": TrayOnStartup = flag; break;
             case "filterGuard": FilterGuard = flag; break;
@@ -1352,7 +1360,7 @@ internal sealed class UiSettings
         File.WriteAllLines(path, new[]
         {
             "language=" + Language, "fpsCn=" + FpsCn, "fpsRiot=" + FpsRiot, "theme=" + Theme, "zoom=" + Zoom, "accent=" + Accent, "motion=" + Motion, "closeToTray=" + CloseToTray, "trayOnStartup=" + TrayOnStartup,
-            "autoUpdate=" + AutoUpdate, "lastCheck=" + LastCheck, "filterGuard=" + FilterGuard
+            "autoUpdate=" + AutoUpdate, "lastCheck=" + LastCheck, "filterGuard=" + FilterGuard, "seenVersion=" + SeenVersion
         });
     }
 
@@ -1361,7 +1369,7 @@ internal sealed class UiSettings
         return new Dictionary<string, object>
         {
             { "language", Language }, { "theme", Theme }, { "zoom", Zoom }, { "accent", Accent }, { "motion", Motion }, { "closeToTray", CloseToTray }, { "trayOnStartup", TrayOnStartup },
-            { "autoUpdate", AutoUpdate }
+            { "autoUpdate", AutoUpdate }, { "seenVersion", SeenVersion }
         };
     }
 }

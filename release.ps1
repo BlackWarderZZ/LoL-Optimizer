@@ -8,6 +8,7 @@ Push-Location $PSScriptRoot
 try {
     & .\installer\build.ps1 -Release
     $version = (Get-Item dist\LoL-Optimize.exe).VersionInfo.FileVersion -replace '\.0$', ''
+    if (-not (Select-String -Path src\ui\index.html -SimpleMatch "v: `"$version`"" -Quiet)) { throw "CHANGES in src\ui\index.html has no entry for $version" }
     $out = Join-Path 'release' $version
     if (Test-Path $out) { Remove-Item $out -Recurse -Force }
     New-Item -ItemType Directory -Force $out | Out-Null
