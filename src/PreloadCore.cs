@@ -17,7 +17,9 @@ internal static class GameResources
 
     internal static bool IsGameDirectory(string path)
     {
-        return File.Exists(Path.Combine(path, Executable));
+        return !String.IsNullOrWhiteSpace(path) && Path.IsPathRooted(path) &&
+            File.Exists(Path.Combine(path, Executable)) &&
+            Directory.Exists(Path.Combine(path, @"DATA\FINAL\Maps\Shipping"));
     }
 
     internal static string[] Files(string path, MapSelection selection, bool shared, bool shaders)
@@ -85,7 +87,7 @@ internal static class CachePreloader
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool PrefetchVirtualMemory(IntPtr process, UIntPtr count, ref MemoryRange range, uint flags);
 
-    internal static void Run(string[] paths, CancellationToken cancel, Action<string, long, long> progress)
+    internal static void Run(string[] paths, CancellationToken cancel, bool protect, Action<string, long, long> progress)
     {
         cancel.ThrowIfCancellationRequested();
         var files = new FileInfo[paths.Length];
@@ -106,7 +108,7 @@ internal static class CachePreloader
             {
                 cancel.ThrowIfCancellationRequested();
                 if (file.Length == 0) continue;
-                PreloadFile(file, done, total, cancel, progress);
+                PreloadFile(file, done, total, cancel, protect, progress);
                 done += file.Length;
             }
         }
@@ -116,7 +118,7 @@ internal static class CachePreloader
         }
     }
 
-    private static unsafe void PreloadFile(FileInfo file, long done, long total, CancellationToken cancel, Action<string, long, long> progress)
+    private static unsafe void PreloadFile(FileInfo file, long done, long total, CancellationToken cancel, bool protect, Action<string, long, long> progress)
     {
         using (var source = new FileStream(file.FullName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
         {
@@ -133,6 +135,7 @@ internal static class CachePreloader
                     for (long offset = 0; offset < file.Length; offset += ChunkSize)
                     {
                         cancel.ThrowIfCancellationRequested();
+                        if (protect) MemoryGuard.Check();
                         int bytes = (int)Math.Min(ChunkSize, file.Length - offset);
                         var range = new MemoryRange { Address = (IntPtr)(address + offset), Length = new UIntPtr((uint)bytes) };
                         if (!PrefetchVirtualMemory(current, new UIntPtr(1), ref range, 0))

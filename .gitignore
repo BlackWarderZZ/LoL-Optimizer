@@ -6,3 +6,11 @@ bin/
 obj/
 .vs/
 *.user
+.codegraph/
+dist/
+test-install/
+release/
+# raw local test logs contain machine paths and hardware details; keep them local
+tests/*.txt
+# local working notes (round-by-round history with machine details); not published
+notes/

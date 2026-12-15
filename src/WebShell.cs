@@ -1,0 +1,1286 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Drawing.Imaging;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Text.RegularExpressions;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Web.Script.Serialization;
+using System.Windows.Forms;
+using Microsoft.Web.WebView2.Core;
+using Microsoft.Web.WebView2.WinForms;
+
+// The window's face: an HTML page (src/ui/index.html) in WebView2. The WinForms controls declared in
+// PreloadWindowAutoCalibrate.cs stay as the state model; the page reads them through "state" messages
+// and changes them through the handlers below, so preload and binding logic are untouched.
+internal sealed partial class PreloadWindow
+{
+    internal const string Version = "1.0.0";
+    internal static readonly string DataDir = ResolveDataDir();
+    internal static readonly List<string> WebLog = new List<string>();
+
+    private readonly JavaScriptSerializer json = new JavaScriptSerializer { MaxJsonLength = int.MaxValue };
+    private readonly List<object[]> pendingToasts = new List<object[]>();
+    private Panel model;
+    private WebView2 web;
+    private TableLayoutPanel webStatus;
+    private Label webStatusText;
+    private Button webRetry;
+    private readonly System.Windows.Forms.Timer webStartupTimer = new System.Windows.Forms.Timer { Interval = 8000 };
+    private bool webReady, pushQueued, toolsLoading, reviewLoading, updateBusy, probeRunning;
+    private string lastLobbyKey;
+    private bool wasInActiveGame;
+    private readonly System.Windows.Forms.Timer liveTimer = new System.Windows.Forms.Timer { Interval = 2500 };
+    private Updater.Release release;
+    private string staged;
+    private int page;
+    private int probeCore = -1;
+    private UiSettings ui;
+    private LocalOption compat, gpu, history;
+
+    private static string ResolveDataDir()
+    {
+        string over = Environment.GetEnvironmentVariable("LOLOPTIMIZE_DATA");
+        return String.IsNullOrEmpty(over)
+            ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "LoLOptimize")
+            : over;
+    }
+
+    private void BuildShell()
+    {
+        MinimumSize = new Size(S(620), S(435));
+        ClientSize = new Size(S(1040), S(700));
+
+        // The model controls stay "visible" (Button.PerformClick needs that) but sit in a 1-pixel panel under the page.
+        model = new Panel { Bounds = new Rectangle(0, 0, 1, 1), TabStop = false };
+        model.Controls.AddRange(new Control[] { directory, browse, maps, shared, shaders, heroes, automatic, guard, bindThread,
+            boostPriority, recalibrate, targetCore, cpuSummary, affinityStatus, start, stop, progressBar, status, percentLabel });
+        foreach (Control c in model.Controls) c.TabStop = false;
+        Controls.Add(model);
+
+        ui = UiSettings.Load(Path.Combine(DataDir, "ui.ini"));
+        Color canvas = ui.IsDark ? Color.FromArgb(10, 12, 17) : Color.FromArgb(243, 245, 249);
+        BackColor = canvas;
+        BuildWebStatus();
+
+        Load += async delegate { await StartWeb(); };
+        Shown += delegate { if (ui.StartMinimized || Environment.GetCommandLineArgs().Contains("--startup")) BeginInvoke(new Action(delegate { tray.HideToTray(); })); };
+        Activated += delegate { if (page == 3 || page == 4 || page == 8) RefreshPage(page); };
+        liveTimer.Tick += delegate { TrackActiveClient(); if (page == 8 && Visible) RefreshLiveNvidia(); };
+        Shown += delegate { TrackActiveClient(); liveTimer.Start(); };
+    }
+
+    private void BuildWebStatus()
+    {
+        webStatus = new TableLayoutPanel { Dock = DockStyle.Fill, BackColor = BackColor, ColumnCount = 1, RowCount = 4 };
+        webStatus.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        webStatus.RowStyles.Add(new RowStyle(SizeType.Percent, 50));
+        webStatus.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        webStatus.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        webStatus.RowStyles.Add(new RowStyle(SizeType.Percent, 50));
+        webStatusText = new Label
+        {
+            Anchor = AnchorStyles.None, AutoSize = true, TextAlign = ContentAlignment.MiddleCenter,
+            ForeColor = ui.IsDark ? Color.Gainsboro : Color.FromArgb(51, 65, 85),
+            MaximumSize = new Size(S(500), 0), Text = "正在加载界面…", Margin = new Padding(12)
+        };
+        webRetry = new Button { Name = "retryWebInterface", Text = "重新加载界面", Anchor = AnchorStyles.None, AutoSize = true, Visible = false };
+        webRetry.Click += delegate { RetryWebInterface(); };
+        webStatus.Controls.Add(webStatusText, 0, 1);
+        webStatus.Controls.Add(webRetry, 0, 2);
+        Controls.Add(webStatus);
+        webStatus.BringToFront();
+        webStartupTimer.Tick += delegate { ShowWebProblem("界面加载超时。你可以重新加载界面。", "startup timeout: page did not acknowledge its first state"); };
+    }
+
+    private async void RetryWebInterface() { await StartWeb(); }
+
+    private async Task StartWeb()
+    {
+        if (IsDisposed || Disposing) return;
+        webReady = false;
+        webStartupTimer.Stop();
+        webStatusText.Text = "正在加载界面…";
+        webRetry.Visible = false;
+        webStatus.Visible = true;
+        webStatus.BringToFront();
+        var previous = web;
+        WebView2 view = null;
+        web = null;
+        webStartupTimer.Start();
+        try
+        {
+            if (previous != null)
+            {
+                Controls.Remove(previous);
+                previous.Dispose();
+            }
+            view = new WebView2 { Dock = DockStyle.Fill, DefaultBackgroundColor = BackColor };
+            web = view;
+            Controls.Add(view);
+            webStatus.BringToFront();
+            var env = await CoreWebView2Environment.CreateAsync(null, Path.Combine(DataDir, "WebView2"));
+            if (IsDisposed || !ReferenceEquals(web, view)) return;
+            await view.EnsureCoreWebView2Async(env);
+            if (IsDisposed || !ReferenceEquals(web, view)) return;
+            CoreWebView2 core = view.CoreWebView2;
+            ApplyZoom(view);
+            core.Settings.AreDefaultContextMenusEnabled = false;
+            core.Settings.AreDevToolsEnabled = Environment.GetEnvironmentVariable("LOLOPTIMIZE_DEVTOOLS") == "1";
+            core.Settings.IsStatusBarEnabled = false;
+            core.Settings.IsZoomControlEnabled = false;
+            core.Settings.AreBrowserAcceleratorKeysEnabled = false;
+            try { core.Settings.IsNonClientRegionSupportEnabled = true; } catch (Exception) { }
+            core.WebMessageReceived += delegate(object s, CoreWebView2WebMessageReceivedEventArgs e)
+            {
+                if (ReferenceEquals(web, view)) OnWebMessage(s,e);
+            };
+            core.NewWindowRequested += delegate(object s, CoreWebView2NewWindowRequestedEventArgs e) { e.Handled = true; };
+            bool loaded = false;
+            // The page is local; it never navigates anywhere else.
+            core.NavigationStarting += delegate(object s, CoreWebView2NavigationStartingEventArgs e) { if (loaded) e.Cancel = true; loaded = true; };
+            core.NavigationCompleted += delegate(object s, CoreWebView2NavigationCompletedEventArgs e)
+            {
+                if (ReferenceEquals(web,view) && !e.IsSuccess && e.WebErrorStatus != CoreWebView2WebErrorStatus.OperationCanceled)
+                    ShowWebProblem("界面页面加载失败。你可以重新加载界面。", "navigation: " + e.WebErrorStatus);
+            };
+            core.ProcessFailed += delegate(object s, CoreWebView2ProcessFailedEventArgs e)
+            {
+                if (!ReferenceEquals(web,view)) return;
+                var kind=e.ProcessFailedKind;
+                if (kind != CoreWebView2ProcessFailedKind.BrowserProcessExited &&
+                    kind != CoreWebView2ProcessFailedKind.RenderProcessExited &&
+                    kind != CoreWebView2ProcessFailedKind.RenderProcessUnresponsive) return;
+                RecoverWebInterface("process: " + kind);
+            };
+            view.NavigateToString(Resource("ui.html"));
+        }
+        catch (Exception ex)
+        {
+            if (IsDisposed || !ReferenceEquals(web,view)) return;
+            var error=ex.GetBaseException();
+            ShowWebProblem(error is WebView2RuntimeNotFoundException ? "未找到 Microsoft Edge WebView2 Runtime，安装后可重新加载界面。" : "WebView2 界面启动失败。你可以重新加载界面。",
+                "initialization: " + error.GetType().Name + " (0x" + error.HResult.ToString("X8") + ")");
+        }
+    }
+
+    private void ShowWebProblem(string message,string diagnostic)
+    {
+        if (IsDisposed || Disposing) return;
+        webStartupTimer.Stop();
+        webStatusText.Text = message;
+        webRetry.Visible = true;
+        webStatus.Visible = true;
+        webStatus.BringToFront();
+        LogWebProblem(diagnostic);
+    }
+
+    private static void LogWebProblem(string diagnostic)
+    {
+        try
+        {
+            Directory.CreateDirectory(DataDir);
+            File.WriteAllText(Path.Combine(DataDir,"ui-startup-error.txt"),DateTimeOffset.Now.ToString("O") + " " + diagnostic);
+        }
+        catch(IOException) { }
+        catch(UnauthorizedAccessException) { }
+    }
+
+    // Last line of defence for the UI thread: record the error instead of the .NET crash dialog.
+    internal static void LogUnexpected(Exception ex)
+    {
+        try
+        {
+            Directory.CreateDirectory(DataDir);
+            File.AppendAllText(Path.Combine(DataDir, "error.log"), DateTimeOffset.Now.ToString("O") + " " + ex + Environment.NewLine + Environment.NewLine);
+        }
+        catch (Exception) { }
+    }
+
+    private static string Resource(string name)
+    {
+        using (Stream s = Assembly.GetExecutingAssembly().GetManifestResourceStream(name))
+        {
+            if (s == null) throw new FileNotFoundException("程序缺少界面资源 " + name);
+            using (var r = new StreamReader(s)) return r.ReadToEnd();
+        }
+    }
+
+    private string IconData()
+    {
+        try
+        {
+            using (Image source = LoadBrandImage())
+            using (var small = new Bitmap(112, 112))
+            {
+                using (Graphics g = Graphics.FromImage(small))
+                {
+                    g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                    g.SmoothingMode = SmoothingMode.HighQuality;
+                    g.DrawImage(source, 0, 0, 112, 112);
+                }
+                using (var buffer = new MemoryStream())
+                {
+                    small.Save(buffer, ImageFormat.Png);
+                    return "data:image/png;base64," + Convert.ToBase64String(buffer.ToArray());
+                }
+            }
+        }
+        catch (Exception) { return ""; }
+    }
+
+    // ---------- outbound ----------
+
+    private void Post(object message)
+    {
+        if (!webReady || web == null || IsDisposed) return;
+        // Even reading CoreWebView2 throws once its browser process is gone (0x8007139F), so all of it stays inside the try.
+        try
+        {
+            var core = web.CoreWebView2;
+            if (core != null) core.PostWebMessageAsJson(json.Serialize(message));
+        }
+        catch (Exception ex)
+        {
+            WebLog.Add("post: " + ex.Message);
+            if (ex is System.Runtime.InteropServices.COMException || ex is InvalidOperationException) RecoverWebInterface("post: 0x" + ex.HResult.ToString("X8"));
+        }
+    }
+
+    private DateTime lastAutoReload = DateTime.MinValue;
+
+    // The browser process can exit underneath us (runtime update, GPU driver reset, crash). Rebuild once on our own;
+    // only a second failure within a minute asks the user.
+    internal void RecoverWebInterface(string diagnostic)
+    {
+        if (IsDisposed || Disposing) return;
+        webReady = false;
+        if ((DateTime.Now - lastAutoReload).TotalSeconds > 60)
+        {
+            lastAutoReload = DateTime.Now;
+            LogWebProblem(diagnostic + " (auto reload)");
+            BeginInvoke(new Action(RetryWebInterface));
+        }
+        else ShowWebProblem("界面连续两次异常退出。你可以重新加载界面。", diagnostic);
+    }
+
+    private static Dictionary<string, object> Msg(string type)
+    {
+        return new Dictionary<string, object> { { "t", type } };
+    }
+
+    // Called by every status change; several changes within one message-loop turn become one update.
+    private void Push()
+    {
+        if (!webReady || pushQueued || !IsHandleCreated) return;
+        pushQueued = true;
+        BeginInvoke(new Action(SendState));
+    }
+
+    private void UpdateOverview() { Push(); }
+
+    private void SyncSide() { Push(); }
+
+    private static string Tone(Color c)
+    {
+        if (c == ThemePalette.StatusGreen) return "ok";
+        if (c == ThemePalette.StatusAmber) return "warn";
+        if (c == ThemePalette.AccentCyan) return "busy";
+        return "idle";
+    }
+
+    private void SendState()
+    {
+        pushQueued = false;
+        var s = Msg("state");
+        s["status"] = status.Text;
+        s["tone"] = Tone(status.DotColor);
+        s["badge"] = percentLabel.Text;
+        s["pct"] = progressBar.Value;
+        s["running"] = running != null;
+        s["canStart"] = start.Enabled;
+        s["canStop"] = stop.Enabled;
+        s["locked"] = !maps.Enabled;
+        s["dir"] = directory.Text;
+        s["dirValid"] = GameResources.IsGameDirectory(directory.Text);
+        s["map"] = maps.SelectedIndex;
+        s["shared"] = shared.Checked;
+        s["shaders"] = shaders.Checked;
+        s["heroes"] = heroes.Checked;
+        s["automatic"] = automatic.Checked;
+        s["guard"] = guard.Checked;
+        s["bind"] = bindThread.Checked;
+        s["boost"] = boostPriority.Checked;
+        s["core"] = SelectedCoreIndex();
+        s["affinity"] = affinityStatus.Text;
+        s["affinityTone"] = Tone(affinityStatus.DotColor);
+        s["autoEnabled"] = automatic.Enabled;
+        s["bindEnabled"] = bindThread.Enabled;
+        s["probing"] = probeRunning;
+        Post(s);
+    }
+
+    private Dictionary<string, object> InitData()
+    {
+        var m = Msg("init");
+        m["version"] = Version;
+        m["icon"] = IconData();
+        m["recommended"] = cpuTopology.RecommendedCore;
+        m["cores"] = (cpuTopology.Choices ?? new CpuChoice[0]).Select(c => new Dictionary<string, object>
+        {
+            { "cpu", c.Index }, { "core", c.CoreIndex }, { "perf", c.IsPerformanceCore }, { "hybrid", c.IsHybrid }, { "smt", c.IsSmtSibling }
+        }).ToList();
+        m["configDir"] = DataDir;
+        m["exePath"] = Application.ExecutablePath;
+        m["page"] = page;
+        m["ui"] = ui.ToDictionary();
+        m["updateRepo"] = Updater.Feed == null ? "" : (Updater.Repo.Length > 0 ? Updater.Repo : "测试源");
+        return m;
+    }
+
+    private void Notify(string text, bool warn)
+    {
+        if (!webReady) { pendingToasts.Add(new object[] { text, warn }); return; }
+        var m = Msg("toast");
+        m["text"] = text;
+        m["warn"] = warn;
+        Post(m);
+    }
+
+    private void ShowPage(int index)
+    {
+        if (index < 0 || index > 8) return;
+        page = index;
+        var m = Msg("nav");
+        m["page"] = index;
+        Post(m);
+        RefreshPage(index);
+    }
+
+    private void RefreshPage(int index)
+    {
+        if (!webReady) return;
+        if (index == 3) PostSystem();
+        if (index == 7) PostGraphicsPreset();
+        if (index == 3 || index == 8) PostAdvanced();
+        if (index == 4 || index == 8) RefreshTools();
+        if (index == 1 || index == 6) ReportClients();
+        if (index == 6) PostStartup();
+        if (index == 0 || index == 5) RefreshReview();
+    }
+
+    private void TrackActiveClient()
+    {
+        if (IsDisposed || probeRunning || running != null || GameThreadAffinity.HasPendingRestores()) return;
+        var active=ActiveClients.Detect();
+        string key=active.Key;
+        bool inGame=active.Games.Length!=0;
+        bool shouldFollowLobby=key!=lastLobbyKey || (wasInActiveGame&&!inGame);
+        lastLobbyKey=key;
+        wasInActiveGame=inGame;
+        string target=active.Target(shouldFollowLobby);
+        if (target!=null && !String.Equals(target,directory.Text,StringComparison.OrdinalIgnoreCase))
+            UseGameDirectory(target);
+    }
+
+    private void ReportClients()
+    {
+        var msg = Msg("clients");
+        msg["activePath"] = directory.Text;
+        msg["activeReady"] = GameResources.IsGameDirectory(directory.Text);
+        foreach (string id in new[] { "riot", "cn" })
+        {
+            string path = ClientDiagnostics.Find(directory.Text,id=="riot");
+            bool ready = GameResources.IsGameDirectory(path);
+            msg[id] = new { path = path ?? "未发现常用目录，可在资源预读页手选", ready = ready,
+                current = ready && String.Equals(path,directory.Text,StringComparison.OrdinalIgnoreCase) };
+        }
+        Post(msg);
+    }
+
+    private async void SearchGameDirectories()
+    {
+        string current = directory.Text;
+        try
+        {
+            string suggested = await Task.Run(() => GameDirectoryLocator.Detect(current));
+            if (IsDisposed) return;
+            if (!GameResources.IsGameDirectory(directory.Text) && GameResources.IsGameDirectory(suggested) &&
+                !probeRunning && running == null && !InstalledApps.Running(GameResources.ProcessName))
+                UseGameDirectory(suggested);
+            else
+                ReportClients();
+            var cn = ClientDiagnostics.Find(directory.Text, false);
+            var riot = ClientDiagnostics.Find(directory.Text, true);
+            string status = GameResources.IsGameDirectory(cn) && GameResources.IsGameDirectory(riot)
+                ? "已找到国服和国际服。"
+                : GameResources.IsGameDirectory(directory.Text) || GameResources.IsGameDirectory(cn) || GameResources.IsGameDirectory(riot)
+                    ? "已更新客户端列表。" : "未找到可用客户端，请手动浏览。";
+            Notify(status, !GameResources.IsGameDirectory(directory.Text));
+        }
+        catch (Exception ex) { if (!IsDisposed) Notify(ex.GetBaseException().Message, true); }
+    }
+
+    private void UseGameDirectory(string path)
+    {
+        directory.Text = path;
+        SaveAffinityPreferences();
+        UpdateMonitoring();
+        Push();
+        ReportClients();
+        if (page == 3) PostSystem();
+        if (page == 7) PostGraphicsPreset();
+        RefreshReview();
+    }
+
+    // ---------- inbound ----------
+
+    private void OnWebMessage(object sender, CoreWebView2WebMessageReceivedEventArgs e)
+    {
+        Dictionary<string, object> m;
+        try { m = json.Deserialize<Dictionary<string, object>>(e.WebMessageAsJson); }
+        catch (Exception) { return; }
+        if (m == null) return;
+        // Run outside the WebView2 event: folder pickers, message boxes and the clipboard pump messages,
+        // and WebView2 does not support nested message loops inside its own callbacks.
+        BeginInvoke(new Action(delegate
+        {
+            try { Dispatch(Str(m, "t"), m); }
+            catch (Exception ex) { Notify(ex.GetBaseException().Message, true); Push(); }
+        }));
+    }
+
+    private static string Str(Dictionary<string, object> m, string key)
+    {
+        object v;
+        return m.TryGetValue(key, out v) && v != null ? Convert.ToString(v) : "";
+    }
+
+    private static int Int(Dictionary<string, object> m, string key)
+    {
+        object v;
+        return m.TryGetValue(key, out v) && v != null ? Convert.ToInt32(v) : -1;
+    }
+
+    private static bool Bool(Dictionary<string, object> m, string key)
+    {
+        object v;
+        return m.TryGetValue(key, out v) && v is bool && (bool)v;
+    }
+
+    private void Dispatch(string type, Dictionary<string, object> m)
+    {
+        switch (type)
+        {
+            case "ready":
+                webReady = true;
+                Post(InitData());
+                SendState();
+                foreach (object[] t in pendingToasts) Notify((string)t[0], (bool)t[1]);
+                pendingToasts.Clear();
+                RefreshPage(page);
+                if (page != 0 && page != 5) RefreshReview();
+                PostSelfCheck(false);
+                if (ui.AutoUpdate && Updater.Feed != null && ui.DueForCheck()) CheckUpdate(false);
+                else PostUpdate(Updater.Feed == null ? "unconfigured" : "idle", null);
+                break;
+            case "uiRendered":
+                if (!webReady) break;
+                webStartupTimer.Stop();
+                webStatus.Visible = false;
+                break;
+            case "update":
+                string step = Str(m, "action");
+                if (step == "check") CheckUpdate(true);
+                else if (step == "download") DownloadUpdate();
+                else if (step == "apply") ApplyUpdate();
+                else if (step == "page" && release != null && release.Page.StartsWith("https://github.com/", StringComparison.OrdinalIgnoreCase)) Process.Start(release.Page);
+                break;
+            case "log":
+                WebLog.Add(Str(m, "text"));
+                break;
+            case "drag":
+                DarkDwmHelper.BeginWindowDrag(Handle);
+                break;
+            case "resizeTop":
+                if (WindowState == FormWindowState.Normal) DarkDwmHelper.BeginWindowDrag(Handle, 12);
+                break;
+            case "clients": ReportClients(); break;
+            case "scanClients": SearchGameDirectories(); break;
+            case "client":
+                string clientId = Str(m, "id");
+                if (clientId != "cn" && clientId != "riot") break;
+                if (!browse.Enabled || running != null || probeRunning || GameThreadAffinity.HasPendingRestores() || InstalledApps.Running(GameResources.ProcessName))
+                { Notify("请在对局外、预读和恢复完成后切换。",true); ReportClients(); break; }
+                string nextPath = ClientDiagnostics.Find(directory.Text,clientId=="riot");
+                if (!GameResources.IsGameDirectory(nextPath)) { Notify("安装未完成，保留当前目录。",true); ReportClients(); break; }
+                UseGameDirectory(nextPath);
+                Notify("已切换游戏目录。",false);
+                break;
+            case "nav":
+                page = Math.Max(0, Math.Min(8, Int(m, "page")));
+                RefreshPage(page);
+                break;
+            case "set":
+                ToggleSwitch target = Toggle(Str(m, "key"));
+                if (target != null && target.Enabled) target.Checked = Bool(m, "value");
+                Push();
+                break;
+            case "map":
+                int map = Int(m, "value");
+                if (maps.Enabled && map >= 0 && map < maps.Items.Count) maps.SelectedIndex = map;
+                Push();
+                break;
+            case "core":
+                int cpu = Int(m, "value");
+                if (cpu != SelectedCoreIndex()) SelectCore(cpu);
+                Push();
+                break;
+            case "start":
+                if (start.Enabled) BeginPreload(0);
+                break;
+            case "stop":
+                StopPreload();
+                break;
+            case "browse":
+                if (browse.Enabled) ChooseDirectory(this, EventArgs.Empty);
+                break;
+            case "inspect":
+                PostInspect();
+                break;
+            case "probe":
+                RunProbe();
+                break;
+            case "adopt":
+                if (probeCore >= 0 && probeCore != SelectedCoreIndex()) SelectCore(probeCore);
+                Push();
+                break;
+            case "recalibrate":
+                HandleRecalibrate();
+                break;
+            case "advanced": PostAdvanced(); break;
+            case "liveNvidia": RefreshLiveNvidia(); break;
+            case "liveNvidiaChange":
+                string liveAction=Str(m,"action");
+                if (liveAction=="batteryOn" || liveAction=="batteryOff" || liveAction=="batteryUndo" ||
+                    liveAction=="latencyApp" || liveAction=="latencyAppUndo") ChangeLiveNvidia(liveAction,Int(m,"value"));
+                break;
+            case "selfCheck": PostSelfCheck(true); break;
+            case "gpuFps":
+                string command = Str(m, "action");
+                if (command == "fpsTarget" || command == "fpsApply" || command == "fpsUndo")
+                {
+                    if (liveNvidiaChanging && command!="fpsTarget") { Notify("等待 NVIDIA 回读",true); break; }
+                    try { DriverFps(command, Str(m, "id"), Int(m, "value")); Notify(command=="fpsTarget" ? "已保存。" : "设置已应用。", false); }
+                    finally { PostAdvanced(); }
+                }
+                break;
+            case "latency":
+                if (liveNvidiaChanging) { Notify("等待 NVIDIA 回读",true); break; }
+                try { ChangeLatency(Str(m,"id"),Int(m,"value"),Bool(m,"undo"),Str(m,"scope")); Notify("设置已应用。",false); }
+                finally { PostAdvanced(); }
+                break;
+            case "act":
+                Act(Str(m, "id"));
+                break;
+            case "undo":
+                Undo(Str(m, "id"));
+                break;
+            case "graphicsPreset":
+                ApplyGraphicsPreset(Str(m,"path"),Bool(m,"undo"));
+                break;
+            case "restoreAll":
+                RestoreAll();
+                break;
+            case "open":
+                Open(Str(m, "id"));
+                break;
+            case "reload":
+                RefreshReview();
+                Notify("已重新读取对局日志。", false);
+                break;
+            case "ui":
+                object value;
+                m.TryGetValue("value", out value);
+                ui.Set(Str(m, "key"), value);
+                if (Str(m, "key") == "zoom") ApplyZoom(web);
+                try { ui.Save(); Notify("已保存。",false); }
+                catch (Exception ex) { Notify("无法保存界面设置：" + ex.Message, true); }
+                break;
+            case "reset":
+                RestorePageDefaults(Str(m,"page"));
+                break;
+            case "diag":
+                try { Clipboard.SetText(DiagnosticText()); Notify("已复制诊断信息，可直接粘贴到反馈里。", false); }
+                catch (Exception ex) { Notify("无法写入剪贴板：" + ex.Message, true); }
+                break;
+            case "startup":
+                try { StartupTask.Change(Bool(m, "value")); Notify("已保存。", false); }
+                finally { PostStartup(); }
+                break;
+            case "win":
+                string action = Str(m, "action");
+                if (action == "min") tray.HideToTray();
+                else if (action == "maximize") WindowState = WindowState == FormWindowState.Maximized ? FormWindowState.Normal : FormWindowState.Maximized;
+                else if (action == "exit") Close();
+                else if (action == "close")
+                {
+                    if (ui.CloseToTray) tray.HideToTray();
+                    else Close();
+                }
+                break;
+        }
+    }
+
+    private void ApplyZoom(WebView2 view)
+    {
+        if (view == null) return;
+        try { view.ZoomFactor = ui.Zoom / 100.0; }
+        catch (Exception ex) { WebLog.Add("zoom: " + ex.Message); }
+    }
+
+    // Plain-text summary for bug reports. It holds hardware and paths, nothing about accounts.
+    private string DiagnosticText()
+    {
+        var lines = new List<string>();
+        lines.Add("LoL Optimizer " + Version);
+        lines.Add("Windows: " + RegistryText(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion", "ProductName") + " " +
+            RegistryText(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion", "DisplayVersion") + " (build " + Environment.OSVersion.Version.Build + ")");
+        lines.Add("CPU: " + RegistryText(@"HARDWARE\DESCRIPTION\System\CentralProcessor\0", "ProcessorNameString").Trim() + " · " + Environment.ProcessorCount + " 线程");
+        try
+        {
+            using (var adapters = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}"))
+                if (adapters != null)
+                    foreach (string name in adapters.GetSubKeyNames())
+                        using (var key = adapters.OpenSubKey(name))
+                        {
+                            object desc = key == null ? null : key.GetValue("DriverDesc");
+                            if (desc != null) lines.Add("GPU: " + desc + " · 驱动 " + key.GetValue("DriverVersion"));
+                        }
+        }
+        catch (Exception) { }
+        var screen = Screen.PrimaryScreen.Bounds;
+        lines.Add("显示: " + screen.Width + "x" + screen.Height + " · DPI " + DeviceDpi);
+        string runtime;
+        try { runtime = CoreWebView2Environment.GetAvailableBrowserVersionString(); }
+        catch (Exception) { runtime = "未找到"; }
+        lines.Add("WebView2: " + runtime);
+        lines.Add("游戏目录: " + (directory.Text.Length > 0 ? directory.Text : "未选择") + (GameResources.IsGameDirectory(directory.Text) ? "" : "（无效）"));
+        lines.Add("界面: " + ui.Language + " · " + ui.Theme + " · " + ui.Zoom + "%");
+        lines.Add("程序: " + Application.ExecutablePath);
+        return String.Join(Environment.NewLine, lines);
+    }
+
+    private static string RegistryText(string path, string name)
+    {
+        try
+        {
+            using (var key = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(path))
+                return key == null ? "" : Convert.ToString(key.GetValue(name, ""));
+        }
+        catch (Exception) { return ""; }
+    }
+
+    private void RestorePageDefaults(string section)
+    {
+        if (section=="appearance")
+        {
+            ui.Theme="light"; ui.Accent="aurora"; ui.Motion="full"; ui.Zoom=100; ui.CloseToTray=true; ui.StartMinimized=false;
+            ui.Save();
+            ApplyZoom(web);
+            var preferences=Msg("uiSaved");
+            preferences["ui"]=ui.ToDictionary();
+            Post(preferences);
+            Notify("已恢复默认设置。",false);
+        }
+    }
+
+    private ToggleSwitch Toggle(string key)
+    {
+        switch (key)
+        {
+            case "automatic": return automatic;
+            case "bind": return bindThread;
+            case "boost": return boostPriority;
+            case "heroes": return heroes;
+            case "shared": return shared;
+            case "shaders": return shaders;
+            case "guard": return guard;
+            default: return null;
+        }
+    }
+
+    private void Open(string id)
+    {
+        switch (id)
+        {
+            case "display": Process.Start("ms-settings:display-advanced"); break;
+            case "graphics": Process.Start("ms-settings:display-advancedgraphics"); break;
+            case "config":
+                Directory.CreateDirectory(DataDir);
+                Process.Start("explorer.exe", "\"" + DataDir + "\"");
+                break;
+            case "program": Process.Start("explorer.exe", "/select,\"" + Application.ExecutablePath + "\""); break;
+            case "license":
+                string folder = Path.GetDirectoryName(Application.ExecutablePath);
+                string file = new[] { "LICENSE.txt", "LICENSE", @"..\LICENSE" }.Select(f => Path.GetFullPath(Path.Combine(folder, f))).FirstOrDefault(File.Exists);
+                if (file != null) Process.Start("notepad.exe", "\"" + file + "\"");
+                else Process.Start("https://www.gnu.org/licenses/gpl-3.0.html");
+                break;
+        }
+    }
+
+    // ---------- resources page ----------
+
+    private void PostInspect()
+    {
+        if (!GameResources.IsGameDirectory(directory.Text))
+        {
+            Post(Msg("inspectUnavailable"));
+            Notify("请先定位游戏目录。", true);
+            return;
+        }
+        string report = InspectResources();
+        string[] lines = report.Split('\n');
+        var msg = Msg("inspect");
+        string summary = lines.Length > 2 ? lines[2] : report;
+        Match counts = Regex.Match(summary, @"(\d+)/(\d+)");
+        msg["summary"] = summary;
+        msg["locale"] = MatchResources.ResourceLocale(directory.Text) ?? "";
+        msg["ok"] = counts.Success ? int.Parse(counts.Groups[1].Value) : 0;
+        msg["total"] = counts.Success ? int.Parse(counts.Groups[2].Value) : 0;
+        var files = new List<Dictionary<string, object>>();
+        for (int i = 4; i < lines.Length; i++)
+        {
+            int cut = lines[i].IndexOf("    ", StringComparison.Ordinal);
+            if (cut <= 0) continue;
+            string info = lines[i].Substring(cut).Trim();
+            files.Add(new Dictionary<string, object> { { "name", lines[i].Substring(0, cut) }, { "info", info }, { "ok", info.EndsWith("MiB", StringComparison.Ordinal) } });
+        }
+        msg["files"] = files;
+        Post(msg);
+    }
+
+    // ---------- frame-thread page ----------
+
+    private async void RunProbe()
+    {
+        if (probeRunning) return;
+        if (running != null || GameThreadAffinity.HasPendingRestores() || InstalledApps.Running(GameResources.ProcessName))
+        {
+            Notify("请在对局外、预读和恢复完成后运行测试。", true);
+            return;
+        }
+        probeRunning = true;
+        timer.Stop();
+        automatic.Enabled = bindThread.Enabled = start.Enabled = browse.Enabled = false;
+        Push();
+        var started = Msg("probe");
+        started["state"] = "running";
+        Post(started);
+        var result = Msg("probe");
+        try
+        {
+            var score = await Task.Factory.StartNew(() => CoreProbe.Run(cpuTopology.Choices),
+                CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+            if (IsDisposed) return;
+            probeCore = score.Core;
+            result["state"] = "done";
+            result["core"] = score.Core;
+            result["summary"] = "P95 " + score.Report.Split('\n').First(line => line.StartsWith("CPU " + score.Core + " ", StringComparison.Ordinal)).Substring(("CPU " + score.Core).Length).Trim();
+            result["report"] = score.Report;
+        }
+        catch (Exception ex)
+        {
+            result["state"] = "error";
+            result["summary"] = ex.GetBaseException().Message;
+        }
+        finally
+        {
+            if (!IsDisposed)
+            {
+                probeRunning = false;
+                automatic.Enabled = bindThread.Enabled = true;
+                SetBusy(false);
+                UpdateMonitoring();
+            }
+        }
+        Post(result);
+    }
+
+    // ---------- system page ----------
+
+    private void PostSystem()
+    {
+        var m = Msg("system");
+        m["rows"] = SystemRows();
+        m["storage"] = StorageRows(directory.Text);
+        Post(m);
+    }
+
+    internal static List<Dictionary<string, object>> StorageRows(string selected)
+    {
+        string game = ClientDiagnostics.Find(selected, false);
+        return new List<Dictionary<string, object>>
+        {
+            AppRow("storageCross", "i-gamepad", "WeGame Cross", ClientDiagnostics.ComponentFolder(game, "Cross"),
+                "不使用海斗小机器人和录制功能时，推荐手动清理 Cross。清理可能影响这些功能，版本更新可能补回。", "查看占用"),
+            AppRow("storageTft", "i-cube", "云顶之弈 TFT", ClientDiagnostics.ComponentFolder(game, "TFT"),
+                "不推荐手动移除。客户端更新可能重新下载。", "查看占用")
+        };
+    }
+
+    internal List<Dictionary<string, object>> SystemRows()
+    {
+        string exe = GameResources.IsGameDirectory(directory.Text) ? Path.Combine(directory.Text, GameResources.Executable) : "";
+        compat = new LocalOption(LocalOption.Layers, exe, "Compatibility");
+        gpu = new LocalOption(LocalOption.Graphics, exe, "Graphics");
+        history = new LocalOption(LocalOption.Dvr, "HistoricalCaptureEnabled", "History");
+        bool lol = exe.Length > 0;
+        return new List<Dictionary<string, object>>
+        {
+            SystemRow("fso", "i-window", "禁用全屏优化", compat, lol, () => SystemTweaks.Has(compat.Read()),
+                v => v ? "已为所选 LOL 保存兼容性标记，退出工具后保留" : "未加标记 · 开启后下次启动游戏生效", null),
+            SystemRow("windowed", "i-monitor", "窗口化游戏优化", gpu, lol, () => LocalOption.Get(gpu.Read(), "SwapEffectUpgradeEnable") == "1",
+                v => v ? "已保存所选 LOL 的窗口化优化偏好，重启游戏后读取" : SystemTweaks.Pick(LocalOption.Get(gpu.Read(), "SwapEffectUpgradeEnable"), "跟随系统设置", "0", "已为 LOL 单独关闭"),
+                "窗口化优化与 GPU 偏好存在同一个值里，会一起还原"),
+            SystemRow("gpu", "i-gpu", "高性能 GPU", gpu, lol, () => LocalOption.Get(gpu.Read(), "GpuPreference") == "2",
+                v => v ? "已保存所选 LOL 的高性能 GPU 偏好，重启游戏后读取" : SystemTweaks.Pick(LocalOption.Get(gpu.Read(), "GpuPreference"), "未指定，由 Windows 决定", "1", "当前为省电显卡", "0", "由 Windows 决定"),
+                "窗口化优化与 GPU 偏好存在同一个值里，会一起还原"),
+            SystemRow("dvr", "i-record", "Windows 后台录制", history, true, () => history.Read() == "1",
+                v => v ? "历史捕获偏好已保存 · 当前用户全局设置" : "历史捕获关闭 · 当前用户全局设置", null)
+        };
+    }
+
+    private static Dictionary<string, object> SystemRow(string id, string icon, string title, LocalOption option, bool usable,
+        Func<bool> read, Func<bool, string> detail, string undoTip)
+    {
+        var row = new Dictionary<string, object> { { "id", id }, { "kind", "switch" }, { "icon", icon }, { "title", title }, { "undoTip", undoTip } };
+        if (!usable)
+        {
+            row["on"] = false; row["enabled"] = false; row["saved"] = false;
+            row["detail"] = "请先在「资源预读」选择游戏目录";
+            return row;
+        }
+        try
+        {
+            bool on = read();
+            row["on"] = on; row["enabled"] = true; row["saved"] = option.Saved;
+            row["detail"] = detail(on);
+        }
+        catch (Exception)
+        {
+            row["on"] = false; row["enabled"] = false; row["saved"] = false;
+            row["detail"] = "无法读取当前设置";
+        }
+        return row;
+    }
+
+    private void Tweak(Action action)
+    {
+        try { action(); Notify("设置已应用。",false); }
+        catch (Exception ex) { Notify(ex.GetBaseException().Message, true); }
+        PostSystem();
+    }
+
+    private void Undo(string id)
+    {
+        SystemRows();
+        if (id == "osd") { Act("osdUndo"); return; }
+        if (id == "fso") Tweak(() => compat.Restore());
+        else if (id == "windowed" || id == "gpu") Tweak(() => gpu.Restore());
+        else if (id == "dvr") Tweak(() => history.Restore());
+    }
+
+    private void RestoreAll()
+    {
+        SystemRows();
+        int done = 0;
+        var failed = new List<string>();
+        foreach (var option in new[] { compat, gpu, history })
+        {
+            if (!option.Saved) continue;
+            try { option.Restore(); done++; }
+            catch (Exception ex) { failed.Add(ex.Message); }
+        }
+        PostSystem();
+        if (failed.Count > 0) Notify("已还原 " + done + " 项，" + failed.Count + " 项未还原：" + failed[0], true);
+        else Notify(done == 0 ? "没有需要还原的修改。" : "已还原 " + done + " 项。", false);
+    }
+
+    private void Act(string id)
+    {
+        string mouseTool;
+        if (MouseTools.TryGetValue(id,out mouseTool))
+        {
+            InstalledApps.Open(MouseVendors.Tool(mouseTool));
+            return;
+        }
+        if (id=="powerHigh" || id=="powerBalanced" || id=="powerUndo")
+        {
+            try { ChangePlan(id); Notify("设置已应用。",false); }
+            finally { PostAdvanced(); }
+            return;
+        }
+        if(id=="fso" || id=="windowed" || id=="gpu" || id=="dvr")SystemRows();
+        switch (id)
+        {
+            case "fso": Tweak(() => compat.Change(v => { string next = SystemTweaks.Flip(v); return next.Length == 0 ? null : next; })); break;
+            case "windowed": Tweak(() => gpu.Change(v => LocalOption.Set(v, "SwapEffectUpgradeEnable", LocalOption.Get(v, "SwapEffectUpgradeEnable") == "1" ? "0" : "1"))); break;
+            case "gpu": Tweak(() => gpu.Change(v => LocalOption.Set(v, "GpuPreference", LocalOption.Get(v, "GpuPreference") == "2" ? "0" : "2"))); break;
+            case "dvr": Tweak(() => history.Change(v => v == "1" ? "0" : "1")); break;
+            case "polling":
+                using (var sample = new MousePollingWindow(ui.Language)) sample.ShowDialog(this);
+                break;
+            case "synapse": InstalledApps.OpenSynapse(); break;
+            case "powerPage": Process.Start("control.exe", "/name Microsoft.PowerOptions"); break;
+            case "oemPower": OemPower.Open(); break;
+            case "powerModePage": Process.Start("ms-settings:powersleep"); break;
+            case "nvBattery":
+            case "nvLatency": InstalledApps.OpenNvidiaSettings(); break;
+            case "storageTft": case "storageCross":
+                InspectComponent(id == "storageTft" ? "TFT" : "Cross");
+                break;
+            case "osd": case "osdUndo":
+                try { ApplyOsd(id=="osdUndo"); Notify("设置已应用。",false); }
+                catch (Exception ex) { Notify(ex.GetBaseException().Message, true); }
+                RefreshTools();
+                break;
+            case "nvOpen": Hotkey("OpenIGO", 90); break;
+            case "nvStats": Hotkey("PMOCOverlay", 82); break;
+            case "nvFilters": Hotkey("OpenFreestyle", 114); break;
+            case "nvApp": InstalledApps.OpenNvidiaSettings(); break;
+            case "rtss": InstalledApps.Open(InstalledApps.Rtss()); break;
+            case "afterburner": InstalledApps.Open(InstalledApps.Afterburner()); break;
+            case "scan": RefreshTools(); break;
+            case "cross":
+                string crossDir = ClientDiagnostics.ComponentFolder(ClientDiagnostics.Find(directory.Text, false), "Cross");
+                if (crossDir == null) throw new DirectoryNotFoundException("未找到 Cross 目录");
+                Process.Start("explorer.exe", "\"" + crossDir + "\"");
+                break;
+            case "capture": Process.Start("ms-settings:gaming-gamedvr"); break;
+        }
+    }
+
+    private async void InspectComponent(string name)
+    {
+        string path = ClientDiagnostics.ComponentFolder(ClientDiagnostics.Find(directory.Text, false), name);
+        if (path == null) { Notify("未找到国服 " + name + " 目录。", true); return; }
+        Notify("正在读取 " + name + " 的文件大小…", false);
+        try
+        {
+            long bytes = await Task.Run(() => ClientDiagnostics.ComponentBytes(path));
+            if (IsDisposed) return;
+            string info = path + "\r\n\r\n文件总大小 " + (bytes / 1073741824.0).ToString("F2") +
+                " GiB。\r\n" + (name=="Cross"
+                    ? "不使用海斗小机器人和录制功能时可考虑手动清理。清理可能影响这些功能，游戏更新也可能补回。"
+                    : "不推荐手动移除。目录可能包含 ACE 组件，游戏更新也可能补回。") +
+                "\r\n\r\n要在资源管理器中查看吗？";
+            if (MessageBox.Show(this, info, name + " · 磁盘占用", MessageBoxButtons.YesNo,
+                MessageBoxIcon.Information, MessageBoxDefaultButton.Button2) == DialogResult.Yes)
+                Process.Start("explorer.exe", "\"" + path + "\"");
+        }
+        catch (Exception ex) { if (!IsDisposed) Notify(ex.GetBaseException().Message, true); }
+    }
+
+    private void Hotkey(string command, ushort key)
+    {
+        InstalledApps.NvidiaKey(this, command, key);
+        Notify("已发送快捷键，请在 NVIDIA 覆盖层核对效果。", false);
+    }
+
+    // ---------- tools page (process and file probes run off the UI thread) ----------
+
+    private async void RefreshTools()
+    {
+        if (toolsLoading) return;
+        toolsLoading = true;
+        string game = directory.Text;
+        try
+        {
+            var data = await Task.Run(() => ToolsData(game));
+            Post(data);
+        }
+        catch (Exception ex) { WebLog.Add("tools: " + ex.Message); }
+        finally { toolsLoading = false; }
+    }
+
+    internal static Dictionary<string, object> ToolsData(string game)
+    {
+        bool rtss = InstalledApps.Running("RTSS"), overlay = InstalledApps.Running("NVIDIA Overlay");
+        var osd = new Dictionary<string, object> { { "id", "osd" }, { "kind", "switch" }, { "icon", "i-monitor" }, { "title", "RTSS 监控显示" } };
+        try
+        {
+            if (!rtss) throw new InvalidOperationException();
+            bool on = SystemTweaks.Osd(null);
+            osd["on"] = on; osd["enabled"] = true;
+            osd["detail"] = (on ? "显示中" : "已隐藏") + " · 全局生效，影响所有被 RTSS 挂钩的程序";
+        }
+        catch (Exception)
+        {
+            osd["on"] = false; osd["enabled"] = false;
+            osd["detail"] = rtss ? "RTSS 正在运行，但无法读取显隐接口" : "RTSS 未运行";
+        }
+        var overlayRows = new List<Dictionary<string, object>>
+        {
+            osd,
+            KeyRow("nvOpen", "Alt + Z", "i-layers", "NVIDIA 覆盖面板", overlay, "OpenIGO", 90, "打开或收起面板；停用整个覆盖层请用 NVIDIA App"),
+            KeyRow("nvStats", "Alt + R", "i-chart", "NVIDIA 性能统计", overlay, "PMOCOverlay", 82, "切换统计浮窗，再按一次恢复；不影响滤镜"),
+            KeyRow("nvFilters", "Alt + F3", "i-filter", "NVIDIA 游戏滤镜", overlay, "OpenFreestyle", 114, "在受支持的游戏内打开滤镜面板，Esc 返回")
+        };
+        string nv = InstalledApps.NvidiaSettings(), rt = InstalledApps.Rtss();
+        string cross = ClientDiagnostics.ComponentFolder(ClientDiagnostics.Find(game, false), "Cross");
+        var apps = new List<Dictionary<string, object>>
+        {
+            AppRow("nvApp", "i-gpu", "NVIDIA 驱动设置", nv, "覆盖层总开关与驱动低延迟模式"),
+            AppRow("afterburner","i-monitor","MSI Afterburner",InstalledApps.Afterburner(),
+                InstalledApps.Running("MSIAfterburner")?"运行中 · 查看监控设置":"已安装 · 可打开监控设置"),
+            AppRow("rtss", "i-monitor", "RTSS 程序设置", rt, (rtss ? "运行中" : "未运行") + " · 可按应用设置 OSD"),
+            AppRow("cross", "i-gamepad", "国服 Cross 目录", cross, "定位文件夹，不删除文件 · " + (cross ?? "")),
+            new Dictionary<string, object> { { "id", "capture" }, { "kind", "open" }, { "icon", "i-record" }, { "title", "Windows 游戏捕获设置" },
+                { "detail", "系统设置 → 游戏 → 捕获，核对总开关" }, { "enabled", true } }
+        };
+        var m = Msg("tools");
+        osd["saved"] = (bool)osd["enabled"] && File.Exists(Path.Combine(DataDir,"rtss-restore.txt"));
+        var detected=ClientDiagnostics.ScanOverlays();
+        m["detected"]=detected.Select(item => item.name).ToArray();
+        m["otherOverlays"]=detected.Where(item=>item.name!="NVIDIA Overlay" && item.name!="MSI Afterburner" && item.name!="RTSS").ToArray();
+        m["overlay"] = overlayRows;
+        m["apps"] = apps;
+        return m;
+    }
+
+    private static Dictionary<string, object> KeyRow(string id, string label, string icon, string title, bool overlay, string command, int key, string help)
+    {
+        bool match = overlay && InstalledApps.Shortcut(command, key);
+        return new Dictionary<string, object>
+        {
+            { "id", id }, { "kind", "key" }, { "label", label }, { "icon", icon }, { "title", title }, { "enabled", match },
+            { "detail", !overlay ? "NVIDIA Overlay 未运行" : match ? help : "本机快捷键与默认值不同，请在 NVIDIA App 中核对" }
+        };
+    }
+
+    private static Dictionary<string, object> AppRow(string id, string icon, string title, string path, string help, string label = "打开")
+    {
+        return new Dictionary<string, object>
+        {
+            { "id", id }, { "kind", "open" }, { "icon", icon }, { "title", title }, { "enabled", path != null },
+            { "detail", path == null ? "未找到安装位置" : help }, { "label", label }
+        };
+    }
+
+    // ---------- updates ----------
+
+    private void PostUpdate(string state, Dictionary<string, object> extra)
+    {
+        var m = Msg("update");
+        m["state"] = state;
+        m["current"] = Version;
+        m["lastCheck"] = ui.LastCheck;
+        if (release != null)
+        {
+            m["version"] = release.Version.ToString(3);
+            m["notes"] = release.Notes;
+            m["size"] = release.Size;
+        }
+        if (extra != null) foreach (var kv in extra) m[kv.Key] = kv.Value;
+        Post(m);
+    }
+
+    private async void CheckUpdate(bool manual)
+    {
+        if (updateBusy) return;
+        if (Updater.Feed == null) { PostUpdate("unconfigured", null); return; }
+        updateBusy = true;
+        PostUpdate("checking", null);
+        try
+        {
+            release = await Task.Run(() => Updater.Check());
+            ui.LastCheck = DateTime.Now.ToString("yyyy-MM-dd HH:mm");
+            try { ui.Save(); } catch (Exception) { }
+            if (Updater.IsNewer(release))
+            {
+                PostUpdate("available", null);
+                Notify("发现新版本 " + release.Version.ToString(3) + "，可在「设置 → 更新」中下载。", false);
+            }
+            else
+            {
+                release = null;
+                PostUpdate("latest", null);
+                if (manual) Notify("已是最新版本。", false);
+            }
+        }
+        catch (Exception ex)
+        {
+            PostUpdate("error", new Dictionary<string, object> { { "error", ex.GetBaseException().Message } });
+            if (manual) Notify("检查更新失败：" + ex.GetBaseException().Message, true);
+        }
+        finally { updateBusy = false; }
+    }
+
+    private async void DownloadUpdate()
+    {
+        if (updateBusy || release == null) return;
+        updateBusy = true;
+        var r = release;
+        int last = -1;
+        Action<int> report = pct =>
+        {
+            if (pct == last) return;
+            last = pct;
+            BeginInvoke(new Action(() => PostUpdate("downloading", new Dictionary<string, object> { { "pct", pct } })));
+        };
+        PostUpdate("downloading", new Dictionary<string, object> { { "pct", 0 } });
+        try
+        {
+            staged = await Task.Run(() => Updater.Download(r, DataDir, report));
+            PostUpdate("ready", null);
+        }
+        catch (Exception ex)
+        {
+            staged = null;
+            PostUpdate("error", new Dictionary<string, object> { { "error", ex.GetBaseException().Message } });
+            Notify("下载更新失败：" + ex.GetBaseException().Message, true);
+        }
+        finally { updateBusy = false; }
+    }
+
+    private void ApplyUpdate()
+    {
+        if (staged == null || !Directory.Exists(staged)) return;
+        if (running != null) { Notify("正在预读，结束后再重启更新。", true); return; }
+        Updater.ApplyAndRestart(staged);
+        Close();
+    }
+
+    // ---------- review page ----------
+
+    private async void RefreshReview()
+    {
+        if (!webReady || reviewLoading) return;
+        reviewLoading = true;
+        string game = directory.Text;
+        try { Post(await Task.Run(() => ReviewData(game))); }
+        catch (Exception ex) { WebLog.Add("review: " + ex.Message); }
+        finally { reviewLoading = false; }
+    }
+
+    internal static Dictionary<string, object> ReviewData(string game)
+    {
+        var m = Msg("review");
+        m["display"] = MatchLogs.Display();
+        List<MatchLogs.Match> matches;
+        try { matches = MatchLogs.Recent(game, 5); }
+        catch (Exception) { matches = new List<MatchLogs.Match>(); }
+        m["matches"] = matches.Select(x => new Dictionary<string, object>
+        {
+            { "when", x.Start.ToString("yyyy-MM-dd HH:mm") }, { "avg", x.Average }, { "max", x.Max }, { "focus", x.FocusLost }
+        }).ToList();
+        return m;
+    }
+}
+
+// Look-and-feel preferences of the page, kept apart from the preload settings in affinity.ini.
+internal sealed class UiSettings
+{
+    private static readonly string[] Accents = { "aurora", "violet", "emerald", "ember", "rose", "ice" };
+    private string path;
+    internal string Accent = "aurora", Motion = "full", Theme = "light", LastCheck = "";
+    internal string Language = "zh";
+    internal int FpsCn = 240, FpsRiot = 240, Zoom = 100;
+    internal bool CloseToTray = true, StartMinimized, AutoUpdate = true;
+
+    internal bool IsDark
+    {
+        get
+        {
+            if (Theme == "dark") return true;
+            if (Theme != "system") return false;
+            try
+            {
+                using (var k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"))
+                    return k != null && Convert.ToInt32(k.GetValue("AppsUseLightTheme", 1)) == 0;
+            }
+            catch (Exception) { return false; }
+        }
+    }
+
+    // Automatic checks run at most every 20 hours.
+    internal bool DueForCheck()
+    {
+        DateTime last;
+        return !DateTime.TryParse(LastCheck, out last) || (DateTime.Now - last).TotalHours >= 20;
+    }
+
+    internal static UiSettings Load(string file)
+    {
+        var s = new UiSettings { path = file };
+        try
+        {
+            if (!File.Exists(file)) return s;
+            foreach (string line in File.ReadAllLines(file))
+            {
+                int eq = line.IndexOf('=');
+                if (eq > 0) s.Set(line.Substring(0, eq).Trim(), line.Substring(eq + 1).Trim());
+            }
+        }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
+        return s;
+    }
+
+    internal void Set(string key, object value)
+    {
+        string text = Convert.ToString(value);
+        bool flag = value is bool ? (bool)value : String.Equals(text, "true", StringComparison.OrdinalIgnoreCase);
+        switch (key)
+        {
+            case "accent": if (Accents.Contains(text)) Accent = text; break;
+            case "motion": Motion = text == "reduced" ? "reduced" : "full"; break;
+            case "language": Language = text=="en" || text=="ja" || text=="zh-Hant" ? text : "zh"; break;
+            case "fpsCn":
+            case "fpsRiot":
+                int fps;
+                if (Int32.TryParse(text,out fps) && fps>=20 && fps<=1000)
+                {
+                    if (key=="fpsCn") FpsCn=fps; else FpsRiot=fps;
+                }
+                break;
+            case "theme": Theme = text == "dark" || text == "system" ? text : "light"; break;
+            case "zoom":
+                int zoom;
+                if (Int32.TryParse(text, out zoom) && (zoom == 90 || zoom == 100 || zoom == 110 || zoom == 125)) Zoom = zoom;
+                break;
+            case "autoUpdate": AutoUpdate = flag; break;
+            case "lastCheck": LastCheck = text; break;
+            case "closeToTray": CloseToTray = flag; break;
+            case "startMinimized": StartMinimized = flag; break;
+        }
+    }
+
+    internal void Save()
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(path));
+        File.WriteAllLines(path, new[]
+        {
+            "language=" + Language, "fpsCn=" + FpsCn, "fpsRiot=" + FpsRiot, "theme=" + Theme, "zoom=" + Zoom, "accent=" + Accent, "motion=" + Motion, "closeToTray=" + CloseToTray, "startMinimized=" + StartMinimized,
+            "autoUpdate=" + AutoUpdate, "lastCheck=" + LastCheck
+        });
+    }
+
+    internal Dictionary<string, object> ToDictionary()
+    {
+        return new Dictionary<string, object>
+        {
+            { "language", Language }, { "theme", Theme }, { "zoom", Zoom }, { "accent", Accent }, { "motion", Motion }, { "closeToTray", CloseToTray }, { "startMinimized", StartMinimized },
+            { "autoUpdate", AutoUpdate }
+        };
+    }
+}
+
+

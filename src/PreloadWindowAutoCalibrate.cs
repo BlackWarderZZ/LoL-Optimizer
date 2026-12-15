@@ -3,16 +3,26 @@ using System.ComponentModel;
 using System.Drawing;
 using System.IO;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 
-[assembly: AssemblyTitle("LoL 资源预读")]
-[assembly: AssemblyDescription("检测英雄联盟对局并预读所选资源包")]
-[assembly: AssemblyVersion("1.2.2.0")]
+[assembly: AssemblyTitle("LoL Optimizer")]
+[assembly: AssemblyProduct("LoL Optimizer")]
+[assembly: AssemblyCopyright("GPL-3.0")]
+[assembly: AssemblyFileVersion("1.0.0.0")]
+[assembly: AssemblyDescription("英雄联盟资源预读与出帧线程优化")]
+[assembly: AssemblyVersion("1.0.0.0")]
 
 internal static class PreloadProgram
 {
+    [DllImport("user32.dll", CharSet=CharSet.Unicode)]
+    private static extern uint RegisterWindowMessage(string name);
+    [DllImport("user32.dll")]
+    private static extern bool PostMessage(IntPtr window, uint msg, IntPtr wParam, IntPtr lParam);
+    internal static readonly uint ShowWindowMessage = RegisterWindowMessage("LoLOptimize.RestoreWindow.1");
+
     [STAThread]
     internal static void Main()
     {
@@ -26,16 +36,29 @@ internal static class PreloadProgram
             catch (AbandonedMutexException) { owns = true; }
             if (!owns)
             {
-                MessageBox.Show("预读工具已经打开。", "LoL 资源预读", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                if (ShowWindowMessage == 0 || !PostMessage(new IntPtr(0xffff), ShowWindowMessage, IntPtr.Zero, IntPtr.Zero))
+                    MessageBox.Show("LoL Optimizer 已经在运行，请从托盘图标打开。", "LoL Optimizer", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
+            Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
+            Application.ThreadException += delegate(object sender, ThreadExceptionEventArgs e)
+            {
+                PreloadWindow.LogUnexpected(e.Exception);
+                var window = System.Linq.Enumerable.FirstOrDefault(System.Linq.Enumerable.OfType<PreloadWindow>(Application.OpenForms));
+                if (window != null && e.Exception is System.Runtime.InteropServices.COMException) window.RecoverWebInterface("thread: 0x" + e.Exception.HResult.ToString("X8"));
+            };
+            AppDomain.CurrentDomain.UnhandledException += delegate(object sender, UnhandledExceptionEventArgs e)
+            {
+                var error = e.ExceptionObject as Exception;
+                if (error != null) PreloadWindow.LogUnexpected(error);
+            };
             try { Application.Run(new PreloadWindow()); }
             finally { singleInstance.ReleaseMutex(); }
         }
     }
 }
 
-internal sealed class PreloadWindow : Form
+internal sealed partial class PreloadWindow : Form
 {
     private readonly float dpiScale;
     private readonly TextBox directory = new TextBox { ReadOnly = true, TabStop = false, BorderStyle = BorderStyle.None };
@@ -45,6 +68,7 @@ internal sealed class PreloadWindow : Form
     private readonly ToggleSwitch shaders;
     private readonly ToggleSwitch heroes;
     private readonly ToggleSwitch automatic;
+    private readonly ToggleSwitch guard;
     private readonly ToggleSwitch bindThread;
     private readonly ToggleSwitch boostPriority;
     private readonly RoundedButton recalibrate;
@@ -62,10 +86,10 @@ internal sealed class PreloadWindow : Form
     private readonly MinimizeToTray tray;
     private readonly AffinityPreferences affinityPreferences;
     private readonly CpuTopologyInfo cpuTopology = CpuTopology.Detect();
-    private Image brandImage;
     private CancellationTokenSource running;
     private bool monitoring;
     private bool waitingPendingRestore;
+    private bool autoRunning;
     private string lastAutoMatch = "";
     private int pendingMatch;
 
@@ -75,6 +99,7 @@ internal sealed class PreloadWindow : Form
         {
             CreateParams cp = base.CreateParams;
             cp.ClassStyle |= 0x00020000; // CS_DROPSHADOW
+            cp.Style |= 0x00040000; // WS_THICKFRAME, keep native resize borders without a second title bar.
             return cp;
         }
     }
@@ -86,7 +111,7 @@ internal sealed class PreloadWindow : Form
             dpiScale = Math.Max(1.0f, Math.Min(2.5f, g.DpiX / 96f));
         }
 
-        Text = "LoL 资源预读";
+        Text = "LoL Optimizer";
         try { Icon = System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath) ?? SystemIcons.Application; }
         catch (Exception) { Icon = SystemIcons.Application; }
         StartPosition = FormStartPosition.CenterScreen;
@@ -97,27 +122,27 @@ internal sealed class PreloadWindow : Form
         ForeColor = ThemePalette.TextPrimary;
         FormBorderStyle = FormBorderStyle.None;
         MaximizeBox = false;
-        ClientSize = new Size(S(760), S(640));
 
         browse = new RoundedButton(dpiScale, ButtonKind.Secondary) { Text = "浏览", Font = new Font("Microsoft YaHei UI", 9F) };
         maps = new DarkComboBox(dpiScale) { Font = new Font("Microsoft YaHei UI", 9F), ItemHeight = S(24) };
-        shared = new ToggleSwitch(dpiScale) { Text = "共用地图资源", Checked = true, Font = new Font("Microsoft YaHei UI", 9F) };
-        shaders = new ToggleSwitch(dpiScale) { Text = "着色器及 DX11 缓存文件", Checked = true, Font = new Font("Microsoft YaHei UI", 9F) };
-        heroes = new ToggleSwitch(dpiScale) { Text = "自动识别本局英雄及中文资源", Checked = true, Font = new Font("Microsoft YaHei UI", 9F) };
-        automatic = new ToggleSwitch(dpiScale) { Text = "检测到对局启动时自动预读", Checked = true, Font = new Font("Microsoft YaHei UI", 9F) };
-        bindThread = new ToggleSwitch(dpiScale) { Text = "自动绑定出帧线程", Font = new Font("Microsoft YaHei UI", 9F) };
-        boostPriority = new ToggleSwitch(dpiScale) { Text = "提升线程优先级（高于正常）", Font = new Font("Microsoft YaHei UI", 9F) };
-        recalibrate = new RoundedButton(dpiScale, ButtonKind.Secondary) { Text = "重新标定", Font = new Font("Microsoft YaHei UI", 8.5F) };
+        shared = new ToggleSwitch(dpiScale) { Checked = true };
+        shaders = new ToggleSwitch(dpiScale) { Checked = true };
+        heroes = new ToggleSwitch(dpiScale) { Checked = true };
+        automatic = new ToggleSwitch(dpiScale) { Checked = true };
+        bindThread = new ToggleSwitch(dpiScale);
+        boostPriority = new ToggleSwitch(dpiScale);
+        guard = new ToggleSwitch(dpiScale) { Checked = true };
+        recalibrate = new RoundedButton(dpiScale, ButtonKind.Secondary) { Text = "重新标定" };
         targetCore = new DarkComboBox(dpiScale) { Font = new Font("Microsoft YaHei UI", 9F), ItemHeight = S(24) };
         cpuSummary = new BadgeLabel(dpiScale) { Font = new Font("Microsoft YaHei UI", 8.2F, FontStyle.Bold) };
-        affinityStatus = new StatusDotLabel(dpiScale) { InsetWell = true, Font = new Font("Microsoft YaHei UI", 8.2F), ForeColor = ThemePalette.TextSecondary };
-        start = new RoundedButton(dpiScale, ButtonKind.Primary) { Text = "立即预读", Font = new Font("Microsoft YaHei UI", 9.5F, FontStyle.Bold) };
+        affinityStatus = new StatusDotLabel(dpiScale) { InsetWell = false, Font = new Font("Microsoft YaHei UI", 9F), ForeColor = ThemePalette.TextSecondary };
+        start = new RoundedButton(dpiScale, ButtonKind.Primary) { Text = "立即预读", Font = new Font("Microsoft YaHei UI", 10F, FontStyle.Bold) };
         stop = new RoundedButton(dpiScale, ButtonKind.Danger) { Text = "停止", Font = new Font("Microsoft YaHei UI", 9F), Enabled = false };
-        status = new StatusDotLabel(dpiScale) { InsetWell = false, Font = new Font("Microsoft YaHei UI", 9F), ForeColor = ThemePalette.TextSecondary };
-        percentLabel = MakeLabel("就绪", 560, 14, 138, 20, 8.5F, FontStyle.Bold, ThemePalette.TextMuted, ContentAlignment.MiddleRight);
+        status = new StatusDotLabel(dpiScale) { InsetWell = false, Font = new Font("Microsoft YaHei UI", 10.5F), ForeColor = ThemePalette.TextSecondary };
+        percentLabel = MakeLabel("就绪", 0, 0, 10, 10, 9F, FontStyle.Bold, ThemePalette.TextMuted, ContentAlignment.MiddleRight);
 
         directory.Text = "";
-        maps.Items.AddRange(new object[] { "极地大乱斗（三张地图）", "召唤师峡谷", "同时预读峡谷和大乱斗（无需切换）" });
+        maps.Items.AddRange(new object[] { "极地大乱斗（三张地图）", "召唤师峡谷", "峡谷 + 大乱斗（无需切换）" });
         maps.SelectedIndex = 2;
         if (cpuTopology.Choices != null && cpuTopology.Choices.Length > 0)
         {
@@ -125,131 +150,26 @@ internal sealed class PreloadWindow : Form
             targetCore.SelectedIndex = 0;
         }
 
-        // Header
-        var header = new DarkHeaderPanel(dpiScale);
-        Place(header, 0, 0, 760, 84);
-        Controls.Add(header);
-
-        brandImage = LoadBrandImage();
-        var mark = new PictureBox { Image = brandImage, SizeMode = PictureBoxSizeMode.Zoom, BackColor = Color.Transparent };
-        Place(mark, 24, 20, 44, 44);
-        header.Controls.Add(mark);
-
-        var titleLbl = MakeLabel("LoL 资源预读", 82, 16, 260, 28, 14.5F, FontStyle.Bold, Color.FromArgb(248, 250, 252));
-        var subtitleLbl = MakeLabel("地图与英雄缓存预热 · 出帧线程智能锁定", 83, 46, 330, 22, 8.5F, FontStyle.Regular, Color.FromArgb(138, 155, 184));
-        header.Controls.Add(titleLbl);
-        header.Controls.Add(subtitleLbl);
-
-        cpuSummary.Text = cpuTopology.Summary ?? "";
-        Place(cpuSummary, 466, 28, 184, 28);
-        header.Controls.Add(cpuSummary);
-
-        var minBtn = new CaptionButton(dpiScale, CaptionButtonKind.Minimize);
-        Place(minBtn, 668, 26, 36, 28);
-        minBtn.Click += delegate { WindowState = FormWindowState.Minimized; };
-        header.Controls.Add(minBtn);
-
-        var closeBtn = new CaptionButton(dpiScale, CaptionButtonKind.Close);
-        Place(closeBtn, 708, 26, 36, 28);
-        closeBtn.Click += delegate { Close(); };
-        header.Controls.Add(closeBtn);
-
-        WireWindowDrag(mark);
-        WireWindowDrag(titleLbl);
-        WireWindowDrag(subtitleLbl);
-
-        // Card 1: 游戏与地图
-        var settings = new DarkCard(dpiScale, 12) { HeaderAccentY = S(17) };
-        Place(settings, 22, 100, 716, 118);
-        Controls.Add(settings);
-        settings.Controls.Add(MakeLabel("游戏与地图", 28, 12, 180, 24, 10F, FontStyle.Bold, ThemePalette.TextPrimary));
-        settings.Controls.Add(MakeLabel("自动识别安装目录", 550, 14, 148, 20, 8F, FontStyle.Regular, ThemePalette.TextMuted, ContentAlignment.MiddleRight));
-
-        settings.Controls.Add(MakeLabel("游戏目录", 18, 44, 74, 26, 9F, FontStyle.Regular, ThemePalette.TextSecondary));
-        var dirShell = new DarkInputShell(dpiScale);
-        Place(dirShell, 96, 40, 510, 32);
-        settings.Controls.Add(dirShell);
-
-        directory.Font = new Font("Microsoft YaHei UI", 9F);
-        directory.BackColor = ThemePalette.InputBg;
-        directory.ForeColor = ThemePalette.TextPrimary;
-        int dirH = Math.Min(S(24), Math.Max(S(16), directory.PreferredHeight));
-        int dirY = (S(32) - dirH) / 2;
-        directory.AutoSize = false;
-        directory.SetBounds(S(10), dirY, S(490), dirH);
-        dirShell.Controls.Add(directory);
-
-        Place(browse, 616, 40, 82, 32);
-        settings.Controls.Add(browse);
-
-        settings.Controls.Add(MakeLabel("地图范围", 18, 82, 74, 26, 9F, FontStyle.Regular, ThemePalette.TextSecondary));
-        Place(maps, 96, 79, 602, 30);
-        settings.Controls.Add(maps);
-
-        // Card 2 Left: 资源预读
-        var resources = new DarkCard(dpiScale, 12) { HeaderAccentY = S(17), DividerY = S(126) };
-        Place(resources, 22, 232, 350, 224);
-        Controls.Add(resources);
-        resources.Controls.Add(MakeLabel("资源预读", 28, 12, 140, 24, 10F, FontStyle.Bold, ThemePalette.TextPrimary));
-        resources.Controls.Add(MakeLabel("按本局自动补读", 200, 14, 132, 20, 8F, FontStyle.Regular, ThemePalette.TextMuted, ContentAlignment.MiddleRight));
-        Place(heroes, 18, 46, 314, 34); resources.Controls.Add(heroes);
-        Place(automatic, 18, 86, 314, 34); resources.Controls.Add(automatic);
-        Place(shared, 18, 136, 314, 34); resources.Controls.Add(shared);
-        Place(shaders, 18, 176, 314, 34); resources.Controls.Add(shaders);
-
-        // Card 3 Right: 出帧线程
-        var affinity = new DarkCard(dpiScale, 12) { HeaderAccentY = S(17) };
-        Place(affinity, 388, 232, 350, 224);
-        Controls.Add(affinity);
-        affinity.Controls.Add(MakeLabel("出帧线程", 28, 12, 140, 24, 10F, FontStyle.Bold, ThemePalette.TextPrimary));
-        Place(recalibrate, 254, 11, 78, 26);
-        affinity.Controls.Add(recalibrate);
-
-        Place(bindThread, 18, 46, 314, 32);
-        affinity.Controls.Add(bindThread);
-
-        affinity.Controls.Add(MakeLabel("目标核心", 18, 86, 72, 26, 9F, FontStyle.Regular, ThemePalette.TextSecondary));
-        Place(targetCore, 94, 83, 238, 30);
-        affinity.Controls.Add(targetCore);
-
-        Place(boostPriority, 18, 122, 314, 32);
-        affinity.Controls.Add(boostPriority);
-
-        Place(affinityStatus, 18, 162, 314, 46);
-        affinity.Controls.Add(affinityStatus);
+        BuildShell();
         SetAffinityStatus("绑定已关闭。");
-
-        // Card 4 Bottom: 运行状态
-        var activity = new DarkCard(dpiScale, 12) { HeaderAccentY = S(17) };
-        Place(activity, 22, 470, 716, 148);
-        Controls.Add(activity);
-        activity.Controls.Add(MakeLabel("运行状态", 28, 12, 140, 24, 10F, FontStyle.Bold, ThemePalette.TextPrimary));
-        activity.Controls.Add(percentLabel);
-        Place(status, 18, 42, 680, 28);
-        activity.Controls.Add(status);
-        Place(progressBar, 18, 76, 680, 10);
-        activity.Controls.Add(progressBar);
-        Place(start, 18, 100, 126, 34);
-        activity.Controls.Add(start);
-        Place(stop, 156, 100, 88, 34);
-        activity.Controls.Add(stop);
-        activity.Controls.Add(MakeLabel("缓存写入 Windows 备用内存，不挤占可用空间", 340, 107, 358, 20, 8F, FontStyle.Regular, ThemePalette.TextMuted, ContentAlignment.MiddleRight));
         SetPreloadStatus("正在准备…", null);
 
-        toolTip.SetToolTip(minBtn, "最小化到系统托盘");
-        toolTip.SetToolTip(closeBtn, "关闭程序");
-        toolTip.SetToolTip(recalibrate, "清除当前版本的缓存并重新标定出帧线程");
-
-        tray = new MinimizeToTray(this);
+        tray = new MinimizeToTray(this, RetryWebInterface);
 #if TEST
         string settingsPath = Path.Combine(Environment.CurrentDirectory, @"work\affinity-preferences-test\affinity.ini");
 #else
-        string settingsPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"LoLResourcePreloader\affinity.ini");
+        string settingsPath = Path.Combine(DataDir, "affinity.ini");
 #endif
         affinityPreferences = new AffinityPreferences(settingsPath);
         try
         {
             affinityPreferences.Load();
+            maps.SelectedIndex = affinityPreferences.Map;
+            automatic.Checked = affinityPreferences.Automatic;
+            heroes.Checked = affinityPreferences.Heroes;
+            shaders.Checked = affinityPreferences.Shaders;
+            shared.Checked = affinityPreferences.Shared;
+            guard.Checked = affinityPreferences.Guard;
             directory.Text = GameDirectoryLocator.Detect(affinityPreferences.GameDirectory);
             boostPriority.Checked = affinityPreferences.BoostPriority;
             if (affinityPreferences.Core >= 0)
@@ -284,7 +204,15 @@ internal sealed class PreloadWindow : Form
         stop.Click += delegate { StopPreload(); };
         recalibrate.Click += delegate { HandleRecalibrate(); };
         timer.Tick += delegate { CheckForMatch(); };
-        automatic.CheckedChanged += delegate { UpdateMonitoring(); };
+        automatic.CheckedChanged += delegate
+        {
+            if (!automatic.Checked && autoRunning) StopPreload();
+            UpdateMonitoring();
+            SaveAffinityPreferences();
+        };
+        maps.SelectedIndexChanged += delegate { SaveAffinityPreferences(); };
+        foreach (ToggleSwitch toggle in new[] { heroes, shaders, shared, guard })
+            toggle.CheckedChanged += delegate { SaveAffinityPreferences(); };
         bindThread.CheckedChanged += delegate
         {
             if (!bindThread.Checked)
@@ -309,6 +237,8 @@ internal sealed class PreloadWindow : Form
             if (bindThread.Checked) CheckAffinity();
             SaveAffinityPreferences();
         };
+        ShowPage(0);
+        RefreshReview();
         Shown += delegate { UpdateMonitoring(); };
         FormClosing += delegate
         {
@@ -316,6 +246,25 @@ internal sealed class PreloadWindow : Form
             if (running != null) running.Cancel();
             GameThreadAffinity.Shutdown();
         };
+    }
+
+    protected override void WndProc(ref Message m)
+    {
+        // Keep the native resize frame on the sides and bottom. The web header paints the top edge.
+        if (m.Msg == 0x0083 && m.LParam != IntPtr.Zero && WindowState == FormWindowState.Normal)
+        {
+            int top = Marshal.ReadInt32(m.LParam, 4);
+            base.WndProc(ref m);
+            Marshal.WriteInt32(m.LParam, 4, top);
+            m.Result = IntPtr.Zero;
+            return;
+        }
+        if (PreloadProgram.ShowWindowMessage != 0 && (uint)m.Msg == PreloadProgram.ShowWindowMessage && tray != null)
+        {
+            tray.Restore();
+            return;
+        }
+        base.WndProc(ref m);
     }
 
     protected override void OnHandleCreated(EventArgs e)
@@ -376,7 +325,7 @@ internal sealed class PreloadWindow : Form
     {
         string safe = text ?? "";
         affinityStatus.Text = safe;
-        if (safe.IndexOf("已绑定", StringComparison.Ordinal) >= 0)
+        if (safe.StartsWith("已绑定出帧线程 ", StringComparison.Ordinal) || safe.StartsWith("已通过 ETW 实时绑定出帧线程 ", StringComparison.Ordinal))
         {
             affinityStatus.DotColor = ThemePalette.StatusGreen;
             affinityStatus.ForeColor = ThemePalette.TextPrimary;
@@ -396,9 +345,16 @@ internal sealed class PreloadWindow : Form
             affinityStatus.DotColor = ThemePalette.StatusSlate;
             affinityStatus.ForeColor = ThemePalette.TextSecondary;
         }
+        UpdateOverview();
     }
 
     private void SetPreloadStatus(string text, int? pct)
+    {
+        ApplyPreloadStatus(text, pct);
+        SyncSide();
+    }
+
+    private void ApplyPreloadStatus(string text, int? pct)
     {
         string safe = text ?? "";
         status.Text = safe;
@@ -469,11 +425,17 @@ internal sealed class PreloadWindow : Form
     {
         if (!bindThread.Checked)
         {
-            SetAffinityStatus("请先勾选自动绑定出帧线程，再点击重新标定。");
+            Notify("请先勾选自动绑定出帧线程，再点击重新标定。",true);
+            return;
+        }
+        if (!GameResources.IsGameDirectory(directory.Text))
+        {
+            Notify("请先定位游戏目录。", true);
             return;
         }
         GameThreadAffinity.ForceRecalibrate(directory.Text);
         CheckAffinity();
+        Notify("已重新开始识别，结果见运行状态。",false);
     }
 
     private Image LoadBrandImage()
@@ -509,28 +471,65 @@ internal sealed class PreloadWindow : Form
 
     private void SaveAffinityPreferences()
     {
-        try { affinityPreferences.Save(bindThread.Checked, SelectedCoreIndex(), boostPriority.Checked, directory.Text); }
-        catch (IOException ex) { MessageBox.Show(this, "无法保存绑定设置：" + ex.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning); }
-        catch (UnauthorizedAccessException ex) { MessageBox.Show(this, "无法保存绑定设置：" + ex.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+        affinityPreferences.Map = maps.SelectedIndex;
+        affinityPreferences.Automatic = automatic.Checked;
+        affinityPreferences.Heroes = heroes.Checked;
+        affinityPreferences.Shaders = shaders.Checked;
+        affinityPreferences.Shared = shared.Checked;
+        affinityPreferences.Guard = guard.Checked;
+        try
+        {
+            affinityPreferences.Save(bindThread.Checked, SelectedCoreIndex(), boostPriority.Checked, directory.Text);
+            Notify("已保存。", false);
+        }
+        catch (IOException ex) { Notify("无法保存设置：" + ex.Message, true); }
+        catch (UnauthorizedAccessException ex) { Notify("无法保存设置：" + ex.Message, true); }
+    }
+
+    private string InspectResources()
+    {
+        var files = MatchResources.BaseFiles(directory.Text, (MapSelection)maps.SelectedIndex, shared.Checked, shaders.Checked);
+        var report = new System.Text.StringBuilder();
+        long total = 0;
+        int ok = 0;
+        foreach (string file in files)
+        {
+            try
+            {
+                using (var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+                {
+                    if (stream.ReadByte() < 0) throw new IOException("空文件");
+                    total += stream.Length;
+                    ok++;
+                    report.AppendLine(Path.GetFileName(file) + "    " + (stream.Length / 1048576.0).ToString("F1") + " MiB");
+                }
+            }
+            catch (IOException ex) { report.AppendLine(Path.GetFileName(file) + "    " + ex.Message); }
+            catch (UnauthorizedAccessException) { report.AppendLine(Path.GetFileName(file) + "    无读取权限"); }
+        }
+        return directory.Text + "\n\n当前选项可读 " + ok + "/" + files.Length + " 个资源包，共 " +
+            (total / 1048576.0).ToString("F1") + " MiB\n\n" + report + "\n仅读取文件首字节，英雄资源需在对局中识别。";
     }
 
     private void ChooseDirectory(object sender, EventArgs e)
     {
-        using (var picker = new FolderBrowserDialog { Description = "选择包含 League of Legends.exe 的 Game 文件夹", ShowNewFolderButton = false })
+        if (probeRunning || running != null || InstalledApps.Running(GameResources.ProcessName) || GameThreadAffinity.HasPendingRestores())
+        {
+            Notify("请在对局外、预读和恢复完成后切换。", true);
+            return;
+        }
+        using (var picker = new FolderBrowserDialog { Description = "选择英雄联盟安装根目录或 Game 文件夹", ShowNewFolderButton = false })
         {
             if (Directory.Exists(directory.Text)) picker.SelectedPath = directory.Text;
             if (picker.ShowDialog(this) != DialogResult.OK) return;
-            string path = picker.SelectedPath;
-            string child = Path.Combine(path, "Game");
-            if (!GameResources.IsGameDirectory(path) && GameResources.IsGameDirectory(child)) path = child;
+            string path = GameDirectoryLocator.NormalizeCandidate(picker.SelectedPath);
             if (!GameResources.IsGameDirectory(path))
             {
-                MessageBox.Show(this, "所选目录没有找到 League of Legends.exe。", Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                Notify("请选择英雄联盟安装根目录或 Game 目录，需要对局程序和地图资源目录。", true);
                 return;
             }
-            directory.Text = path;
-            SaveAffinityPreferences();
-            UpdateMonitoring();
+            UseGameDirectory(path);
+            Notify("游戏目录已更新。", false);
         }
     }
 
@@ -559,6 +558,7 @@ internal sealed class PreloadWindow : Form
 
     private void UpdateMonitoring()
     {
+        if (probeRunning) return;
         timer.Stop();
         monitoring = false;
         bool validDir = GameResources.IsGameDirectory(directory.Text);
@@ -634,6 +634,7 @@ internal sealed class PreloadWindow : Form
 
     private void CheckAffinity()
     {
+        if (probeRunning) return;
         try
         {
             SetAffinityStatus(GameThreadAffinity.Tick(directory.Text, SelectedCoreIndex(), boostPriority.Checked));
@@ -644,6 +645,7 @@ internal sealed class PreloadWindow : Form
     private async void BeginPreload(int processId)
     {
         if (running != null) return;
+        bool fromMonitor = processId != 0;
         string[] files;
         try { files = MatchResources.BaseFiles(directory.Text, (MapSelection)maps.SelectedIndex, shared.Checked, shaders.Checked); }
         catch (IOException ex) { SetPreloadStatus(ex.Message, null); return; }
@@ -656,8 +658,10 @@ internal sealed class PreloadWindow : Form
         }
         string gameDirectory = directory.Text;
         bool includeHeroes = heroes.Checked;
+        bool protect = guard.Checked;
 
         var request = new CancellationTokenSource();
+        autoRunning = fromMonitor;
         running = request;
         SetBusy(true);
         progressBar.Value = 0;
@@ -673,22 +677,25 @@ internal sealed class PreloadWindow : Form
         try
         {
             int pid = processId;
-            MatchResources.Result result = await Task.Run(() => MatchResources.Run(gameDirectory, files, includeHeroes ? pid : 0, request.Token,
+            MatchResources.Result result = await Task.Run(() => MatchResources.Run(gameDirectory, files, includeHeroes ? pid : 0, request.Token, protect,
                 (name, percent) => ((IProgress<PrefetchProgress>)updates).Report(new PrefetchProgress(name, percent))));
             if (!IsDisposed)
             {
-                progressBar.Value = 100;
-                SetPreloadStatus("预读请求完成：" + result.Files + " 个文件；" +
+                bool complete = result.Files > 0 && result.Missing == 0 && result.Failed == 0;
+                progressBar.Value = complete ? 100 : 0;
+                SetPreloadStatus((complete ? "请求完成 · " : "部分资源缺失或读取失败 · ") + "已请求 " + (result.Bytes / 1048576) + " MiB · " + result.Files + " 个文件；" +
                     (includeHeroes ? (manualPermissionDenied || result.HeroPermissionDenied ? "进程访问被拒，未识别英雄；" : (pid == 0 ? "未检测到对局，未预读英雄；" : (result.Heroes == 0 ? "未识别到本局英雄；" : "识别 " + result.Heroes + " 位英雄；"))) : "") +
                     (result.Missing > 0 ? "缺失 " + result.Missing + " 个文件；" : "") +
                     (result.Failed > 0 ? "读取失败 " + result.Failed + " 个文件；" : "") +
-                    (automatic.Checked ? " 正在监测下一局。" : ""), 100);
+                    (automatic.Checked ? " 正在监测下一局。" : ""), complete ? (int?)100 : null);
             }
         }
+        catch (LowMemoryException) { if (!IsDisposed) SetPreloadStatus("内存保护已停止预读，已请求的缓存由 Windows 管理。", null); }
         catch (OperationCanceledException) { if (!IsDisposed) SetPreloadStatus("已停止预读。", null); }
         catch (Exception ex) { if (!IsDisposed) SetPreloadStatus("预读失败 · " + ex.Message, null); }
         finally
         {
+            autoRunning = false;
             running = null;
             request.Dispose();
             if (!IsDisposed)
@@ -707,7 +714,7 @@ internal sealed class PreloadWindow : Form
 
     private void SetBusy(bool busy)
     {
-        maps.Enabled = shared.Enabled = shaders.Enabled = heroes.Enabled = browse.Enabled = !busy;
+        guard.Enabled = maps.Enabled = shared.Enabled = shaders.Enabled = heroes.Enabled = browse.Enabled = !busy;
         start.Enabled = !busy && GameResources.IsGameDirectory(directory.Text);
         stop.Enabled = busy;
     }
@@ -724,10 +731,11 @@ internal sealed class PreloadWindow : Form
     {
         if (disposing)
         {
+            liveTimer.Dispose();
+            webStartupTimer.Dispose();
             tray.Dispose();
             timer.Dispose();
             toolTip.Dispose();
-            if (brandImage != null) brandImage.Dispose();
         }
         base.Dispose(disposing);
     }

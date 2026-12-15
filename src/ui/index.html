@@ -1,0 +1,2260 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LoL Optimizer</title>
+<style>
+/* Theme tokens. Light is the default; html[data-theme="dark"] switches every surface. */
+:root {
+  --bg: #f3f5f9;
+  --side: #ffffff;
+  --panel: #ffffff;
+  --panel-hover: #fafbfd;
+  --sunken: #f4f6f9;
+  --line: #e4e7ee;
+  --line-2: #d3d8e2;
+  --line-3: #b9c1cf;
+  --track: #e6e9ef;
+  --knob: #ffffff;
+  --text: #0f172a;
+  --text-2: #475569;
+  --text-3: #8a94a6;
+  --ok: #059669;
+  --warn: #d97706;
+  --bad: #dc2626;
+  --shadow: 0 1px 2px rgba(15, 23, 42, .04), 0 1px 3px rgba(15, 23, 42, .05);
+  --shadow-lg: 0 12px 32px -12px rgba(15, 23, 42, .18);
+  --pop: #ffffff;
+  --a1: #2563eb;
+  --a2: #06b6d4;
+  --a-rgb: 37, 99, 235;
+  --a-fg: var(--a1);
+  --grad: linear-gradient(135deg, var(--a1), var(--a2));
+  --ease: cubic-bezier(.2, .8, .2, 1);
+  --spring: cubic-bezier(.3, 1.3, .6, 1);
+  --r: 14px;
+  color-scheme: light;
+}
+html[data-theme="dark"] {
+  --bg: #0b0d12;
+  --side: #0e1117;
+  --panel: #13161e;
+  --panel-hover: #171b24;
+  --sunken: #0c0f15;
+  --line: #222734;
+  --line-2: #2e3545;
+  --line-3: #414a5e;
+  --track: #2a3040;
+  --knob: #e8ecf3;
+  --text: #edf0f6;
+  --text-2: #a3acbd;
+  --text-3: #6c7588;
+  --ok: #34d399;
+  --warn: #fbbf24;
+  --bad: #f87171;
+  --shadow: 0 1px 0 rgba(255, 255, 255, .03) inset;
+  --shadow-lg: 0 16px 40px -16px rgba(0, 0, 0, .8);
+  --pop: #1a1e28;
+  --a-fg: var(--a2);
+  color-scheme: dark;
+}
+html[data-accent="violet"]  { --a1: #7c3aed; --a2: #db2777; --a-rgb: 124, 58, 237; }
+html[data-accent="emerald"] { --a1: #059669; --a2: #65a30d; --a-rgb: 5, 150, 105; }
+html[data-accent="ember"]   { --a1: #ea580c; --a2: #d97706; --a-rgb: 234, 88, 12; }
+html[data-accent="rose"]    { --a1: #e11d48; --a2: #f97316; --a-rgb: 225, 29, 72; }
+html[data-accent="ice"]     { --a1: #0284c7; --a2: #22d3ee; --a-rgb: 2, 132, 199; }
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; overflow: hidden; background: var(--bg); }
+body {
+  font: 13px/1.5 "Segoe UI Variable Text", "Segoe UI", "Microsoft YaHei UI", sans-serif;
+  color: var(--text);
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  cursor: default;
+  transition: background .3s, color .3s;
+}
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+svg.i { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.num { font-family: "Segoe UI Variable Display", "Segoe UI", sans-serif; font-variant-numeric: tabular-nums; }
+
+/* ---------- shell ---------- */
+.shell { display: grid; grid-template-columns: 224px 1fr; height: 100vh; border: 1px solid var(--line); }
+.side { display: flex; flex-direction: column; padding: 18px 12px 12px; background: var(--side); border-right: 1px solid var(--line); }
+.drag { app-region: drag; -webkit-app-region: drag; }
+.drag button, .nodrag { app-region: no-drag; -webkit-app-region: no-drag; }
+.brand { display: flex; align-items: center; gap: 11px; padding: 4px 10px 20px; }
+.logo { width: 36px; height: 36px; flex: none; }
+.logo img { width: 100%; height: 100%; border-radius: 10px; display: block; }
+.brand b { display: block; font-size: 15px; font-weight: 650; letter-spacing: .1px; white-space: nowrap; }
+.brand span { display: block; font-size: 11px; color: var(--text-3); margin-top: -1px; }
+
+.nav { position: relative; display: flex; flex-direction: column; gap: 2px; }
+.nav-ind {
+  position: absolute; left: 0; right: 0; top: 0; height: 40px; border-radius: 10px;
+  background: rgba(var(--a-rgb), .09); transition: transform .4s var(--spring), opacity .2s;
+}
+.nav-ind::before { content: ""; position: absolute; left: 0; top: 11px; bottom: 11px; width: 3px; border-radius: 3px; background: var(--a-fg); }
+.nav-item {
+  position: relative; z-index: 1; display: flex; align-items: center; gap: 12px; height: 40px; padding: 0 14px;
+  border-radius: 10px; color: var(--text-2); font-size: 13.5px; text-align: left; transition: color .2s, background .2s;
+}
+.nav-item:hover { color: var(--text); background: rgba(127, 137, 160, .08); }
+.nav-item.on { color: var(--text); font-weight: 600; }
+.nav-item.on svg { color: var(--a-fg); }
+.nav-item .dot { margin-left: auto; opacity: 0; transition: opacity .3s; }
+.nav-item .dot.show { opacity: 1; }
+#navFoot .nav-item.on { background: rgba(var(--a-rgb), .09); }
+.side-foot { margin-top: auto; display: flex; flex-direction: column; gap: 8px; }
+.live {
+  position: relative; overflow: hidden; display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 11px;
+  background: var(--sunken); border: 1px solid var(--line); font-size: 12px; color: var(--text-2);
+}
+.live b { color: var(--text); font-weight: 600; }
+.live .bar { position: absolute; left: 0; bottom: 0; height: 2px; width: 0; background: var(--a-fg); transition: width .4s var(--ease); }
+
+main { display: flex; flex-direction: column; min-width: 0; }
+.top { display: flex; align-items: center; height: 74px; padding: 0 12px 0 32px; flex: none; }
+.crumb h1 { font-size: 20px; font-weight: 650; letter-spacing: .2px; }
+.crumb p { font-size: 12px; color: var(--text-3); margin-top: 1px; }
+.crumb > * { animation: fadeUp .35s var(--ease) both; }
+.win { margin-left: auto; display: flex; gap: 2px; align-self: flex-start; margin-top: 8px; }
+.win button { width: 42px; height: 32px; border-radius: 8px; display: grid; place-items: center; color: var(--text-3); transition: background .15s, color .15s; }
+.win button:hover { background: rgba(127, 137, 160, .12); color: var(--text); }
+.win button.x:hover { background: #e5484d; color: #fff; }
+.win svg { width: 15px; height: 15px; }
+
+.pages { position: relative; flex: 1; min-height: 0; }
+.page {
+  position: absolute; inset: 0; overflow-y: auto; overflow-x: hidden; padding: 2px 32px 32px;
+  opacity: 0; visibility: hidden; transform: translateY(8px);
+  transition: opacity .22s var(--ease), transform .3s var(--ease), visibility 0s .22s;
+}
+.page.on { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; }
+.page.on .rise { animation: fadeUp .4s var(--ease) both; animation-delay: calc(var(--i, 0) * 25ms); }
+@keyframes fadeUp { from { opacity: 0; transform: translateY(6px); } }
+.page::-webkit-scrollbar { width: 10px; }
+.page::-webkit-scrollbar-thumb { background: var(--line-2); border-radius: 10px; border: 3px solid transparent; background-clip: content-box; }
+
+/* ---------- building blocks ---------- */
+.card { position: relative; border-radius: var(--r); background: var(--panel); border: 1px solid var(--line); box-shadow: var(--shadow); overflow: hidden; }
+.label { font-size: 12.5px; font-weight: 600; color: var(--text-2); margin: 24px 2px 10px; display: flex; align-items: center; gap: 10px; }
+.label:first-child { margin-top: 4px; }
+
+.rows { display: flex; flex-direction: column; gap: 6px; }
+.row {
+  position: relative; display: flex; align-items: center; flex-wrap: wrap; gap: 10px 14px; min-height: 62px; padding: 11px 16px 11px 14px;
+  border-radius: 12px; background: var(--panel); border: 1px solid var(--line); box-shadow: var(--shadow);
+  transition: border-color .2s, background .2s;
+}
+.row:hover { border-color: var(--line-2); }
+.ico { width: 34px; height: 34px; border-radius: 9px; display: grid; place-items: center; flex: none; background: rgba(var(--a-rgb), .08); color: var(--a-fg); }
+.ico svg { width: 17px; height: 17px; }
+.row .txt { flex: 1 1 220px; min-width: 0; }
+.row .txt > b { display: flex; align-items: center; gap: 6px; font-weight: 600; font-size: 13.5px; }
+.row .txt > span, .row .txt > .sub { display: block; color: var(--text-3); font-size: 12px; margin-top: 2px; line-height: 1.55; overflow-wrap: anywhere; }
+.row.off { opacity: .55; }
+.row .tail { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; flex: 0 1 auto; margin-left: auto; }
+.tag { font-size: 11px; font-weight: 500; padding: 2px 8px; border-radius: 99px; background: rgba(var(--a-rgb), .09); color: var(--a-fg); white-space: nowrap; }
+.tag.warn { background: rgba(217, 119, 6, .1); color: var(--warn); }
+.tag.ok { background: rgba(5, 150, 105, .1); color: var(--ok); }
+
+/* switch */
+.sw { position: relative; width: 44px; height: 24px; border-radius: 99px; flex: none; background: var(--track); transition: background .25s var(--ease); }
+.sw::after {
+  content: ""; position: absolute; left: 3px; top: 3px; width: 18px; height: 18px; border-radius: 50%;
+  background: var(--knob); box-shadow: 0 1px 3px rgba(15, 23, 42, .3); transition: transform .3s var(--spring), width .2s var(--ease);
+}
+.sw:active::after { width: 22px; }
+.sw[aria-checked="true"] { background: var(--a-fg); }
+.sw[aria-checked="true"]::after { transform: translateX(20px); background: #fff; }
+.sw[aria-checked="true"]:active::after { transform: translateX(16px); }
+.sw:disabled { opacity: .4; cursor: not-allowed; }
+
+/* buttons */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 32px; padding: 0 13px; border-radius: 8px;
+  font-weight: 600; font-size: 12.5px; white-space: nowrap; background: var(--panel); border: 1px solid var(--line-2); color: var(--text);
+  box-shadow: 0 1px 1px rgba(15, 23, 42, .04); transition: background .15s, border-color .15s, color .15s, transform .12s, box-shadow .2s;
+}
+.btn:hover:not(:disabled) { background: var(--sunken); border-color: var(--line-3); }
+.btn:active:not(:disabled) { transform: scale(.97); }
+.btn:disabled { cursor: not-allowed; color: var(--text-3); background: var(--sunken); border-color: var(--line); box-shadow: none; }
+.btn svg { width: 15px; height: 15px; }
+.btn.pri { background: var(--a-fg); border-color: var(--a-fg); color: #fff; box-shadow: 0 4px 12px -6px rgba(var(--a-rgb), .8); }
+.btn.pri:hover:not(:disabled) { background: var(--a-fg); border-color: var(--a-fg); filter: brightness(1.08); }
+.btn.pri:disabled { background: var(--track); border-color: var(--track); color: var(--text-3); box-shadow: none; }
+.btn.big { height: 42px; padding: 0 22px; font-size: 14px; border-radius: 11px; }
+.btn.danger:hover:not(:disabled) { color: var(--bad); border-color: rgba(220, 38, 38, .4); background: rgba(220, 38, 38, .06); }
+.btn.ghost { background: transparent; border-color: transparent; box-shadow: none; color: var(--text-2); }
+.btn.ghost:hover:not(:disabled) { background: rgba(127, 137, 160, .1); color: var(--text); }
+.btn.caution { color: var(--warn); border-color: rgba(217, 119, 6, .45); }
+.btn.caution:hover:not(:disabled) { background: rgba(217, 119, 6, .08); border-color: var(--warn); }
+/* Emphasis is a thin side bar, so a whole page of highlighted rows never happens. */
+.row.preset { box-shadow: inset 3px 0 0 var(--a-fg), var(--shadow); }
+.row.caution { box-shadow: inset 3px 0 0 var(--warn), var(--shadow); background: linear-gradient(90deg, rgba(217, 119, 6, .07), transparent 55%), var(--panel); }
+.row.caution .ico { color: var(--warn); background: rgba(217, 119, 6, .1); }
+.core-probe-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.cores-head .btn { margin-left: auto; }
+#powerPlanFold summary[aria-disabled="true"] { cursor: default; }
+.preset-list { display: grid; padding: 4px 0; }
+.preset-list > div { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-top: 1px solid var(--line); }
+.preset-list > div:first-child { border-top: 0; }
+.preset-list dt { flex: 1; font-weight: 600; font-size: 13px; }
+.preset-list dt small { display: block; font-weight: 400; color: var(--text-3); font-size: 12px; margin-top: 1px; }
+.preset-list dd { color: var(--text-2); font-weight: 600; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+kbd { font: 600 11.5px "Segoe UI", sans-serif; display: inline-flex; align-items: center; gap: 4px; }
+kbd i { font-style: normal; padding: 1px 7px; border-radius: 5px; background: var(--sunken); border: 1px solid var(--line-2); border-bottom-width: 2px; }
+
+/* segmented */
+.seg { position: relative; display: inline-flex; padding: 3px; border-radius: 10px; background: var(--sunken); border: 1px solid var(--line); }
+.seg button { position: relative; z-index: 1; height: 28px; padding: 0 13px; border-radius: 7px; color: var(--text-2); font-size: 12.5px; transition: color .2s; white-space: nowrap; }
+.seg button.on { color: var(--text); font-weight: 600; }
+.seg button:disabled { cursor: not-allowed; opacity: .5; }
+.seg .thumb { position: absolute; top: 3px; bottom: 3px; left: 0; border-radius: 7px; background: var(--panel); box-shadow: 0 1px 3px rgba(15, 23, 42, .12), 0 0 0 1px var(--line); transition: transform .3s var(--spring), width .3s var(--spring); }
+html[data-theme="dark"] .seg .thumb { background: var(--line-2); box-shadow: none; }
+
+/* status dot */
+.dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--text-3); }
+.tone-ok .dot, .dot.ok { background: var(--ok); }
+.tone-busy .dot, .dot.busy { background: var(--a-fg); }
+.tone-warn .dot, .dot.warn { background: var(--warn); }
+
+/* ---------- overview ---------- */
+.hero { display: grid; grid-template-columns: 150px minmax(0, 1fr) 230px; gap: 26px; padding: 24px 24px 24px 26px; align-items: center;
+  background: linear-gradient(120deg, rgba(var(--a-rgb), .06), transparent 45%), var(--panel); }
+.plan { align-self: stretch; display: flex; flex-direction: column; padding: 14px 16px; border-radius: 12px; background: var(--sunken); border: 1px solid var(--line); }
+.plan-title { display: flex; align-items: center; justify-content: space-between; font-size: 12.5px; font-weight: 600; color: var(--text-2); margin-bottom: 6px; }
+.plan-title .btn { height: 26px; padding: 0 8px; font-size: 12px; }
+.plan-title .btn svg { width: 13px; height: 13px; }
+.plan ul { list-style: none; display: flex; flex-direction: column; gap: 2px; }
+.plan li { display: flex; align-items: center; gap: 9px; font-size: 12.5px; color: var(--text-3); padding: 5px 0; }
+.plan li svg { width: 15px; height: 15px; }
+.plan li span { flex: 1; }
+.plan li b { font-weight: 600; font-size: 12px; color: var(--text-3); }
+.plan li.on { color: var(--text-2); }
+.plan li.on svg { color: var(--a-fg); }
+.plan li.on b { color: var(--text); }
+.plan li .yes { display: grid; place-items: center; color: var(--ok); }
+.plan li .yes svg { width: 15px; height: 15px; stroke-width: 2.4; color: var(--ok); }
+.plan li .no { width: 10px; height: 2px; border-radius: 2px; background: var(--line-3); margin-right: 3px; }
+.ring { position: relative; width: 150px; height: 150px; }
+.ring svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
+.ring .track { fill: none; stroke: var(--track); stroke-width: 9; }
+.ring .val { fill: none; stroke: var(--a-fg); stroke-width: 9; stroke-linecap: round; stroke-dasharray: 395.8; stroke-dashoffset: 395.8; transition: stroke-dashoffset .6s var(--ease), stroke .3s; }
+.ring.done .val { stroke: var(--ok); }
+.ring .center { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; }
+.ring .center b { font-size: 34px; font-weight: 650; line-height: 1; letter-spacing: -.5px; }
+.ring .center b small { font-size: 15px; margin-left: 2px; color: var(--text-3); font-weight: 500; }
+.ring .center span { display: block; font-size: 11.5px; color: var(--text-3); margin-top: 6px; }
+.hero-state { display: flex; align-items: center; gap: 10px; }
+.hero-state h2 { font-size: 22px; font-weight: 650; }
+.hero-line { color: var(--text-2); margin: 6px 0 18px; min-height: 40px; font-size: 13px; line-height: 1.55; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 16px; }
+.chip { font-size: 11.5px; padding: 3px 10px; border-radius: 99px; background: var(--sunken); border: 1px solid var(--line); color: var(--text-2); display: inline-flex; align-items: center; gap: 6px; }
+.chip svg { width: 13px; height: 13px; }
+.actions { display: flex; gap: 10px; align-items: center; }
+
+.tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 12px; }
+.tile { padding: 15px 16px 14px; cursor: pointer; transition: border-color .2s, box-shadow .25s, transform .25s var(--ease); }
+.tile:hover { border-color: rgba(var(--a-rgb), .35); box-shadow: var(--shadow-lg); transform: translateY(-2px); }
+.tile .ico { width: 30px; height: 30px; border-radius: 8px; }
+.tile .ico svg { width: 16px; height: 16px; }
+.tile .cap { display: flex; align-items: center; gap: 10px; color: var(--text-2); font-size: 12px; }
+.tile .v { font-size: 19px; font-weight: 650; margin-top: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tile .s { font-size: 11.5px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; }
+.tile .go { position: absolute; right: 14px; top: 16px; color: var(--text-3); opacity: 0; transition: opacity .2s, transform .2s var(--ease); transform: translateX(-4px); }
+.tile:hover .go { opacity: 1; transform: none; color: var(--a-fg); }
+.tile .go svg { width: 15px; height: 15px; }
+.tile[data-c="green"] .ico { color: var(--ok); background: rgba(5, 150, 105, .09); }
+.tile[data-c="violet"] .ico { color: #7c3aed; background: rgba(124, 58, 237, .09); }
+.tile[data-c="amber"] .ico { color: var(--warn); background: rgba(217, 119, 6, .09); }
+html[data-theme="dark"] .tile[data-c="violet"] .ico { color: #a78bfa; }
+.quick { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+
+/* ---------- preload ---------- */
+.path { flex: 1; min-width: 0; height: 34px; display: flex; align-items: center; padding: 0 12px; border-radius: 8px; background: var(--sunken); border: 1px solid var(--line); font: 12px "Cascadia Mono", Consolas, monospace; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.meter { height: 5px; border-radius: 5px; background: var(--track); overflow: hidden; margin-top: 7px; width: 220px; }
+.meter i { display: block; height: 100%; width: 0; border-radius: 5px; background: var(--a-fg); transition: width .7s var(--ease); }
+.files { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 18px; padding: 0 16px; max-height: 0; overflow: hidden; transition: max-height .4s var(--ease), padding .4s var(--ease); border-top: 1px solid transparent; }
+.files.open { max-height: 260px; padding: 10px 16px 12px; border-top-color: var(--line); }
+.files div { display: flex; justify-content: space-between; gap: 10px; font-size: 11.5px; color: var(--text-2); border-bottom: 1px dashed var(--line); padding: 4px 0; }
+.files div span:last-child { color: var(--text-3); font-variant-numeric: tabular-nums; }
+.files div.bad span:last-child { color: var(--warn); }
+
+/* ---------- cores ---------- */
+.cores { padding: 16px 18px 14px; }
+.cores-head { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+.cores-head h3 { font-size: 14px; font-weight: 600; }
+.cores-head .sel { font-size: 12px; color: var(--text-2); }
+.cores-head .sel b { color: var(--a-fg); font-weight: 650; }
+.grp { font-size: 11px; color: var(--text-3); margin: 10px 2px 6px; display: flex; gap: 8px; }
+.grp b { color: var(--text-2); font-weight: 600; }
+.grid8 { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; }
+.core {
+  position: relative; height: 52px; border-radius: 9px; background: var(--sunken); border: 1px solid var(--line);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+  transition: background .15s, border-color .15s, color .15s;
+}
+.core.e { height: 38px; }
+.core b { font-size: 13px; font-weight: 650; }
+.core.e b { font-size: 11.5px; font-weight: 600; color: var(--text-2); }
+.core span { font-size: 10.5px; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.core:hover { border-color: rgba(var(--a-rgb), .45); background: rgba(var(--a-rgb), .06); }
+.core.sel { background: var(--a-fg); border-color: var(--a-fg); }
+.core.sel b, .core.sel span { color: #fff; }
+.core .sib { position: absolute; top: 5px; right: 5px; width: 6px; height: 6px; border-radius: 50%; background: var(--warn); opacity: 0; }
+.core.sel .sib { opacity: 1; background: #fde68a; }
+.core .rec { position: absolute; top: 3px; left: 6px; font-size: 9px; color: var(--a-fg); }
+.core.sel .rec { color: #fff; }
+.legend { display: flex; gap: 16px; margin-top: 10px; font-size: 11.5px; color: var(--text-3); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend i { width: 8px; height: 8px; border-radius: 3px; display: inline-block; }
+
+.probe { margin-top: 6px; padding: 12px 16px; display: none; align-items: center; gap: 14px; }
+.probe.show { display: flex; animation: fadeUp .3s var(--ease) both; }
+.probe .txt { flex: 1; color: var(--text-2); font-size: 12.5px; }
+.probe .txt b { color: var(--text); }
+.spinner { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--track); border-top-color: var(--a-fg); animation: spin .8s linear infinite; flex: none; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ---------- review ---------- */
+.match { display: grid; grid-template-columns: 34px 140px 1fr 100px; gap: 14px; align-items: center; }
+.match .when b { display: block; font-size: 13.5px; font-weight: 600; }
+.match .when span { font-size: 11.5px; color: var(--text-3); }
+.bars { display: flex; flex-direction: column; gap: 5px; }
+.bars .b { display: grid; grid-template-columns: 34px 1fr 64px; gap: 8px; align-items: center; font-size: 11px; color: var(--text-3); }
+.bars .b > div { height: 5px; border-radius: 5px; background: var(--track); position: relative; overflow: hidden; }
+.bars .b > div i { position: absolute; inset: 0 auto 0 0; width: 0; border-radius: 5px; background: var(--a-fg); transition: width .8s var(--ease); }
+.bars .b > div i.hot { background: var(--warn); }
+.bars .b em { font-style: normal; color: var(--text-2); text-align: right; font-variant-numeric: tabular-nums; }
+.fps { text-align: right; }
+.fps b { font-size: 21px; font-weight: 650; color: var(--a-fg); }
+.fps span { display: block; font-size: 11px; color: var(--text-3); margin-top: -3px; }
+.note { font-size: 12px; color: var(--text-3); margin: 12px 2px 0; line-height: 1.6; }
+
+/* ---------- settings ---------- */
+.swatches { display: flex; gap: 9px; }
+.swatch { width: 24px; height: 24px; border-radius: 50%; position: relative; transition: transform .2s var(--ease); }
+.swatch:hover { transform: scale(1.1); }
+.swatch.on::after { content: ""; position: absolute; inset: -4px; border-radius: 50%; border: 2px solid var(--text-2); }
+.about { display: flex; align-items: center; gap: 16px; padding: 18px 20px; }
+.about .logo { width: 52px; height: 52px; }
+.about .logo img { border-radius: 13px; }
+.about h3 { font-size: 18px; font-weight: 650; }
+.about p { color: var(--text-3); font-size: 12px; }
+.bounds { display: flex; flex-wrap: wrap; gap: 6px; }
+.upd-bar { height: 4px; border-radius: 4px; background: var(--track); overflow: hidden; margin-top: 6px; width: 260px; display: none; }
+.upd-bar i { display: block; height: 100%; width: 0; background: var(--a-fg); transition: width .3s var(--ease); }
+.upd-bar.show { display: block; }
+
+/* ---------- skeleton, toasts, tips ---------- */
+.skel { height: 60px; border-radius: 12px; border: 1px solid var(--line); background: linear-gradient(100deg, var(--panel) 30%, var(--sunken) 50%, var(--panel) 70%); background-size: 300% 100%; animation: skel 1.3s ease-in-out infinite; }
+@keyframes skel { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+#toasts { position: fixed; right: 20px; bottom: 20px; z-index: 50; display: flex; flex-direction: column; gap: 8px; align-items: flex-end; pointer-events: none; }
+.toast {
+  pointer-events: auto; position: relative; overflow: hidden; display: flex; align-items: flex-start; gap: 10px; max-width: 420px; padding: 11px 15px 12px 13px;
+  border-radius: 11px; background: var(--pop); border: 1px solid var(--line-2); box-shadow: var(--shadow-lg); font-size: 12.5px; color: var(--text);
+  animation: toastIn .3s var(--ease) both;
+}
+.toast.out { animation: toastOut .25s var(--ease) both; }
+.toast svg { color: var(--ok); margin-top: 1px; }
+.toast.warn svg { color: var(--warn); }
+.toast::after { content: ""; position: absolute; left: 0; bottom: 0; height: 2px; width: 100%; background: var(--a-fg); opacity: .5; transform-origin: left; animation: life var(--life, 5s) linear both; }
+.toast.warn::after { background: var(--warn); }
+@keyframes toastIn { from { opacity: 0; transform: translateY(10px); } }
+@keyframes toastOut { to { opacity: 0; transform: translateX(16px); } }
+@keyframes life { to { transform: scaleX(0); } }
+[data-tip] { position: relative; }
+[data-tip]:hover::after {
+  content: attr(data-tip); position: absolute; z-index: 30; bottom: calc(100% + 8px); left: 50%; transform: translateX(-50%);
+  white-space: pre; width: max-content; max-width: 360px; padding: 6px 10px; border-radius: 8px; font-size: 11.5px; font-weight: 400;
+  color: var(--text); background: var(--pop); border: 1px solid var(--line-2); box-shadow: var(--shadow-lg); animation: fadeIn .15s .25s both;
+}
+@keyframes fadeIn { from { opacity: 0; } }
+
+html[data-motion="reduced"] *, html[data-motion="reduced"] *::before, html[data-motion="reduced"] *::after {
+  animation-duration: .001s !important; animation-delay: 0s !important; transition-duration: .1s !important;
+}
+html[data-motion="reduced"] .page { transform: none; }
+.boot { position: fixed; inset: 0; z-index: 99; display: grid; place-items: center; background: var(--bg); transition: opacity .3s var(--ease), visibility 0s .3s; }
+.boot.gone { opacity: 0; visibility: hidden; }
+
+/* ---------- consolidated components ---------- */
+[hidden] { display: none !important; }
+.note { font-size: 12px; color: var(--text-3); margin: -2px 2px 10px; line-height: 1.6; }
+.rows + .note, .card + .note, .fold-list + .note { margin-top: 10px; }
+.mono { font-family: "Cascadia Mono", Consolas, monospace; font-size: 11.5px; }
+
+/* help marks next to titles */
+.help { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; color: var(--text-3); cursor: help; flex: none; transition: color .15s, background .15s; }
+.help svg { width: 15px; height: 15px; stroke-width: 1.9; }
+.help:hover { color: var(--a-fg); background: rgba(var(--a-rgb), .1); }
+#globalTip { position: fixed; z-index: 60; pointer-events: none; max-width: min(380px, calc(100vw - 24px)); padding: 9px 12px; border: 1px solid var(--line-2); color: var(--text);
+  background: var(--pop); border-radius: 10px; box-shadow: var(--shadow-lg); font-size: 12px; line-height: 1.6; white-space: pre-line; }
+[data-tip]:hover::after { content: none; }
+
+/* form controls */
+select, input[type="number"] {
+  height: 32px; font: inherit; font-size: 12.5px; color: var(--text); background-color: var(--panel); border: 1px solid var(--line-2); border-radius: 8px;
+  transition: border-color .15s, box-shadow .15s; outline: none;
+}
+select { appearance: none; padding: 0 30px 0 11px; max-width: 100%; cursor: pointer;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M3 4.5 6 7.5 9 4.5' fill='none' stroke='%238a94a6' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 9px center; background-size: 12px; }
+select:hover:not(:disabled), input[type="number"]:hover:not(:disabled) { border-color: var(--line-3); }
+select:focus, input[type="number"]:focus { border-color: var(--a-fg); box-shadow: 0 0 0 3px rgba(var(--a-rgb), .15); }
+select:disabled, input:disabled { color: var(--text-3); background-color: var(--sunken); cursor: not-allowed; }
+input[type="number"] { width: 76px; padding: 0 8px; text-align: right; font-variant-numeric: tabular-nums; }
+.unit { font-size: 12px; color: var(--text-3); margin: 0 4px 0 -2px; }
+
+/* collapsible groups: a card whose rows become a divided list */
+.fold-list { display: grid; gap: 10px; margin-top: 10px; }
+.fold { padding: 0; }
+.fold > summary { list-style: none; display: flex; align-items: center; gap: 12px; padding: 12px 16px 12px 14px; cursor: pointer; font-weight: 600; font-size: 13.5px; min-height: 58px; }
+.fold > summary::-webkit-details-marker { display: none; }
+.fold > summary::after { content: ""; flex: none; width: 7px; height: 7px; margin: 0 4px 3px auto; border-right: 2px solid var(--text-3); border-bottom: 2px solid var(--text-3); transform: rotate(45deg); transition: transform .2s var(--ease); }
+.fold[open] > summary::after { transform: rotate(-135deg); margin-bottom: -3px; }
+.fold > summary small { font-weight: 400; color: var(--text-3); font-size: 12px; }
+.fold > summary .sum-txt { display: flex; flex-direction: column; min-width: 0; }
+.fold > summary[aria-disabled="true"] { cursor: default; }
+.fold[open] > summary { border-bottom: 1px solid var(--line); }
+.fold .rows { gap: 0; }
+.fold .row { border: 0; border-radius: 0; box-shadow: none; border-top: 1px solid var(--line); min-height: 58px; }
+.fold .rows > .row:first-child { border-top: 0; }
+.fold .rows + .rows > .row:first-child { border-top: 1px solid var(--line); }
+.fold .row.preset { box-shadow: inset 3px 0 0 var(--a-fg); }
+.fold .row.caution { box-shadow: inset 3px 0 0 var(--warn); }
+.fold > .note, .fold .sub-label { margin: 0; padding: 10px 16px; border-top: 1px solid var(--line); }
+.fold .sub-label { font-size: 12px; font-weight: 600; color: var(--text-2); display: flex; gap: 10px; align-items: center; }
+.fold .sub-label small { font-weight: 400; color: var(--text-3); }
+.fold .chips-row { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 16px 14px; }
+.fold ul { margin: 0; padding: 10px 16px 12px 34px; color: var(--text-2); font-size: 12.5px; line-height: 1.8; }
+
+/* status card on the affinity page */
+#affState { border-color: rgba(var(--a-rgb), .3); }
+#affState .txt > span { white-space: normal; }
+#probeHint { color: var(--text-2); }
+#probeTxt details { margin-top: 6px; }
+#probeTxt summary { cursor: pointer; color: var(--a-fg); }
+#probeTxt pre { white-space: pre-wrap; line-height: 1.55; font-variant-numeric: tabular-nums; }
+.page[data-page="2"] .legend { flex-wrap: wrap; gap: 8px 16px; }
+
+/* preload directory card */
+.directory-card { padding: 14px 16px; }
+.directory-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 12px; }
+.directory-heading .txt { display: flex; align-items: center; gap: 10px; flex: 1 1 220px; }
+.directory-heading .txt b { font-weight: 600; }
+.directory-heading .tail { display: flex; gap: 8px; margin-left: auto; }
+.directory-card #dirPath { display: flex; margin: 12px 0 0; white-space: normal; overflow-wrap: anywhere; height: auto; min-height: 34px; padding: 7px 12px; }
+
+/* one-click page */
+.plan-head { display: flex; align-items: center; flex-wrap: wrap; gap: 14px 18px; padding: 18px 20px; margin-bottom: 10px; }
+.plan-head .ico { width: 44px; height: 44px; border-radius: 12px; }
+.plan-head .ico svg { width: 22px; height: 22px; }
+.plan-head .txt { flex: 1 1 300px; min-width: 0; }
+.plan-head .txt > b { display: flex; align-items: center; gap: 6px; font-size: 15px; font-weight: 650; }
+.plan-head .txt > span { display: block; color: var(--text-2); font-size: 12.5px; margin-top: 3px; line-height: 1.55; }
+.plan-head .path { margin-top: 10px; height: auto; min-height: 30px; white-space: normal; overflow-wrap: anywhere; }
+.plan-head .tail { display: flex; gap: 8px; margin-left: auto; }
+
+/* settings */
+.client-row select { min-width: 150px; }
+.about { flex-wrap: wrap; }
+.danger-text { color: var(--bad); }
+
+.side { min-height: 0; overflow-y: auto; }
+#toasts { right: 24px; bottom: 24px; }
+.capability { margin-bottom: 0; }
+#powerPlanControls { border: 0; min-inline-size: 0; display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 16px 4px; }
+#otherOverlayCards { margin-top: 0; }
+
+@media (max-width: 900px) {
+  .shell { grid-template-columns: 184px minmax(0, 1fr); }
+  .page { padding-left: 20px; padding-right: 20px; }
+  .top { padding-left: 20px; }
+  .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .grid8 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .hero { grid-template-columns: 120px 1fr; gap: 18px; padding: 20px; }
+  .plan { grid-column: 1 / -1; }
+  .ring { width: 120px; height: 120px; }
+}
+@media (max-width: 720px) {
+  .shell { grid-template-columns: 64px minmax(0, 1fr); }
+  .side { padding: 14px 8px; }
+  .brand > div, .nav-item span, .live, #navFoot .nav-item span { display: none; }
+  .brand { padding: 4px 6px 16px; justify-content: center; }
+  .nav-item { justify-content: center; padding: 0; }
+  .nav-item .dot { position: absolute; top: 8px; right: 10px; }
+  .quick { grid-template-columns: 1fr; }
+  .hero { grid-template-columns: 1fr; justify-items: start; }
+}
+#topResize { position:fixed; inset:0 6px auto; height:5px; z-index:51; cursor:n-resize }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    
+  </defs>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M3.5 10.2 12 3.5l8.5 6.7V19a1.5 1.5 0 0 1-1.5 1.5h-4.2V14.6H9.2v5.9H5A1.5 1.5 0 0 1 3.5 19z"/></symbol>
+  <symbol id="i-preload" viewBox="0 0 24 24"><path d="M12 3.5v11m0 0-4.2-4.2M12 14.5l4.2-4.2"/><path d="M4 15.5v2.5A2.5 2.5 0 0 0 6.5 20.5h11A2.5 2.5 0 0 0 20 18v-2.5"/></symbol>
+  <symbol id="i-cpu" viewBox="0 0 24 24"><rect x="5.5" y="5.5" width="13" height="13" rx="2.5"/><rect x="9.2" y="9.2" width="5.6" height="5.6" rx="1"/><path d="M9 2.5v3M15 2.5v3M9 18.5v3M15 18.5v3M2.5 9h3M2.5 15h3M18.5 9h3M18.5 15h3"/></symbol>
+  <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h11M19 17h1"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="17" r="2"/></symbol>
+  <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3.5 8.5 4.6L12 12.7 3.5 8.1z"/><path d="m3.5 12.2 8.5 4.6 8.5-4.6"/><path d="m3.5 16.2 8.5 4.6 8.5-4.6"/></symbol>
+  <symbol id="i-chart" viewBox="0 0 24 24"><path d="M3.5 20.5h17"/><path d="M6.5 16.5v-4M11 16.5V7M15.5 16.5v-6M20 16.5V4.5"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3.5 7A2.5 2.5 0 0 1 6 4.5h3.6l2 2.2H18A2.5 2.5 0 0 1 20.5 9.2V17A2.5 2.5 0 0 1 18 19.5H6A2.5 2.5 0 0 1 3.5 17z"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7.5 5.2v13.6a.8.8 0 0 0 1.2.7l10.6-6.8a.8.8 0 0 0 0-1.4L8.7 4.5a.8.8 0 0 0-1.2.7z"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2.5"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11.5A8 8 0 0 0 6.3 6.3L4 8.5M4 4v4.5h4.5M4 12.5a8 8 0 0 0 13.7 5.2L20 15.5M20 20v-4.5h-4.5"/></symbol>
+  <symbol id="i-open" viewBox="0 0 24 24"><path d="M14 4.5h5.5V10M19.5 4.5 11 13M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/></symbol>
+  <symbol id="i-monitor" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="12" rx="2"/><path d="M8.5 20h7M12 16.5V20"/></symbol>
+  <symbol id="i-window" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M3.5 8.5h17"/><circle cx="6.5" cy="6.5" r=".4"/></symbol>
+  <symbol id="i-gpu" viewBox="0 0 24 24"><rect x="2.5" y="6.5" width="19" height="11" rx="2"/><circle cx="9" cy="12" r="2.6"/><path d="M15 10h3.5M15 14h3.5M5 17.5v2"/></symbol>
+  <symbol id="i-record" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.2"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3.5 19 6v5.5c0 4.4-3 7.7-7 9-4-1.3-7-4.6-7-9V6z"/><path d="m9 12 2.2 2.2L15.5 10"/></symbol>
+  <symbol id="i-memory" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="10" rx="1.8"/><path d="M7 10.5v3M10.5 10.5v3M14 10.5v3M17.5 10.5v3M6 17v2.5M18 17v2.5"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
+  <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 3 5.5 13.5H12L11 21l7.5-10.5H12z"/></symbol>
+  <symbol id="i-map" viewBox="0 0 24 24"><path d="M9 4.5 3.5 6.8v12.7L9 17.2l6 2.3 5.5-2.3V4.5L15 6.8z"/><path d="M9 4.5v12.7M15 6.8v12.7"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20.5a7.5 7.5 0 0 1 15 0"/></symbol>
+  <symbol id="i-sparkle" viewBox="0 0 24 24"><path d="M12 3.5 13.8 10.2 20.5 12l-6.7 1.8L12 20.5l-1.8-6.7L3.5 12l6.7-1.8z"/></symbol>
+  <symbol id="i-cube" viewBox="0 0 24 24"><path d="m12 3.5 8 4.5v8L12 20.5 4 16V8z"/><path d="m4 8 8 4.5L20 8M12 12.5v8"/></symbol>
+  <symbol id="i-filter" viewBox="0 0 24 24"><path d="M4 5h16l-6.2 7.3V19l-3.6-1.8v-4.9z"/></symbol>
+  <symbol id="i-gamepad" viewBox="0 0 24 24"><path d="M7.5 7.5h9a4.5 4.5 0 0 1 4.4 5.5l-.8 3.6a2.3 2.3 0 0 1-4 .9l-1.6-2h-5l-1.6 2a2.3 2.3 0 0 1-4-.9L3.1 13a4.5 4.5 0 0 1 4.4-5.5z"/><path d="M8 10.5v3M6.5 12h3M15.5 11h.01M17.5 13h.01"/></symbol>
+  <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14.5 4.5 10 9 5.5"/><path d="M4.5 10H15a5 5 0 0 1 0 10h-3"/></symbol>
+  <symbol id="i-min" viewBox="0 0 24 24"><path d="M5.5 12h13"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h13.5M13 6.5l5.5 5.5-5.5 5.5"/></symbol>
+  <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 4 21 19.5H3z"/><path d="M12 10v4.2M12 17h.01"/></symbol>
+  <symbol id="i-palette" viewBox="0 0 24 24"><path d="M12 3.5a8.5 8.5 0 0 0 0 17c1.2 0 1.8-.8 1.8-1.7 0-1.3-1-1.5-1-2.6 0-1 .8-1.7 1.8-1.7h2.2a3.7 3.7 0 0 0 3.7-3.7C20.5 6.9 16.7 3.5 12 3.5z"/><circle cx="7.8" cy="11" r=".9"/><circle cx="10.5" cy="7.5" r=".9"/><circle cx="15" cy="8" r=".9"/></symbol>
+  <symbol id="i-wave" viewBox="0 0 24 24"><path d="M3 12c2.2-4 4.2-4 6 0s3.8 4 6 0 4-4 6 0"/></symbol>
+  <symbol id="i-tray" viewBox="0 0 24 24"><path d="M4 14.5 6.5 5h11l2.5 9.5V18a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18z"/><path d="M4 14.5h4.5l1.2 2h4.6l1.2-2H20"/></symbol>
+  <symbol id="i-doc" viewBox="0 0 24 24"><path d="M14 3.5H7A1.5 1.5 0 0 0 5.5 5v14A1.5 1.5 0 0 0 7 20.5h10a1.5 1.5 0 0 0 1.5-1.5V8z"/><path d="M14 3.5V8h4.5M9 12.5h6M9 16h6"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 19.5h14"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3Z"/></symbol>
+  <symbol id="i-power" viewBox="0 0 24 24"><path d="M12 3v8"/><path d="M7.1 6.3a8 8 0 1 0 9.8 0"/></symbol>
+  <symbol id="i-zoom" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.8-4.8M8 10.5h5M10.5 8v5"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></symbol>
+  <symbol id="i-exit" viewBox="0 0 24 24"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M10 16l-4-4 4-4M6 12h10"/></symbol>
+  <symbol id="i-mouse" viewBox="0 0 24 24"><rect x="6" y="3" width="12" height="18" rx="6"/><path d="M12 7v4"/></symbol>
+  <symbol id="i-battery" viewBox="0 0 24 24"><rect x="3" y="7" width="16" height="10" rx="2.5"/><path d="M21 11v2M7 10.5v3M10.5 10.5v3"/></symbol>
+  <symbol id="i-gauge" viewBox="0 0 24 24"><path d="M4.5 17a8.5 8.5 0 1 1 15 0"/><path d="m12 13 4-5"/><circle cx="12" cy="13" r="1.3"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.4-4.4"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.8h.01"/></symbol>
+</defs></svg>
+
+<div id="topResize" aria-hidden="true"></div>
+<div class="shell">
+  <aside class="side">
+    <div class="brand drag">
+      <div class="logo"><img id="logo" alt="" onerror="this.style.visibility='hidden'"></div>
+      <div><b>LoL Optimizer</b><span id="ver">—</span></div>
+    </div>
+    <nav class="nav" id="nav">
+      <div class="nav-ind" id="navInd"></div>
+    </nav>
+    <div class="side-foot">
+      <div class="live" id="live"><span class="dot"></span><span><b id="liveTitle">就绪</b> <span id="liveText"></span></span><i class="bar" id="liveBar"></i></div>
+      <nav class="nav" id="navFoot"></nav>
+    </div>
+  </aside>
+
+  <main>
+    <header class="top drag">
+      <div class="crumb" id="crumb"><h1 id="title"></h1><p id="sub"></p></div>
+      <div class="win">
+        <button id="winMin" aria-label="最小化"><svg class="i"><use href="#i-min"/></svg></button>
+        <button id="winMax" aria-label="最大化"><svg class="i"><use href="#i-window"/></svg></button><button id="winClose" class="x" aria-label="关闭"><svg class="i"><use href="#i-x"/></svg></button>
+      </div>
+    </header>
+
+    <div class="pages">
+      <!-- 0 overview -->
+      <section class="page" data-page="0">
+        <div class="card hero rise" style="--i:0">
+          <div class="ring" id="ring">
+            <svg viewBox="0 0 150 150"><circle class="track" cx="75" cy="75" r="63"/><circle class="val" id="ringVal" cx="75" cy="75" r="63"/></svg>
+            <div class="center"><div><b class="num" id="ringNum">0<small>%</small></b><span id="ringCap">预读进度</span></div></div>
+          </div>
+          <div>
+            <div class="hero-state" id="heroTone"><span class="dot"></span><h2 id="heroTitle">就绪</h2></div>
+            <div class="hero-line" id="heroLine">正在准备…</div>
+            <div class="actions">
+              <button class="btn pri big" id="btnStart"><svg class="i"><use href="#i-play"/></svg>立即预读</button>
+              <button class="btn big danger" id="btnStop"><svg class="i"><use href="#i-stop"/></svg>停止</button>
+            </div>
+          </div>
+          <div class="plan">
+            <div class="plan-title">预读计划<button class="btn ghost" data-go="1">修改范围<svg class="i"><use href="#i-arrow"/></svg></button></div>
+            <ul id="plan"></ul>
+          </div>
+        </div>
+        <div class="tiles">
+          <div class="card tile rise" style="--i:1" data-c="green" data-go="1"><div class="cap"><span class="ico"><svg class="i"><use href="#i-folder"/></svg></span>游戏目录</div><div class="v" id="tDir">—</div><div class="s" id="tDirS"></div><span class="go"><svg class="i"><use href="#i-arrow"/></svg></span></div>
+          <div class="card tile rise" style="--i:2" data-go="2"><div class="cap"><span class="ico"><svg class="i"><use href="#i-cpu"/></svg></span>出帧线程</div><div class="v" id="tCore">—</div><div class="s" id="tCoreS"></div><span class="go"><svg class="i"><use href="#i-arrow"/></svg></span></div>
+          <div class="card tile rise" style="--i:3" data-c="violet" data-go="5"><div class="cap"><span class="ico"><svg class="i"><use href="#i-monitor"/></svg></span>主显示器</div><div class="v num" id="tDisp">—</div><div class="s" id="tDispS"></div><span class="go"><svg class="i"><use href="#i-arrow"/></svg></span></div>
+          <div class="card tile rise" style="--i:4" data-c="amber" data-go="5"><div class="cap"><span class="ico"><svg class="i"><use href="#i-chart"/></svg></span>最近一局</div><div class="v num" id="tMatch">—</div><div class="s" id="tMatchS"></div><span class="go"><svg class="i"><use href="#i-arrow"/></svg></span></div>
+        </div>
+        <div class="label rise" style="--i:5">快捷开关</div>
+        <div class="quick" id="quick"></div>
+      </section>
+
+      <!-- 1 preload -->
+      <section class="page" data-page="1">
+        <div class="label rise" style="--i:0">游戏目录</div>
+        <div class="card directory-card rise" style="--i:1">
+          <div class="directory-heading">
+            <span class="ico"><svg class="i"><use href="#i-folder"/></svg></span>
+            <div class="txt"><b>客户端</b><select id="preloadClient" aria-label="游戏目录"><option value="">正在检测客户端…</option></select></div>
+            <span class="tag" id="dirTag">—</span>
+            <div class="tail">
+              <button class="btn" id="btnBrowse" data-help="browse"><svg class="i"><use href="#i-folder"/></svg>浏览</button>
+              <button class="btn" id="btnAutoSearch" data-help="autoSearch"><svg class="i"><use href="#i-search"/></svg>自动搜索</button>
+            </div>
+          </div>
+          <div class="path" id="dirPath">—</div>
+        </div>
+        <div class="card rise" style="--i:2; margin-top:8px">
+          <div class="row" style="border:0; background:transparent">
+            <span class="ico"><svg class="i"><use href="#i-check"/></svg></span>
+            <div class="txt"><b>资源检查<i class="help" data-help="inspect"><svg class="i"><use href="#i-info"/></svg></i></b><span id="inspectLine">检查当前范围的资源包是否存在、可读</span><div class="meter"><i id="inspectMeter"></i></div></div>
+            <div class="tail"><button class="btn ghost" id="btnFiles" style="display:none">明细</button><button class="btn" id="btnInspect"><svg class="i"><use href="#i-check"/></svg>检查资源</button></div>
+          </div>
+          <div class="files" id="files"></div>
+        </div>
+        <div class="label rise" style="--i:3">预读范围</div>
+        <div class="rows">
+          <div class="row rise" style="--i:4"><span class="ico"><svg class="i"><use href="#i-map"/></svg></span><div class="txt"><b>地图<i class="help" data-help="map"><svg class="i"><use href="#i-info"/></svg></i></b><span>只预读常玩的地图；两张都选会占用更多内存缓存。</span></div><div class="seg" id="segMap"></div></div>
+          <div id="preloadRows" class="rows"></div>
+        </div>
+        <div class="label rise" style="--i:8">自动化</div>
+        <div id="autoRows" class="rows"></div>
+      </section>
+
+      <!-- 2 affinity -->
+      <section class="page" data-page="2">
+        <div class="row" id="affState" aria-live="polite">
+          <span class="ico"><span class="dot"></span></span>
+          <div class="txt"><b id="affTitle">绑定已关闭</b><span id="affLine"></span></div>
+          <button class="btn" id="btnRecal" data-help="recal"><svg class="i"><use href="#i-refresh"/></svg>重新识别线程</button>
+        </div>
+        <div class="label">自动绑定</div>
+        <div id="affRows" class="rows"></div>
+        <div class="label" id="coreHint">选择核心只保存偏好</div>
+        <div class="card cores rise" style="--i:4">
+          <div class="cores-head"><h3>核心选择</h3><span class="sel" id="coreSel"></span><button class="btn" id="btnRecommend" data-help="recommend"><svg class="i"><use href="#i-undo"/></svg>恢复默认推荐</button></div>
+          <div id="coreMap"></div>
+          <div class="legend"><span><i style="background:var(--a-fg)"></i>目标核心</span><span><i style="background:var(--warn)"></i>同一物理核的两个线程</span><span><i style="background:transparent;color:var(--a-fg);font-size:10px;width:auto">★</i>按硬件推荐</span></div>
+        </div>
+        <div class="core-probe-actions">
+          <button class="btn" id="btnProbe" data-help="probe"><svg class="i"><use href="#i-gauge"/></svg>比较核心</button>
+          <button class="btn pri" id="btnAdopt" hidden>采用</button>
+        </div>
+        <div class="card probe" id="probe" aria-live="polite"><span class="spinner" id="probeSpin"></span><div class="txt" id="probeTxt"></div></div>
+      </section>
+
+      <!-- 3 system -->
+      <section class="page" data-page="3">
+        <div class="label">Windows 图形与兼容性</div>
+        <p class="note">只对所选客户端的游戏程序生效，写入当前 Windows 用户的设置。首次修改前自动备份原值，下次启动游戏时生效。</p>
+        <div id="sysRows" class="rows"></div>
+        <div class="label">电源与性能</div>
+        <div class="rows">
+          <div id="oemPowerRow" class="row" hidden><span class="ico"><svg class="i"><use href="#i-gauge"/></svg></span>
+            <div class="txt"><b>笔记本厂商性能模式<i class="help" data-help="oemPower"><svg class="i"><use href="#i-info"/></svg></i></b><span id="oemPowerNote">整机风扇、功耗与性能档位优先在厂商控制面板调整。</span></div>
+            <div class="tail"><button class="btn" id="oemPowerBtn" data-act="oemPower"><svg class="i"><use href="#i-open"/></svg>打开厂商控制面板</button></div></div>
+        </div>
+        <div class="fold-list">
+          <details class="fold card" id="powerPlanFold"><summary id="powerPlanSummary" aria-disabled="true"><span class="ico"><svg class="i"><use href="#i-power"/></svg></span><span class="sum-txt">Windows 电源计划<small id="powerState">正在检测…</small></span></summary>
+            <fieldset id="powerPlanControls" disabled>
+              <button class="btn" id="powerBalanced" data-act="powerBalanced" disabled data-help="powerBalanced">平衡</button>
+              <button class="btn" id="powerHigh" data-act="powerHigh" disabled data-help="powerHigh">高性能</button>
+              <button class="btn" id="powerUndo" data-act="powerUndo" disabled data-help="powerUndo"><svg class="i"><use href="#i-undo"/></svg>还原计划</button>
+              <button class="btn ghost" data-act="powerPage" data-help="powerPage"><svg class="i"><use href="#i-open"/></svg>控制面板</button>
+              <button class="btn ghost" data-act="powerModePage" data-help="powerModePage"><svg class="i"><use href="#i-open"/></svg>Windows 电源模式</button>
+            </fieldset>
+            <p class="note" id="powerModeState"></p>
+            <p class="note">这里切换的是控制面板里的电源计划。Windows 设置中的「电源模式」和 NVIDIA 驱动的电源管理是另外两项独立设置。</p>
+          </details>
+        </div>
+        <div class="label">客户端存储</div>
+        <div id="storageRows" class="rows"></div>
+        <div class="label">还原</div>
+        <div class="row"><span class="ico"><svg class="i"><use href="#i-undo"/></svg></span><div class="txt"><b>还原所选客户端与捕获设置<i class="help" data-help="restoreAll"><svg class="i"><use href="#i-info"/></svg></i></b><span>恢复本工具记录的 Windows 原值；被其他程序改过的项会跳过，保留现状。</span></div>
+          <div class="tail"><button class="btn" id="btnRestoreAll"><svg class="i"><use href="#i-undo"/></svg>全部还原</button></div></div>
+        <p class="note" style="margin-top:10px">原值备份在 HKCU\Software\LoLOptimize\Restore。退出本工具不会撤销这些设置，需要恢复时在这里还原。</p>
+      </section>
+
+      <!-- 4 tools -->
+      <section class="page" data-page="4">
+        <div class="label">运行中的工具</div>
+        <div class="row"><span class="ico"><svg class="i"><use href="#i-search"/></svg></span>
+          <div class="txt"><b>检测到的覆盖层与监控工具<i class="help" data-help="scan"><svg class="i"><use href="#i-info"/></svg></i></b><span id="detected">检测中…</span></div>
+          <div class="tail"><button class="btn" data-act="scan"><svg class="i"><use href="#i-refresh"/></svg>重新检测</button></div></div>
+        <p class="note" style="margin-top:10px">进程在运行不代表正在游戏里叠加画面。快捷键和 RTSS 显示开关即时生效，这些软件重启后以它们自己的设置为准。</p>
+        <div class="fold-list">
+          <details class="fold card" open><summary><span class="ico"><svg class="i"><use href="#i-monitor"/></svg></span><span class="sum-txt">MSI Afterburner<small id="rtssBadge">检测中…</small></span></summary><div id="rtssRows" class="rows"></div></details>
+          <details class="fold card" open><summary><span class="ico"><svg class="i"><use href="#i-gpu"/></svg></span><span class="sum-txt">NVIDIA<small>覆盖面板、性能统计、游戏滤镜</small></span></summary><div id="toolRows" class="rows"></div></details>
+          <details class="fold card" open><summary><span class="ico"><svg class="i"><use href="#i-layers"/></svg></span><span class="sum-txt">其他工具<small>国服 Cross、Windows 捕获</small></span></summary><div id="appRows" class="rows"></div></details>
+        </div>
+        <div id="otherOverlayCards" class="fold-list"></div>
+      </section>
+
+      <!-- 5 review -->
+      <section class="page" data-page="5">
+        <div class="label rise" style="--i:0">显示</div>
+        <div class="row rise" style="--i:1"><span class="ico"><svg class="i"><use href="#i-monitor"/></svg></span><div class="txt"><b>主显示器</b><span id="dispLine">—</span></div><button class="btn" data-open="display">显示设置</button></div>
+        <div class="label rise" style="--i:2">最近对局 · 游戏日志摘要<button class="btn ghost" id="btnReload" style="height:28px;margin-left:auto;order:2"><svg class="i"><use href="#i-refresh"/></svg>重新读取</button></div>
+        <div id="matches" class="rows"></div>
+        <p class="note rise" style="--i:9">摘要包含加载与切屏，只能粗看：不能推算 1% Low，也不能单独证明某项设置的收益。蓝色条是平均帧时间，相对显示器每帧预算；橙色条是最大帧时间。</p>
+      </section>
+
+      <!-- 6 settings -->
+      <section class="page" data-page="6">
+        <div class="label">常规</div>
+        <div class="rows">
+          <div class="row"><span class="ico"><svg class="i"><use href="#i-globe"/></svg></span><div class="txt"><b>界面语言</b><span>切换本工具的界面语言。游戏语言请在客户端里设置。</span></div><div class="seg" id="segLang"></div></div>
+          <div class="row"><span class="ico"><svg class="i"><use href="#i-power"/></svg></span><div class="txt"><b>开机自启<i class="help" data-help="startup"><svg class="i"><use href="#i-info"/></svg></i></b><span id="startupState">登录 Windows 后在托盘启动。</span></div>
+            <button class="sw" role="switch" id="startupToggle" aria-label="开机自启" disabled></button></div>
+          <div class="row"><span class="ico"><svg class="i"><use href="#i-tray"/></svg></span><div class="txt"><b>启动后最小化到托盘<i class="help" data-help="startMin"><svg class="i"><use href="#i-info"/></svg></i></b><span>打开程序时不弹出窗口，双击托盘图标打开。</span></div><button class="sw" role="switch" id="swStartMin"></button></div>
+          <div class="row"><span class="ico"><svg class="i"><use href="#i-x"/></svg></span><div class="txt"><b>关闭按钮<i class="help" data-help="close"><svg class="i"><use href="#i-info"/></svg></i></b><span>缩到托盘时后台监测继续，自动预读与绑核照常工作。</span></div><div class="seg" id="segClose"></div></div>
+        </div>
+        <div class="label">外观</div>
+        <div class="rows">
+          <div class="row"><span class="ico"><svg class="i"><use href="#i-sun"/></svg></span><div class="txt"><b>主题</b><span>跟随系统时随 Windows 的浅色 / 深色设置切换。</span></div><div class="seg" id="segTheme"></div></div>
+          <div class="row"><span class="ico"><svg class="i"><use href="#i-palette"/></svg></span><div class="txt"><b>强调色</b><span id="accentName">海蓝</span></div><div class="swatches" id="swatches"></div></div>
+          <div class="row"><span class="ico"><svg class="i"><use href="#i-zoom"/></svg></span><div class="txt"><b>界面缩放<i class="help" data-help="zoom"><svg class="i"><use href="#i-info"/></svg></i></b><span>高分屏上觉得字小可以调大，窗口大小不变。</span></div><div class="seg" id="segZoom"></div></div>
+          <div class="row"><span class="ico"><svg class="i"><use href="#i-wave"/></svg></span><div class="txt"><b>动效</b><span>减弱后只保留必要的淡入淡出，适合远程桌面或低配电脑。</span></div><div class="seg" id="segMotion"></div></div>
+        </div>
+        <div class="label">客户端</div>
+        <div class="rows">
+          <div class="row client-row"><span class="ico"><svg class="i"><use href="#i-gamepad"/></svg></span>
+            <div class="txt"><b id="clientActive">正在检测客户端…</b><span id="clientPath" class="mono"></span><span id="clientCandidate">检测常用安装目录。自定义位置可在资源预读页手选。</span></div>
+            <div class="tail"><label for="clientChoice" class="unit">切换客户端</label>
+              <select id="clientChoice" aria-describedby="clientCandidate"><option value="cn">国服 WeGame</option><option value="riot">国际服 Riot</option></select>
+              <button class="btn" id="clientApply" disabled>切换</button><button class="btn ghost" id="clientScan" data-help="clientScan"><svg class="i"><use href="#i-refresh"/></svg>重新检测</button></div></div>
+          <div class="row capability"><span class="ico"><svg class="i"><use href="#i-check"/></svg></span><div class="txt"><b>本机自检<i class="help" data-help="selfCheck"><svg class="i"><use href="#i-info"/></svg></i></b><span id="selfCheckStatus">正在自检…</span></div>
+            <div class="tail"><button class="btn" data-act="selfCheck"><svg class="i"><use href="#i-refresh"/></svg>重新自检</button></div></div>
+        </div>
+        <div class="label">更新</div>
+        <div class="rows">
+          <div class="row"><span class="ico"><svg class="i"><use href="#i-download"/></svg></span>
+            <div class="txt"><b><span id="updTitle">当前版本</span><i class="help" data-help="update"><svg class="i"><use href="#i-info"/></svg></i></b><span id="updLine">—</span><div class="upd-bar" id="updBar"><i id="updFill"></i></div></div>
+            <div class="tail"><button class="btn ghost" id="btnUpdPage" style="display:none">更新说明</button><button class="btn" id="btnUpd">检查更新</button></div></div>
+          <div class="row"><span class="ico"><svg class="i"><use href="#i-refresh"/></svg></span><div class="txt"><b>自动检查更新<i class="help" data-help="autoUpdate"><svg class="i"><use href="#i-info"/></svg></i></b><span>启动时检查 GitHub 发布页。有新版本只提示，下载和安装都需要你确认。</span></div><button class="sw" role="switch" id="swAutoUpd"></button></div>
+        </div>
+        <div class="label">数据与支持</div>
+        <div class="rows">
+          <div class="row"><span class="ico"><svg class="i"><use href="#i-folder"/></svg></span><div class="txt"><b>配置目录</b><span id="cfgPath" class="mono">—</span></div><div class="tail"><button class="btn" data-open="config"><svg class="i"><use href="#i-open"/></svg>打开</button></div></div>
+          <div class="row"><span class="ico"><svg class="i"><use href="#i-open"/></svg></span><div class="txt"><b>程序位置</b><span id="exePath" class="mono">—</span></div><div class="tail"><button class="btn" data-open="program"><svg class="i"><use href="#i-open"/></svg>打开</button></div></div>
+          <div class="row"><span class="ico"><svg class="i"><use href="#i-copy"/></svg></span><div class="txt"><b>复制诊断信息<i class="help" data-help="diag"><svg class="i"><use href="#i-info"/></svg></i></b><span>版本、系统、CPU、显卡和客户端路径。反馈问题时粘贴给开发者。</span></div><div class="tail"><button class="btn" id="diagCopy"><svg class="i"><use href="#i-copy"/></svg>复制</button></div></div>
+          <div class="row"><span class="ico"><svg class="i"><use href="#i-undo"/></svg></span><div class="txt"><b>恢复界面默认设置</b><span>恢复主题、强调色、缩放、动效和关闭按钮行为，不影响任何优化设置。</span></div><div class="tail"><button class="btn" id="resetAppearance">恢复默认</button></div></div>
+        </div>
+        <div class="label">关于</div>
+        <div class="card about">
+          <div class="logo"><img id="logo2" alt="" onerror="this.style.visibility='hidden'"></div>
+          <div style="flex:1"><h3>LoL Optimizer</h3><p id="ver2">—</p><p>资源预读 · 出帧线程绑定 · 系统与硬件设置</p></div>
+          <button class="btn" data-open="license"><svg class="i"><use href="#i-doc"/></svg>许可证</button>
+        </div>
+        <div class="rows" style="margin-top:6px">
+          <div class="row"><span class="ico"><svg class="i"><use href="#i-shield"/></svg></span><div class="txt"><b>安全边界</b><span>本工具只读游戏文件、只调整 Windows 和驱动的公开设置。</span></div>
+            <div class="bounds"><span class="tag ok">不改游戏文件</span><span class="tag ok">不读写游戏内存</span><span class="tag ok">不注入</span><span class="tag ok">不碰反作弊</span></div></div>
+          <div class="row"><span class="ico"><svg class="i"><use href="#i-exit"/></svg></span><div class="txt"><b>退出程序</b><span>结束后台监测并退出，自动预读和自动绑核会停止工作。</span></div><div class="tail"><button class="btn danger" id="exitApp"><svg class="i"><use href="#i-exit"/></svg>退出程序</button></div></div>
+        </div>
+      </section>
+
+      <!-- 7 one-click -->
+      <section class="page" data-page="7">
+        <div class="card plan-head" id="graphicsPresetHeader"><span class="ico"><svg class="i"><use href="#i-sparkle"/></svg></span>
+          <div class="txt"><b>Windows 图形与兼容性<i class="help" data-help="graphicsPreset"><svg class="i"><use href="#i-info"/></svg></i></b><span>一次开启下面三项，只作用于当前客户端的游戏程序。每项先备份原值，可随时还原；对局进行中不会写入。</span>
+            <div class="path mono" id="presetTargetPath">正在检测客户端…</div></div>
+          <div class="tail"><button class="btn" id="undoGraphicsPreset" disabled><svg class="i"><use href="#i-undo"/></svg>还原</button><button class="btn pri" id="applyGraphicsPreset" disabled><svg class="i"><use href="#i-sparkle"/></svg>一键应用</button></div>
+        </div>
+        <div id="graphicsPresetRows" class="rows"></div>
+        <div class="label">NVIDIA 建议值<button class="btn ghost" data-go="8" style="height:28px;margin-left:auto">前往硬件设备<svg class="i"><use href="#i-arrow"/></svg></button></div>
+        <p class="note">本机对照用的参考值，尚未接入一键应用。请在「硬件设备」页或 NVIDIA App 中逐项设置，并在同一场景对比帧时间。</p>
+        <dl class="card preset-list">
+          <div><span class="ico"><svg class="i"><use href="#i-bolt"/></svg></span><dt>NVIDIA 低延迟模式<small>GPU 占满时降低输入延迟</small></dt><dd>超高</dd></div>
+          <div><span class="ico"><svg class="i"><use href="#i-gauge"/></svg></span><dt>驱动最高帧率<small>略低于稳定帧率，游戏内帧率设为不限制</small></dt><dd>240 FPS · 可调整</dd></div>
+          <div><span class="ico"><svg class="i"><use href="#i-battery"/></svg></span><dt>Battery Boost · 全局<small>用电池玩游戏时避免帧率被锁</small></dt><dd>关闭</dd></div>
+        </dl>
+      </section>
+
+      <!-- 8 hardware -->
+      <section class="page" data-page="8">
+        <div class="label">NVIDIA 显卡</div>
+        <p class="note">「应用」会写入显卡驱动，退出本工具后仍然有效；每项都记录首次修改前的值，可随时「还原」。</p>
+        <div class="fold-list">
+          <details class="fold card" id="nvidiaPerformance" open><summary><span class="ico"><svg class="i"><use href="#i-gpu"/></svg></span><span class="sum-txt">NVIDIA 性能设置<small>最高帧率、低延迟模式、Battery Boost</small></span></summary>
+            <div class="rows">
+              <div class="row capability" id="driverConfig"><span class="ico"><svg class="i"><use href="#i-gamepad"/></svg></span>
+                <div class="txt"><b>目标客户端<i class="help" data-help="driverConfig"><svg class="i"><use href="#i-info"/></svg></i></b><span>驱动按游戏程序匹配配置。国服和国际服共用一个配置时，改动会同时影响两端。</span></div>
+                <div class="tail"><select id="driverClient" aria-label="选择 NVIDIA 目标客户端"><option value="cn">国服 WeGame</option><option value="riot">国际服 Riot</option></select>
+                  <button class="btn" id="readNvidiaLive"><svg class="i"><use href="#i-refresh"/></svg>刷新状态</button></div></div>
+              <div class="row preset" id="fps-cn" data-driver-client="cn"><span class="ico"><svg class="i"><use href="#i-gauge"/></svg></span>
+                <div class="txt"><b>驱动最高帧率 · 国服<i class="help" data-help="fps"><svg class="i"><use href="#i-info"/></svg></i></b><span class="driver-state">正在读取驱动配置…</span></div>
+                <div class="tail"><input type="number" min="20" max="1000" value="240" aria-label="目标帧率"><span class="unit">FPS</span>
+                  <button class="btn" data-fps="fpsTarget" disabled data-help="fpsTarget">保存目标</button>
+                  <button class="btn pri" data-fps="fpsApply" disabled data-help="fpsApply">应用</button>
+                  <button class="btn" data-fps="fpsUndo" disabled data-help="fpsUndo">还原</button></div></div>
+              <div class="row preset" id="fps-riot" data-driver-client="riot"><span class="ico"><svg class="i"><use href="#i-gauge"/></svg></span>
+                <div class="txt"><b>驱动最高帧率 · 国际服<i class="help" data-help="fps"><svg class="i"><use href="#i-info"/></svg></i></b><span class="driver-state">正在读取驱动配置…</span></div>
+                <div class="tail"><input type="number" min="20" max="1000" value="240" aria-label="目标帧率"><span class="unit">FPS</span>
+                  <button class="btn" data-fps="fpsTarget" disabled data-help="fpsTarget">保存目标</button>
+                  <button class="btn pri" data-fps="fpsApply" disabled data-help="fpsApply">应用</button>
+                  <button class="btn" data-fps="fpsUndo" disabled data-help="fpsUndo">还原</button></div></div>
+              <div class="row preset" id="latencyRow"><span class="ico"><svg class="i"><use href="#i-bolt"/></svg></span>
+                <div class="txt"><b>NVIDIA 低延迟模式<i class="help" data-help="latency"><svg class="i"><use href="#i-info"/></svg></i></b><span id="latencyState">正在读取驱动配置…</span></div>
+                <div class="tail"><select id="latencyMode" aria-label="NVIDIA 低延迟模式"><option value="-9" hidden>未读取</option><option value="0">关闭</option><option value="1">开启</option><option value="2">超高</option></select>
+                  <button class="btn pri" id="latencyApply" disabled>应用</button><button class="btn" id="latencyUndo" disabled>还原</button></div></div>
+              <div class="row" id="officialLatencyRow"><span class="ico"><svg class="i"><use href="#i-sliders"/></svg></span>
+                <div class="txt"><b>NVIDIA App 当前页面 · 低延迟<i class="help" data-help="officialLatency"><svg class="i"><use href="#i-info"/></svg></i></b><span id="officialLatency">正在读取官方页面…</span></div>
+                <div class="tail"><select id="officialLatencyMode" disabled aria-label="NVIDIA App 当前页低延迟"><option value="-1">使用全局设置</option><option value="0">关闭</option><option value="1">开启</option><option value="2">超高</option></select>
+                  <button class="btn" id="officialLatencyApply" disabled data-live="latencyApp">应用到当前页</button><button class="btn" id="officialLatencyUndo" disabled data-live="latencyAppUndo">还原</button></div></div>
+              <div class="row" id="batteryRow" hidden><span class="ico"><svg class="i"><use href="#i-battery"/></svg></span>
+                <div class="txt"><b>Battery Boost · 全局<i class="help" data-help="battery"><svg class="i"><use href="#i-info"/></svg></i></b><span id="batteryStatus">正在读取…</span></div>
+                <div class="tail"><button class="btn" id="batteryOn" disabled data-live="batteryOn">开启</button><button class="btn" id="batteryOff" disabled data-live="batteryOff">关闭</button>
+                  <button class="btn" id="batteryUndo" disabled data-live="batteryUndo">还原</button><button class="btn ghost" data-act="nvBattery" data-help="nvBattery"><svg class="i"><use href="#i-open"/></svg>打开 NVIDIA</button></div></div>
+              <div class="row"><span class="ico"><svg class="i"><use href="#i-open"/></svg></span><div class="txt"><b>NVIDIA 驱动设置<i class="help" data-help="nvApp"><svg class="i"><use href="#i-info"/></svg></i></b><span>本工具没有覆盖的选项（例如电源管理模式）请在官方设置里按游戏调整。</span></div>
+                <div class="tail"><button class="btn" id="openPerformanceDriver" data-act="nvApp" disabled><svg class="i"><use href="#i-open"/></svg>打开 NVIDIA</button></div></div>
+            </div>
+            <div class="sub-label">NVIDIA 覆盖层快捷操作 <small id="hardwareOverlayStatus">检测中…</small></div>
+            <div id="hardwareOverlayActions" class="chips-row"></div>
+          </details>
+        </div>
+        <div class="label">鼠标与外设</div>
+        <div class="fold-list">
+          <details class="fold card" id="mouseHardware" open><summary><span class="ico"><svg class="i"><use href="#i-mouse"/></svg></span><span class="sum-txt">鼠标<small id="mouseDevices">正在检测…</small></span></summary>
+            <div class="rows"><div class="row"><span class="ico"><svg class="i"><use href="#i-wave"/></svg></span>
+              <div class="txt"><b>鼠标轮询率测量<i class="help" data-help="polling"><svg class="i"><use href="#i-info"/></svg></i></b><span>移动鼠标约 6 秒，测量 Windows 实际收到的报告率，用来核对驱动里设置的档位是否生效。</span></div>
+              <div class="tail"><button class="btn" data-act="polling"><svg class="i"><use href="#i-wave"/></svg>开始测量</button></div></div></div>
+            <div id="mouseTools" class="rows"></div>
+            <p class="note">按已连接设备识别品牌，并列出本机已安装的厂商工具。轮询率等档位请在厂商工具中修改和恢复。</p>
+          </details>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+<div id="toasts" aria-live="polite"></div><div id="globalTip" hidden></div>
+<div class="boot" id="boot"><span class="spinner"></span></div>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const host = window.chrome && window.chrome.webview;
+const S = { page: 0, state: null, init: null, system: null, tools: null, review: null, ui: { theme: "light", accent: "aurora", motion: "full", zoom: 100, closeToTray: true, startMinimized: false, autoUpdate: true }, update: null };
+
+const PAGES = [
+  ["总览", "预读、出帧线程和最近对局的状态", "i-home"],
+  ["资源预读", "进局前把地图和英雄资源读进内存缓存，减少加载与首次团战的卡顿", "i-preload"],
+  ["出帧线程", "把负责出帧的游戏线程固定到一个性能核；选核只设定目标，开启自动绑定后才生效", "i-cpu"],
+  ["系统优化", "Windows 图形、兼容性与电源设置，每项都记录原值、可以还原", "i-sliders"],
+  ["覆盖层与工具", "检测录屏、监控与覆盖层工具，快速切换 RTSS 和 NVIDIA 覆盖层", "i-layers"],
+  ["对局复盘", "显示器参数与最近几局的帧时间摘要", "i-chart"],
+  ["设置", "语言、外观、启动方式与更新", "i-gear"],
+  ["一键优化", "按本机支持的项目批量应用，所有改动都可以还原", "i-sparkle"],
+  ["硬件设备", "NVIDIA 驱动设置、覆盖层快捷操作与鼠标", "i-gpu"],
+];
+const ACCENTS = [["aurora", "海蓝", "#2563eb"], ["violet", "紫罗兰", "#7c3aed"], ["emerald", "翡翠", "#059669"], ["ember", "琥珀橙", "#ea580c"], ["rose", "玫红", "#e11d48"], ["ice", "天蓝", "#0284c7"]];
+const MAPS = ["极地大乱斗", "召唤师峡谷", "峡谷 + 大乱斗"];
+const ZOOMS = [90, 100, 110, 125];
+
+function send(t, o) { const m = Object.assign({ t }, o || {}); if (host) host.postMessage(m); else Demo.handle(m); }
+const icon = (id, cls) => `<svg class="i${cls ? " " + cls : ""}"><use href="#${id}"/></svg>`;
+const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+function setText(el, v) {
+  if (!el) return;
+  const source = v == null ? "" : String(v);
+  const output = localize(source);
+  if (el.textContent !== output) el.textContent = output;
+  if (el.firstChild && el.firstChild.nodeType === Node.TEXT_NODE) textSources.set(el.firstChild,{source,output});
+}
+function setSw(el, on, enabled) { if (!el) return; el.setAttribute("aria-checked", on ? "true" : "false"); el.disabled = enabled === false; }
+
+const translations = {
+  "客户端": ["用戶端", "クライアント", "Client"],
+  "自动搜索": ["自動搜尋", "自動検索", "Search automatically"],
+  "搜索常用安装目录和已登记的游戏位置": ["搜尋常用安裝目錄和已登記的遊戲位置", "標準フォルダーと登録済みの場所を検索", "Scan common and registered game locations"],
+  "语言包": ["語言套件", "言語パック", "Language pack"],
+  "已找到国服和国际服。": ["已找到國服和國際服。", "中国版とグローバル版を検出しました。", "Both clients found."],
+  "已更新客户端列表。": ["已更新用戶端清單。", "クライアント一覧を更新しました。", "Client list refreshed."],
+  "未找到可用客户端，请手动浏览。": ["未找到可用的用戶端，請手動瀏覽。", "利用できるクライアントが見つかりません。場所を指定してください。", "No usable client found. Browse to its location."],
+  "兼容性和图形设置按所选客户端保存。Windows 捕获和电源计划影响当前用户或系统，退出工具后仍保留。": ["相容性和圖形設定依所選用戶端儲存。Windows 擷取和電源計畫影響目前使用者或系統，結束工具後仍保留。", "互換性とグラフィックスはクライアント別です。録画と電源プランは Windows 全体またはユーザーに適用され、アプリ終了後も保持されます。", "Compatibility and graphics are per client. Capture and power settings apply to Windows and persist after exit."],
+  "还原所选客户端与捕获设置": ["復原所選用戶端與擷取設定", "選択したクライアントと録画の設定を復元", "Restore selected client and capture"],
+  "恢复工具记录的 Windows 原值。若其他程序已改动，保留现状": ["還原記錄的 Windows 原值。若其他程式已變更，保留現況。", "保存した Windows の値を復元。他のアプリが変更した設定は保持します。", "Restore saved Windows values. External changes are kept."],
+  "位置检测为只读。覆盖层热键和 RTSS 显隐当下生效，相关软件重启后以它自己的配置为准。": ["位置偵測為唯讀。覆蓋層快捷鍵和 RTSS 顯示狀態即時生效，軟體重啟後依原設定為準。", "場所の確認は読み取りのみです。ホットキーと RTSS の表示状態は現在のセッションに適用します。", "Location checks are read-only. Hotkeys and RTSS visibility apply to the current session."],
+  "点击应用才写入驱动，退出本工具后保留。仅保存测试目标的操作不会改变驱动。": ["按一下套用才會寫入驅動程式，結束本工具後保留。僅儲存測試目標不會改變驅動程式。", "適用するとドライバーに保存され、アプリ終了後も有効です。目標の保存だけではドライバーを変更しません。", "Apply writes to the driver and persists after exit. Saving a target only updates this app."],
+  "已为所选 LOL 保存兼容性标记，退出工具后保留": ["已為所選 LOL 儲存相容性標記，結束工具後保留", "選択した LoL に互換性フラグを保存済み", "Compatibility flag saved for the selected LOL client"],
+  "已保存所选 LOL 的窗口化优化偏好，重启游戏后读取": ["已儲存所選 LOL 的視窗化最佳化偏好，重新啟動遊戲後讀取", "選択した LoL のウィンドウ最適化を保存。ゲーム再起動後に適用されます。", "Windowed optimization saved for the selected client. Restart the game to apply."],
+  "已保存所选 LOL 的高性能 GPU 偏好，重启游戏后读取": ["已儲存所選 LOL 的高效能 GPU 偏好，重新啟動遊戲後讀取", "選択した LoL の高パフォーマンス GPU を保存。ゲーム再起動後に適用されます。", "High-performance GPU preference saved for the selected client. Restart the game to apply."],
+  "历史捕获关闭 · 当前用户全局设置": ["歷程擷取關閉 · 目前使用者的全域設定", "バックグラウンド録画オフ · 現在のユーザー全体", "Capture history off · applies to the current Windows user"],
+  "历史捕获偏好已保存 · 当前用户全局设置": ["歷程擷取偏好已儲存 · 目前使用者的全域設定", "バックグラウンド録画設定を保存 · 現在のユーザー全体", "Capture history preference saved · applies to the current Windows user"],
+  "驱动限帧、低延迟与电池设置": ["驅動限幀、低延遲與電池設置", "ドライバー上限、低遅延、バッテリー設定", "Driver limits, low latency and battery"],
+  "硬件设备": ["硬體裝置", "ハードウェア", "Hardware"],
+  "一键优化": ["一鍵最佳化", "ワンクリック最適化", "One-click tuning"],
+  "按本机能力选择优化项": ["依這部電腦支援的功能選擇最佳化項目", "PC が対応する調整項目を選択", "Choose tuning options supported by this PC"],
+  "方案预览": ["方案預覽", "設定プランのプレビュー", "Preset preview"],
+  "以下是拟纳入的选项，此页暂无应用操作。": ["以下是擬納入的選項，此頁暫無套用操作。", "適用予定の項目です。この画面からはまだ適用できません。", "Planned settings. Applying them from this page is not available yet."],
+  "Windows 图形与兼容性": ["Windows 圖形與相容性", "Windows グラフィックスと互換性", "Windows graphics and compatibility"],
+  "NVIDIA 配置待验证": ["NVIDIA 設定待驗證", "NVIDIA 設定は検証待ち", "NVIDIA settings pending verification"],
+  "驱动最高帧率": ["驅動程式最高影格率", "ドライバーの最大フレームレート", "Driver frame-rate limit"],
+  "240 FPS · 可调整": ["240 FPS · 可調整", "240 FPS · 調整可能", "240 FPS · Adjustable"],
+  "240 FPS 是本机对照起点。测试驱动限帧时，可在游戏内选择不封顶。": ["240 FPS 是本機對照起點。測試驅動程式上限時，可在遊戲內選擇不限幀。", "240 FPS はこの PC の比較基準です。ドライバーで上限をテストする時は、ゲーム内で上限なしを選べます。", "240 FPS is this PC’s test baseline. Set the in-game cap to Uncapped when testing the driver limit."],
+  "比较核心": ["比較核心", "コアを比較", "Compare cores"],
+  "显卡性能、覆盖层与外设": ["顯示卡效能、覆蓋層與周邊裝置", "GPU 性能、オーバーレイ、周辺機器", "GPU performance, overlays and peripherals"],
+  "性能设置": ["效能設定", "パフォーマンス設定", "Performance settings"],
+  "NVIDIA 覆盖层": ["NVIDIA 覆蓋層", "NVIDIA オーバーレイ", "NVIDIA overlay"],
+  "覆盖面板": ["覆蓋面板", "オーバーレイ", "Overlay panel"],
+  "性能统计": ["效能統計", "パフォーマンス統計", "Performance stats"],
+  "游戏滤镜": ["遊戲濾鏡", "ゲーム フィルター", "Game filters"],
+  "可用操作": ["可用操作", "利用可能な操作", "Available actions"],
+  "正在读取驱动配置…": ["正在讀取驅動程式設定…", "ドライバー設定を取得中…", "Reading driver settings…"],
+  "等待 NVIDIA 回读": ["等待 NVIDIA 確認", "NVIDIA の確認待ち", "Waiting for NVIDIA"],
+  "未检测到 NVIDIA 设置": ["未偵測到 NVIDIA 設定", "NVIDIA 設定が見つかりません", "NVIDIA settings unavailable"],
+  "鼠标测量与厂商工具": ["鼠標測量與廠商工具", "マウス測定とメーカーのツール", "Mouse measurement and vendor tools"],
+  "Windows 当前电源模式": ["Windows 當前電源模式", "Windows の現在の電源モード", "Current Windows power mode"],
+  "最佳性能": ["最佳性能", "最適なパフォーマンス", "Best performance"],
+  "最佳能效": ["最佳能效", "最適な電力効率", "Best power efficiency"],
+  "请在设置中查看": ["請在設置中查看", "設定で確認してください", "Check in Settings"],
+  "控制面板电源计划": ["控制面板電源計劃", "コントロールパネルの電源プラン", "Control Panel power plans"],
+  "设置中的电源模式": ["設置中的電源模式", "設定の電源モード", "Power mode in Settings"],
+  "打开旧控制面板，查看本页控制的电源计划": ["打開舊控制面板，查看本頁控制的電源計劃", "コントロールパネルで電源プランを開く", "Open Control Panel to see power plans"],
+  "打开 Windows 设置页，查看当前供电状态的电源模式": ["打開 Windows 設置頁，查看當前供電狀態的電源模式", "Windows の設定から現在の電源モードを確認", "Open Windows Settings to check the current power mode"],
+  "开机自启": ["開機自啟", "ログイン時に起動", "Start at sign-in"],
+  "登录 Windows 后在托盘启动。": ["登錄 Windows 后在托盤啟動。", "Windows のサインイン後にトレイで起動します。", "Starts in the tray after Windows sign-in."],
+  "旧安装位置需要重新登记。": ["舊安裝位置需要重新登記。", "古いインストール先を再登録してください。", "Register the new install location again."],
+  "无法确认启动任务。": ["無法確認啟動任務。", "起動タスクを確認できません。", "Unable to verify startup task."],
+  "结束后台监测。默认关闭按钮会缩到托盘。": ["結束后臺監測。默認關閉按鈕會縮到托盤。", "バックグラウンド監視を終了します。閉じるボタンは既定でトレイに最小化します。", "End background monitoring. The close button minimizes to tray by default."],
+  "恢复界面默认设置": ["恢復界面默認設置", "画面設定を既定に戻す", "Reset appearance"],
+  "恢复主题、强调色、动效和关闭行为。": ["恢復主題、強調色、動效和關閉行為。", "テーマ、アクセント、アニメーション、閉じる動作を復元します。", "Reset theme, accent, animations and close behavior."],
+  "恢复默认": ["恢復默認", "既定に戻す", "Reset defaults"],
+  "已恢复默认设置。": ["已恢復默認設置。", "既定の設定に戻しました。", "Defaults restored."],
+  "恢复预读默认设置": ["恢復預讀默認設置", "先読み設定を既定に戻す", "Reset preload options"],
+  "鼠标与外设": ["鼠標與外設", "マウスと周辺機器", "Mouse and peripherals"],
+  "按厂商工具的档位为准。LoL Optimizer 的报告率测量可用于对照，厂商改动请在原工具中恢复。": ["按廠商工具的檔位為準。LoL Optimizer 的報告率測量可用于對照，廠商改動請在原工具中恢復。", "設定値はメーカーのツールで確認してください。測定は比較用です。変更は同じツールで元に戻せます。", "Use the vendor tool to verify the configured rate. Use measurement for comparison and undo changes in the vendor tool."],
+  "NVIDIA 游戏配置": ["NVIDIA 游戲配置", "NVIDIA ゲームプロファイル", "NVIDIA game profiles"],
+  "先选择客户端。共用配置时会标出影响范围。": ["先選擇客戶端。共用配置時會標出影響范圍。", "先にクライアントを選択してください。共通プロファイルでは適用範囲を表示します。", "Select a client. Shared profiles show their scope."],
+  "选择 NVIDIA 目标客户端": ["選擇 NVIDIA 目標客戶端", "NVIDIA 設定の対象クライアント", "Select NVIDIA target client"],
+  "国服和国际服共用 · 应用会同时影响两端": ["國服和國際服共用 · 應用會同時影響兩端", "中国版とグローバル版の共通設定 · 両方に適用", "Shared by China and Global · both are affected"],
+  "影响所选驱动配置": ["影響所選驅動配置", "選択中のプロファイルに適用", "Applies to selected profile"],
+  "当前组合无法直接修改": ["當前組合無法直接修改", "この組み合わせには直接変更できません", "Current combination cannot be edited here"],
+  "应用到上方所示的驱动配置": ["應用到上方所示的驅動配置", "上に表示されたドライバープロファイルに適用", "Apply to the displayed driver profile"],
+  "关闭": ["關閉", "オフ", "Off"],
+  "开启": ["開啟", "オン", "On"],
+  "超高": ["超高", "ウルトラ", "Ultra"],
+  "最大化": ["最大化", "最大化", "Maximize"],
+  "预读正在运行，请停止后再测。": ["預讀正在運行，請停止后再測。", "先読みを停止してから比較してください。", "Stop the active preload before benchmarking."],
+  "对局外可直接测试，约十几秒。测试期间临时暂停自动监测。": ["對局外可直接測試，約十幾秒。測試期間臨時暫停自動監測。", "試合外で比較できます。約十数秒、監視を一時停止します。", "Compare cores outside a match. Monitoring pauses during the short test."],
+  "请在对局外、预读和恢复完成后运行测试。": ["請在對局外、預讀和恢復完成后運行測試。", "試合外で先読みと復元が完了してから実行してください。", "Run outside a match after preload and restore finish."],
+  "请在对局外、预读和恢复完成后切换。": ["請在對局外、預讀和恢復完成后切換。", "試合外で先読みと復元が完了してから切り替えてください。", "Switch outside a match after preload and restore finish."],
+  "驱动设置已被外部修改，未覆盖。": ["驅動設置已被外部修改，未覆蓋。", "ドライバー設定が外部で変更されました。", "The driver setting was changed externally."],
+  "驱动配置范围已变化，请重新读取后再改。": ["驅動配置范圍已變化，請重新讀取后再改。", "ドライバープロファイルの範囲が変わりました。再読み込みしてください。", "Profile scope changed. Refresh before editing."],
+  "游戏目录已更新。": ["游戲目錄已更新。", "ゲームフォルダーを更新しました。", "Game directory updated."],
+  "已切换游戏目录。": ["已切換游戲目錄。", "ゲームフォルダーを切り替えました。", "Game directory switched."],
+  "总览": ["總覽", "概要", "Overview"],
+  "资源预读": ["資源預讀", "リソース先読み", "Resource preload"],
+  "出帧线程": ["出幀線程", "描画スレッド", "Frame thread"],
+  "系统优化": ["系統優化", "システム調整", "System tuning"],
+  "覆盖层与工具": ["覆蓋層與工具", "オーバーレイとツール", "Overlays & tools"],
+  "对局复盘": ["對局復盤", "試合履歴", "Match history"],
+  "设置": ["設定", "設定", "Settings"],
+  "预读与出帧线程的实时状态": ["預讀與出幀線程的實時狀態", "先読みと描画スレッドの状態", "Live preload and frame-thread status"],
+  "把地图与英雄资源提前读进系统缓存": ["把地圖與英雄資源提前讀進系統緩存", "マップとチャンピオンをシステムキャッシュに先読み", "Load maps and champions into the system cache"],
+  "选核只设定目标。开启自动绑定后，进局识别成功才会生效。": ["選核只設定目標。開啟自動綁定后，進局識別成功才會生效。", "コア選択は予約です。自動固定を有効にし、試合中に描画スレッドを識別すると適用します。", "Choose a target. Auto-bind applies it once the render thread is identified in a match."],
+  "Windows 图形与兼容性设置 · 均可一键还原": ["Windows 圖形與兼容性設置 · 均可一鍵還原", "Windows のグラフィックと互換性設定を復元できます", "Windows graphics and compatibility settings with restore"],
+  "RTSS、NVIDIA 覆盖层与常用入口": ["RTSS、NVIDIA 覆蓋層與常用入口", "RTSS、NVIDIA オーバーレイ、関連ツール", "RTSS, NVIDIA overlays and shortcuts"],
+  "显示参数与最近对局的帧时间摘要": ["顯示參數與最近對局的幀時間摘要", "画面の設定と最近のフレーム時間", "Display settings and recent frame times"],
+  "外观、行为与关于": ["外觀、行為與關於", "外観、動作、バージョン情報", "Appearance, behavior and about"],
+  "就绪": ["就緒", "準備完了", "Ready"],
+  "最小化到托盘": ["最小化到托盤", "トレイに最小化", "Minimize to tray"],
+  "预读进度": ["預讀進度", "先読み進捗", "Preload progress"],
+  "正在准备…": ["正在準備…", "準備中…", "Preparing…"],
+  "立即预读": ["立即預讀", "今すぐ先読み", "Preload now"],
+  "停止": ["停止", "停止", "Stop"],
+  "游戏目录": ["游戲目錄", "ゲームフォルダー", "Game directory"],
+  "主显示器": ["主顯示器", "メインディスプレイ", "Primary display"],
+  "最近一局": ["最近一局", "前回の試合", "Last match"],
+  "快捷开关": ["快捷開關", "クイック設定", "Quick controls"],
+  "浏览": ["瀏覽", "参照", "Browse"],
+  "资源检查": ["資源檢查", "リソース確認", "Resource check"],
+  "检查当前范围的资源包是否存在、可读": ["檢查當前范圍的資源包是否存在、可讀", "対象パッケージの有無と読み取り可否を確認", "Check whether selected packages exist and can be read"],
+  "明细": ["明細", "詳細", "Details"],
+  "检查资源": ["檢查資源", "リソースを確認", "Check resources"],
+  "预读范围": ["預讀范圍", "先読み範囲", "Preload scope"],
+  "地图": ["地圖", "マップ", "Map"],
+  "按常玩模式选择。预读两个地图会增加请求量。": ["按常玩模式選擇，雙圖約 5 GB 讀盤請求", "遊ぶモードを選択。両方で約 5 GB の読み取り要求。", "Choose your usual mode. Both maps request about 5 GB."],
+  "自动化": ["自動化", "自動化", "Automation"],
+  "绑定已关闭": ["綁定已關閉", "固定はオフ", "Binding off"],
+  "识别异常时，清除当前版本的标定缓存，重新查找出帧线程": ["識別異常時，清除當前版本的標定緩存，重新查找出幀線程", "現在のバージョンの識別キャッシュを消去して再識別", "Clear calibration for this version and identify the render thread again"],
+  "重新识别线程": ["重新識別線程", "スレッドを再識別", "Identify again"],
+  "自动绑定": ["自動綁定", "自動固定", "Auto-bind"],
+  "选择核心只保存偏好": ["選擇核心只保存偏好", "コア選択は設定の保存のみ", "Core selection saves a preference"],
+  "核心选择": ["核心選擇", "コア選択", "Core selection"],
+  "按拓扑推荐：性能核、物理核首线程、避开 CPU 0": ["按拓撲推薦：性能核、物理核首線程、避開 CPU 0", "推奨順：P コア、各コアの先頭スレッド、CPU 0 を回避", "Topology preference: P-cores, first thread per core, avoid CPU 0"],
+  "恢复默认推荐": ["恢復默認推薦", "推奨コアに戻す", "Use recommended core"],
+  "目标核心": ["目標核心", "対象コア", "Target core"],
+  "同一物理核的两个线程": ["同一物理核的兩個線程", "同一物理コアの 2 スレッド", "Two threads on one physical core"],
+  "按硬件推荐": ["按硬件推薦", "構成に基づく推奨", "Hardware recommendation"],
+  "可选测试 · 一般保留默认推荐即可": ["可選測試 · 一般保留默認推薦即可", "任意のテスト · 通常は推奨コアで十分です", "Optional benchmark · default recommendation is usually enough"],
+  "比较不同核心的计算耗时": ["比較不同核心的計算耗時", "コアごとの計算時間を比較", "Compare core execution times"],
+  "用本工具运行相同短任务，不测游戏帧率。结果仅供参考，点击采用才更换目标。": ["用本工具運行相同短任務，不測游戲幀率。結果僅供參考，點擊采用才更換目標。", "同じ短い処理を各コアで実行します。結果を確認してから採用できます。", "Runs the same short task on each core. Review the result before adopting a target."],
+  "开始比较": ["開始比較", "比較を開始", "Compare cores"],
+  "采用": ["采用", "採用", "Use"],
+  "Windows 图形与兼容性 · 只写当前用户": ["Windows 圖形與兼容性 · 只寫當前用戶", "Windows のグラフィックと互換性 · 現在のユーザー", "Windows graphics and compatibility · current user"],
+  "Windows 电源计划": ["Windows 電源計劃", "Windows 電源プラン", "Windows power plan"],
+  "正在检测…": ["正在檢測…", "検出中…", "Detecting…"],
+  "检测中…": ["檢測中…", "検出中…", "Detecting…"],
+  "切换到 Windows 已有的平衡电源计划，兼顾功耗和性能": ["切換到 Windows 已有的平衡電源計劃，兼顧功耗和性能", "既存のバランスプランを使用し、省電力と性能を両立します", "Use the existing Balanced plan for a balance of power and performance"],
+  "平衡": ["平衡", "バランス", "Balanced"],
+  "使用已有的高性能计划。可能增加温度和耗电，笔记本建议接电对照": ["使用已有的高性能計劃。可能增加溫度和耗電，筆記本建議接電對照", "既存の高パフォーマンスプランを使用。発熱と消費電力が増える場合があるため、AC 接続で比較してください", "Use the existing High performance plan. Compare on AC power. It may use more power and run hotter."],
+  "高性能": ["高性能", "高パフォーマンス", "High performance"],
+  "还原本工具首次切换前的计划": ["還原本工具首次切換前的計劃", "初回切り替え前のプランに戻す", "Restore the plan active before the first switch"],
+  "还原计划": ["還原計劃", "プランを復元", "Restore plan"],
+  "查看 Windows 提供的电源计划和电源模式": ["查看 Windows 提供的電源計劃和電源模式", "Windows の電源プランと電源モードを表示", "Show power options available in Windows"],
+  "系统电源选项": ["系統電源選項", "電源オプション", "Power options"],
+  "此处切换控制面板的电源计划。Windows 设置里的电源模式和 NVIDIA 驱动电源管理是两项独立设置。": ["只顯示系統已有的計劃。NVIDIA 電源管理模式可在下方官方應用中查看。", "既存の電源プランを使用します。GPU の電源管理は下の NVIDIA App で確認できます。", "Uses installed plans. For GPU power management, open NVIDIA App below."],
+  "鼠标厂商工具": ["鼠標廠商工具", "マウスメーカーのツール", "Mouse vendor tools"],
+  "按已连接设备的 VID 识别品牌。工具按本机安装情况显示。未知设备仍可测量报告率。": ["按已連接設備的 VID 識別品牌。工具按本機安裝情況顯示。未知設備仍可測量報告率。", "接続中のデバイスの VID からメーカーを識別し、インストール済みツールを表示。未識別でも報告レートを測定できます。", "Detects connected brands by VID and lists installed tools. Report-rate measurement also works for unknown brands."],
+  "NVIDIA 性能设置": ["NVIDIA 性能設置", "NVIDIA パフォーマンス設定", "NVIDIA performance settings"],
+  "按客户端保存测试目标": ["按客戶端保存測試目標", "クライアントごとに目標を保存", "Save a target for each client"],
+  "国服 WeGame": ["國服 WeGame", "中国版 WeGame", "China (WeGame)"],
+  "国际服 Riot": ["國際服 Riot", "グローバル版 Riot", "Global (Riot)"],
+  "目标帧率": ["目標幀率", "目標 FPS", "Target FPS"],
+  "保存本工具的测试目标": ["保存本工具的測試目標", "このツールのテスト目標を保存", "Save a target in this tool"],
+  "保存目标": ["保存目標", "目標を保存", "Save target"],
+  "只有驱动独立识别此客户端时才允许写入": ["只有驅動獨立識別此客戶端時才允許寫入", "ドライバーに専用プロファイルがある場合のみ適用", "Apply only when the driver has a dedicated client profile"],
+  "应用": ["應用", "適用", "Apply"],
+  "还原本工具首次修改前的驱动值": ["還原本工具首次修改前的驅動值", "初回変更前のドライバー値を復元", "Restore the driver value before the first change"],
+  "还原": ["還原", "復元", "Restore"],
+  "一键应用": ["一鍵套用", "一括適用", "Apply all"],
+  "已开启": ["已開啟", "オン", "Enabled"],
+  "待开启": ["等待開啟", "適用待ち", "Ready to enable"],
+  "不可用": ["無法使用", "利用できません", "Unavailable"],
+  "最小化": ["最小化", "最小化", "Minimize"],
+  "笔记本请使用厂商性能模式": ["筆電請使用廠商效能模式", "ノート PC ではメーカーのパフォーマンスモードを使用してください", "Use your laptop vendor’s performance mode"],
+  "请先选择已安装的游戏客户端": ["請先選擇已安裝的遊戲用戶端", "インストール済みのゲームクライアントを選択してください", "Select an installed game client"],
+  "还原所选客户端已记录的 Windows 图形和兼容性原值": ["還原所選用戶端已記錄的 Windows 圖形和相容性原值", "選択したクライアントの Windows グラフィックスと互換性を復元", "Restore saved Windows graphics and compatibility settings for this client"],
+  "不使用海斗小机器人和录制功能时，推荐手动清理 Cross。清理可能影响这些功能，版本更新可能补回。": ["不使用海斗小機器人和錄製功能時，可以手動清理 Cross。版本更新可能補回檔案。", "海斗アシスタントと録画を使わない場合は、Cross を手動で整理できます。更新で再取得される場合があります。", "Consider cleaning Cross only if you do not use the Haidou assistant or recording. Game updates can restore the files."],
+  "不推荐手动移除。客户端更新可能重新下载。": ["不建議手動移除。用戶端更新可能重新下載。", "手動削除は推奨しません。更新で再取得される場合があります。", "Manual removal is discouraged. Client updates may download the files again."],
+  "笔记本使用电池时的节能与限帧功能。请在 NVIDIA App 查看支持情况和开关。": ["筆記本使用電池時的節能與限幀功能。請在 NVIDIA App 查看支持情況和開關。", "バッテリー駆動時の省電力と FPS 制御。対応状況と設定は NVIDIA App で確認できます。", "Power and FPS control on battery. Check support and the toggle in NVIDIA App."],
+  "在 NVIDIA App 内操作，按原状态恢复": ["在 NVIDIA App 內操作，按原狀態恢復", "NVIDIA App で操作し、同じ場所で元の設定に戻す", "Use NVIDIA App and restore the original setting there"],
+  "打开 NVIDIA": ["打開 NVIDIA", "NVIDIA を開く", "Open NVIDIA"],
+  "查看最高帧率和电源管理模式。共用驱动配置时，仅保存各端的测试目标。": ["查看最高幀率和電源管理模式。共用驅動配置時，僅保存各端的測試目標。", "最大フレームレートと電源管理を確認。共通プロファイルの場合は各クライアントの目標をここに保存します。", "Check Max Frame Rate and Power Management. For a shared profile, save separate test targets here."],
+  "打开显卡厂商设置，按游戏编辑，保留全局设置": ["打開顯卡廠商設置，按游戲編輯，保留全局設置", "ドライバー設定でゲーム別に編集し、グローバル設定を維持", "Open driver settings and edit the game profile"],
+  "还原全部修改": ["還原全部修改", "変更をすべて復元", "Restore all changes"],
+  "按首次修改前的原值逐项写回；被其他程序改过的项会跳过并提示": ["按首次修改前的原值逐項寫回；被其他程序改過的項會跳過并提示", "変更前の値を復元します。他のアプリが更新した項目はスキップして通知します。", "Restore original values. Settings edited elsewhere are skipped and reported."],
+  "全部还原": ["全部還原", "すべて復元", "Restore all"],
+  "客户端存储": ["客戶端存儲", "クライアントの容量", "Client storage"],
+  "可选 · 不推荐手动移除": ["可選 · 不推薦手動移除", "任意 · 手動削除は非推奨", "Optional · manual removal discouraged"],
+  "TFT 和 Cross 可能包含 ACE 组件，版本更新也可能补回。这里可以查看占用和定位。": ["TFT 和 Cross 可能包含 ACE 組件，版本更新也可能補回。這里可以查看占用和定位。", "TFT と Cross に ACE が含まれる場合があります。更新で再取得されることがあります。容量と場所を確認できます。", "TFT and Cross may include ACE files. Updates can restore them. Inspect storage and open their locations here."],
+  "首次修改前的原值备份在 HKCU\\Software\\LoLOptimize\\Restore。图形与兼容性设置在下次启动游戏后生效。": ["首次修改前的原值備份在 HKCU\\Software\\LoLOptimize\\Restore。圖形與兼容性設置在下次啟動游戲后生效。", "レジストリのバックアップは HKCU\\Software\\LoLOptimize\\Restore に保存されます。ゲーム再起動後に適用されます。", "Registry backups are stored in HKCU\\Software\\LoLOptimize\\Restore. Restart the game to apply graphics and compatibility changes."],
+  "监控与覆盖层": ["監控與覆蓋層", "モニターとオーバーレイ", "Monitoring & overlays"],
+  "运行中的候选工具 · 进程存在不代表已叠加": ["運行中的候選工具 · 進程存在不代表已疊加", "検出したプロセス · オーバーレイ表示は未確認", "Detected processes · overlay visibility is unverified"],
+  "重新检测": ["重新檢測", "再検出", "Rescan"],
+  "覆盖、统计、滤镜": ["覆蓋、統計、濾鏡", "オーバーレイ、統計、フィルター", "Overlay, stats and filters"],
+  "其他工具": ["其他工具", "その他のツール", "Other tools"],
+  "国服 Cross、Windows 捕获": ["國服 Cross、Windows 捕獲", "Cross と Windows キャプチャ", "Cross and Windows Capture"],
+  "显示": ["顯示", "表示", "Display"],
+  "显示设置": ["顯示設置", "ディスプレイ設定", "Display settings"],
+  "最近对局 · 游戏日志摘要": ["最近對局 · 游戲日志摘要", "最近の試合 · ログの概要", "Recent matches · log summary"],
+  "重新读取": ["重新讀取", "再読み込み", "Reload"],
+  "摘要包含加载与切屏，只能粗看：不能推算 1% Low，也不能单独证明某项设置的收益。蓝色条是平均帧时间，相对显示器每帧预算；橙色条是最大帧时间。": ["摘要包含加載與切屏，只能粗看：不能推算 1% Low，也不能單獨證明某項設置的收益。藍色條是平均幀時間，相對顯示器每幀預算；橙色條是最大幀時間。", "ログにはロードと画面切り替えが含まれます。青は画面更新間隔に対する平均、橙は最大フレーム時間です。", "Log summaries include loading and focus changes. Blue bars are averages relative to the display frame budget. Orange bars are maxima."],
+  "客户端与语言": ["客戶端與語言", "クライアントと言語", "Client & language"],
+  "正在检测客户端…": ["正在檢測客戶端…", "クライアント検出中…", "Detecting clients…"],
+  "切换客户端": ["切換客戶端", "クライアントを切り替え", "Switch client"],
+  "切换": ["切換", "切り替え", "Switch"],
+  "检测常用安装目录。自定义位置可在资源预读页手选。": ["檢測常用安裝目錄。自定義位置可在資源預讀頁手選。", "よく使われる場所を検索します。別のフォルダーは先読みページで選べます。", "Scans common install paths. Browse for a custom path on the preload page."],
+  "界面语言": ["界面語言", "表示言語", "Interface language"],
+  "切换本工具的页面和选项语言。游戏语言在客户端设置。": ["切換本工具的頁面和選項語言。游戲語言在客戶端設置。", "画面と設定項目の言語を変更します。ゲームの言語はクライアントで変更できます。", "Change app labels and options. Set game language in the game client."],
+  "外观": ["外觀", "外観", "Appearance"],
+  "主题": ["主題", "テーマ", "Theme"],
+  "跟随系统时随 Windows 的浅色 / 深色设置切换": ["跟隨系統時隨 Windows 的淺色 / 深色設置切換", "Windows のライト・ダーク設定に合わせる", "Use the Windows light or dark preference"],
+  "强调色": ["強調色", "アクセントカラー", "Accent color"],
+  "海蓝": ["海藍", "オーシャンブルー", "Ocean blue"],
+  "紫罗兰": ["紫羅蘭", "バイオレット", "Violet"],
+  "翡翠": ["翡翠", "エメラルド", "Emerald"],
+  "琥珀橙": ["琥珀橙", "アンバー", "Amber"],
+  "玫红": ["玫紅", "ローズ", "Rose"],
+  "天蓝": ["天藍", "スカイブルー", "Sky blue"],
+  "动效": ["動效", "アニメーション", "Animations"],
+  "减弱后只保留必要的淡入淡出": ["減弱后只保留必要的淡入淡出", "軽減すると最低限のフェードのみ", "Reduced mode keeps essential fades"],
+  "行为": ["行為", "動作", "Behavior"],
+  "关闭按钮": ["關閉按鈕", "閉じるボタン", "Close button"],
+  "最小化到托盘时，自动预读与绑核继续工作": ["最小化到托盤時，自動預讀與綁核繼續工作", "トレイに最小化しても自動先読みと固定は動作します", "Automatic preload and binding keep running in the tray"],
+  "启动后最小化到托盘": ["啟動后最小化到托盤", "起動時にトレイに最小化", "Start minimized"],
+  "打开程序时直接进入托盘，双击托盘图标恢复": ["打開程序時直接進入托盤，雙擊托盤圖標恢復", "起動時はトレイに表示。アイコンをダブルクリックして復元。", "Start in the tray. Double-click the tray icon to restore."],
+  "更新": ["更新", "更新", "Updates"],
+  "当前版本": ["當前版本", "現在のバージョン", "Current version"],
+  "更新说明": ["更新說明", "リリースノート", "Release notes"],
+  "检查更新": ["檢查更新", "更新を確認", "Check for updates"],
+  "自动检查更新": ["自動檢查更新", "自動で更新を確認", "Check automatically"],
+  "启动时检查 GitHub 发布页，有新版本只提示，不会自动安装": ["啟動時檢查 GitHub 發布頁，有新版本只提示，不會自動安裝", "起動時に GitHub を確認し、新版があれば通知します", "Check GitHub at startup and notify when an update is available"],
+  "关于": ["關於", "アプリ情報", "About"],
+  "资源预读 · 出帧线程绑定 · 系统与覆盖层管理": ["資源預讀 · 出幀線程綁定 · 系統與覆蓋層管理", "先読み・スレッド固定・システムとオーバーレイの管理", "Preloading · thread affinity · system and overlay controls"],
+  "许可证": ["許可證", "ライセンス", "License"],
+  "配置目录": ["配置目錄", "設定フォルダー", "Config folder"],
+  "打开": ["打開", "開く", "Open"],
+  "程序位置": ["程序位置", "プログラムの場所", "Program location"],
+  "安全边界": ["安全邊界", "安全上の範囲", "Safety limits"],
+  "本工具从不做以下操作": ["本工具從不做以下操作", "対象外の操作", "Excluded operations"],
+  "不改游戏文件": ["不改游戲文件", "ゲームファイルの変更なし", "No game file changes"],
+  "不读写游戏内存": ["不讀寫游戲內存", "ゲームメモリの読み書きなし", "No reads or writes to game memory"],
+  "不注入": ["不注入", "インジェクションなし", "No injection"],
+  "不碰反作弊": ["不碰反作弊", "アンチチートの変更なし", "No anti-cheat changes"],
+  "自动检测": ["自動檢測", "自動検出", "Detect automatically"],
+  "自动检测未完成": ["自動檢測未完成", "検出未完了", "Detection incomplete"],
+  "已完成本机自检。": ["已完成本機自檢。", "デバイス確認が完了しました。", "Device check complete."],
+  "首次自检": ["首次自檢", "初回デバイス確認", "Device check"],
+  "重新自检": ["重新自檢", "再確認", "Run check again"],
+  "游戏目录未定位": ["游戲目錄未定位", "ゲームフォルダー未検出", "No game directory found"],
+  "驱动入口未检测到": ["驅動入口未檢測到", "ドライバー設定アプリ未検出", "No driver settings app detected"],
+  "正在自检…": ["正在自檢…", "確認中…", "Checking device…"],
+  "已保存。": ["已保存。", "保存しました。", "Saved."],
+  "设置已应用。": ["設置已應用。", "設定を適用しました。", "Setting applied."],
+  "已重新开始识别，结果见运行状态。": ["已重新開始識別，結果見運行狀態。", "識別を再開しました。上の状態を確認してください。", "Identification restarted. See the status above."],
+  "请先勾选自动绑定出帧线程，再点击重新标定。": ["請先勾選自動綁定出幀線程，再點擊重新標定。", "描画スレッドを再識別する前に自動固定をオンにしてください。", "Enable auto-bind before identifying the frame thread again."],
+  "请先定位游戏目录。": ["請先定位游戲目錄。", "先にゲームフォルダーを選択してください。", "Select the game directory first."],
+  "低内存保护": ["低內存保護", "メモリ不足保護", "Low-memory guard"],
+  "低内存保护已停止预读": ["低內存保護已停止預讀", "メモリ不足のため先読み停止", "Preload stopped by memory guard"],
+  "内存紧张时停止预读": ["內存緊張時停止預讀", "メモリが少ないとき先読みを停止", "Stop preload when memory is low"],
+  "可用内存低于 1 GiB 或总量 10% 时停止，缓存由 Windows 自行回收": ["可用內存低于 1 GiB 或總量 10% 時停止，緩存由 Windows 自行回收", "空きが 1 GiB または 10% 未満になると停止します。キャッシュは Windows が回収します。", "Stop below 1 GiB or 10% free memory. Windows reclaims cached data."],
+  "极地大乱斗": ["極地大亂斗", "ARAM", "ARAM"],
+  "召唤师峡谷": ["召喚師峽谷", "サモナーズリフト", "Summoner's Rift"],
+  "峡谷 + 大乱斗": ["峽谷 + 大亂斗", "リフト + ARAM", "Rift + ARAM"],
+  "对局自动预读": ["對局自動預讀", "試合時に自動先読み", "Automatic match preload"],
+  "检测到对局启动时自动开始": ["檢測到對局啟動時自動開始", "試合開始を検出したら自動実行", "Start when a match is detected"],
+  "检测到对局进程后自动开始，窗口可最小化到托盘": ["檢測到對局進程后自動開始，窗口可最小化到托盤", "試合プロセス検出時に自動実行。トレイでも動作します", "Starts when the match process appears, even in the tray"],
+  "自动绑定出帧线程": ["自動綁定出幀線程", "描画スレッドを自動固定", "Auto-bind frame thread"],
+  "开启后，进局识别成功才绑定": ["開啟后，進局識別成功才綁定", "試合中に識別できた場合に固定", "Binds after successful identification in a match"],
+  "提升线程优先级": ["提升線程優先級", "スレッド優先度を上げる", "Raise thread priority"],
+  "仅在自动绑定成功后生效": ["僅在自動綁定成功后生效", "自動固定に成功した後に適用", "Applies after auto-binding succeeds"],
+  "本局英雄资源": ["本局英雄資源", "試合のチャンピオン素材", "Match champion assets"],
+  "从对局日志识别英雄并补读已安装的资源。识别完整度随日志而变。": ["對局開始后從日志識別英雄，補讀英雄與中文資源包", "試合ログでチャンピオンを識別して素材を先読み", "Read champion names from the game log and preload their packages"],
+  "共用地图资源": ["共用地圖資源", "共通マップ素材", "Shared map assets"],
+  "多张地图共享的公共资源包": ["多張地圖共享的公共資源包", "複数のマップで使う共通素材", "Assets shared across maps"],
+  "着色器与 DX11 缓存": ["著色器與 DX11 緩存", "シェーダーと DX11 キャッシュ", "Shaders and DX11 cache"],
+  "预读已安装的着色器包与 DX11 缓存文件。": ["減少首次出現特效時的編譯與讀取等待", "エフェクト初回表示時のコンパイルや読み取り待ちを軽減", "Reduce waits when effects appear for the first time"],
+  "总开关。进局识别成功后才绑定，关闭时尝试恢复原设置": ["總開關。進局識別成功后才綁定，關閉時嘗試恢復原設置", "描画スレッドを識別できたら固定します。オフにすると元の設定への復元を試みます。", "Bind after identifying the frame thread. Turning off attempts to restore its original settings."],
+  "仅在绑定成功后生效，关闭绑核时只保存偏好": ["僅在綁定成功后生效，關閉綁核時只保存偏好", "固定成功後に適用。固定がオフの場合は設定のみ保存します。", "Applies after binding. When binding is off, only the preference is saved."],
+  "完整": ["完整", "標準", "Full"],
+  "减弱": ["減弱", "軽減", "Reduced"],
+  "退出程序": ["退出程序", "アプリを終了", "Quit app"],
+  "退出": ["退出", "終了", "Quit"],
+  "浅色": ["淺色", "ライト", "Light"],
+  "深色": ["深色", "ダーク", "Dark"],
+  "跟随系统": ["跟隨系統", "システムに従う", "System"],
+  "监测中": ["監測中", "監視中", "Monitoring"],
+  "预读中": ["預讀中", "先読み中", "Preloading"],
+  "正在预读": ["正在預讀", "先読み中", "Preloading"],
+  "需要注意": ["需要注意", "要確認", "Needs attention"],
+  "已完成": ["已完成", "完了", "Complete"],
+  "等待对局": ["等待對局", "試合待ち", "Waiting for match"],
+  "等待游戏对局启动。": ["等待游戲對局啟動。", "試合開始を待っています。", "Waiting for a match to start."],
+  "正在监测下一次对局启动。窗口可最小化。": ["正在監測下一次對局啟動。窗口可最小化。", "次の試合開始を監視しています。最小化できます。", "Monitoring for the next match. You can minimize the window."],
+  "共用资源": ["共用資源", "共通素材", "Shared assets"],
+  "着色器": ["著色器", "シェーダー", "Shaders"],
+  "本局英雄": ["本局英雄", "試合のチャンピオン", "Match champions"],
+  "自动": ["自動", "自動", "Auto"],
+  "自动预读已开": ["自動預讀已開", "自動先読みオン", "Automatic preload on"],
+  "已定位": ["已定位", "検出済み", "Located"],
+  "未定位": ["未定位", "未検出", "Not found"],
+  "到「资源预读」选择游戏目录": ["到「資源預讀」選擇游戲目錄", "先読みページでゲームフォルダーを選択", "Choose the game folder in Resource preload"],
+  "目标": ["目標", "対象", "Target"],
+  "未开启": ["未開啟", "オフ", "Off"],
+  "预选": ["預選", "選択済み", "Selected"],
+  "未应用": ["未應用", "未適用", "Pending"],
+  "未选择": ["未選擇", "未選択", "Not selected"],
+  "有效": ["有效", "有効", "Valid"],
+  "无效": ["無效", "無効", "Invalid"],
+  "正在恢复线程设置": ["正在恢復線程設置", "スレッド設定を復元中", "Restoring thread settings"],
+  "自动绑定已开启 · 等待进局": ["自動綁定已開啟 · 等待進局", "自動固定オン · 試合待ち", "Auto-bind on · waiting for match"],
+  "已绑定": ["已綁定", "固定済み", "Bound"],
+  "识别出帧线程中": ["識別出幀線程中", "描画スレッドを識別中", "Identifying frame thread"],
+  "绑定成功后将出帧线程设为高于正常，不改变其他线程": ["綁定成功后將出幀線程設為高于正常，不改變其他線程", "固定した描画スレッドのみを通常以上の優先度に設定", "Use Above Normal priority for the bound frame thread only"],
+  "自动绑定已关闭。这里只保存偏好，不改变线程优先级": ["自動綁定已關閉。這里只保存偏好，不改變線程優先級", "自動固定はオフです。優先度の設定のみ保存します。", "Auto-bind is off. This saves a priority preference."],
+  "绑定已关闭。": ["綁定已關閉。", "固定はオフです。", "Binding is off."],
+  "已预选 CPU": ["已預選 CPU", "選択した CPU", "Selected CPU"],
+  "，开启自动绑定后才会应用。": ["，開啟自動綁定後才會套用。", "。自動固定をオンにすると適用します。", ". Enable Auto-bind to apply."],
+  "预选核心 · 关闭自动绑定时只保存选择": ["預選核心 · 關閉自動綁定時只保存選擇", "選択コア · 自動固定がオフのときは保存のみ", "Selected core · preference saved when auto-bind is off"],
+  "目标核心 · 识别成功后应用": ["目標核心 · 識別成功后應用", "対象コア · 識別後に適用", "Target core · applied after identification"],
+  "目标核心 · 切换后请核对上方状态": ["目標核心 · 切換后請核對上方狀態", "対象コア · 変更後に状態を確認", "Target core · check status after switching"],
+  "正在比较，请保持电脑空闲。": ["正在比較，請保持電腦空閑。", "比較中です。ほかの操作を控えてください。", "Benchmarking. Please leave the computer idle."],
+  "测试前请退出对局，": ["測試前請退出對局，", "比較前に試合を終了し、次を実行してください：", "Leave the match before testing. Also: "],
+  "停止预读": ["停止預讀", "先読みを停止", "Stop preloading"],
+  "关闭总览中的自动预读": ["關閉總覽中的自動預讀", "自動先読みをオフ", "Turn off automatic preload"],
+  "关闭自动绑定": ["關閉自動綁定", "自動固定をオフ", "Turn off auto-bind"],
+  "请在对局外运行，约需十几秒。": ["請在對局外運行，約需十幾秒。", "試合外で実行してください。約 10～20 秒かかります。", "Run outside a match. Takes about 10–20 seconds."],
+  "选中首线程，另一线程留给系统": ["選中首線程，另一線程留給系統", "先頭スレッドを選択し、もう一方は Windows に任せます", "Choose the first thread and leave the sibling to Windows"],
+  "性能核 · P-core": ["性能核 · P-core", "P コア", "Performance cores"],
+  "能效核 · E-core": ["能效核 · E-core", "E コア", "Efficiency cores"],
+  "核心": ["核心", "コア", "Core"],
+  "（推荐）": ["（推薦）", "（推奨）", " (recommended)"],
+  "已修改": ["已修改", "変更済み", "Changed"],
+  "还原为首次修改前的值": ["還原為首次修改前的值", "初回変更前の値に戻す", "Restore the original value"],
+  "无法读取电源计划": ["無法讀取電源計劃", "電源プランを確認できません", "Cannot read power plan"],
+  "当前电源计划为高性能": ["當前電源計劃為高性能", "高パフォーマンスを使用中", "High performance is active"],
+  "当前电源计划为平衡": ["當前電源計劃為平衡", "バランスを使用中", "Balanced is active"],
+  "当前使用其它电源计划": ["當前使用其它電源計劃", "別のプランを使用中", "Another plan is active"],
+  "未识别到鼠标品牌，可直接测量": ["未識別到鼠標品牌，可直接測量", "メーカー不明。測定は可能です。", "Mouse brand unknown. Measurement is available."],
+  "驱动配置尚未定位": ["驅動配置尚未定位", "ドライバープロファイル未検出", "Driver profile not found"],
+  "独立配置": ["獨立配置", "専用プロファイル", "Dedicated profile"],
+  "非独立配置": ["非獨立配置", "共通プロファイル", "Shared or generic profile"],
+  "未限帧": ["未限幀", "上限なし", "Uncapped"],
+  "暂无结果": ["暫無結果", "結果なし", "No results"],
+  "全局 OSD 开": ["全局 OSD 開", "全体の OSD オン", "Global OSD on"],
+  "全局 OSD 关": ["全局 OSD 關", "全体の OSD オフ", "Global OSD off"],
+  "状态不可用": ["狀態不可用", "状態を取得できません", "Status unavailable"],
+  "当前使用": ["當前使用", "使用中", "In use"],
+  "切换到此客户端": ["切換到此客戶端", "このクライアントに切り替え", "Switch to client"],
+  "待就绪": ["待就緒", "未準備", "Not ready"],
+  "此客户端已选用": ["此客戶端已選用", "このクライアントを使用中", "This client is active"],
+  "自定义客户端": ["自定義客戶端", "カスタムクライアント", "Custom client"],
+  "尚未选用客户端": ["尚未選用客戶端", "クライアント未選択", "No client selected"],
+  "当前客户端": ["當前客戶端", "現在のクライアント", "Current client"],
+  "无有效游戏目录": ["無有效游戲目錄", "有効なゲームフォルダーなし", "No valid game directory"],
+  "未知": ["未知", "不明", "Unknown"],
+  "平均": ["平均", "平均", "Average"],
+  "最大": ["最大", "最大", "Maximum"],
+  "失焦": ["失焦", "フォーカス喪失", "Focus losses"],
+  "无完整摘要": ["無完整摘要", "完全なログなし", "No complete summary"],
+  "每帧预算": ["每幀預算", "フレーム予算", "Frame budget"],
+  "每帧": ["每幀", "フレームごと", "Per frame"],
+  "Windows 未报告显示模式": ["Windows 未報告顯示模式", "Windows の表示モードが取得できません", "No display mode reported by Windows"],
+  "与当前目标一致，无需更改。": ["與當前目標一致，無需更改。", "現在の対象と同じです。", "Already the selected target."],
+  "采用只更换目标，不会开启自动绑定。": ["采用只更換目標，不會開啟自動綁定。", "採用すると対象コアのみ変更します。", "Adopting changes only the target core."],
+  "正在轮流测试候选核心…": ["正在輪流測試候選核心…", "候補コアを順番に比較中…", "Testing candidate cores in turn…"],
+  "建议": ["建議", "推奨", "Suggested"],
+  "查看各核心耗时和推荐依据": ["查看各核心耗時和推薦依據", "各コアの時間と選定基準", "View core times and selection criteria"],
+  "每核 144 次。P95 表示 95% 的任务在该时间内完成，越短越好。与最快核心相差 5% 以内时，优先按硬件排序。": ["每核 144 次。P95 表示 95% 的任務在該時間內完成，越短越好。與最快核心相差 5% 以內時，優先按硬件排序。", "各コア 144 回。P95 は 95% が完了する時間で、短いほど優秀です。最速との差が 5% 以内では構成による優先順位を使います。", "144 samples per core. 95% finish within P95. Lower is faster. Within 5% of the best score, hardware priority breaks the tie."],
+  "正在检查更新…": ["正在檢查更新…", "更新を確認中…", "Checking for updates…"],
+  "已是最新版本": ["已是最新版本", "最新版です", "Up to date"],
+  "发现新版本": ["發現新版本", "更新があります", "Update available"],
+  "正在下载": ["正在下載", "ダウンロード中", "Downloading"],
+  "更新已就绪": ["更新已就緒", "更新準備完了", "Update ready"],
+  "更新出错": ["更新出錯", "更新失敗", "Update failed"],
+  "刚刚": ["剛剛", "たった今", "Just now"],
+  "未知错误": ["未知錯誤", "不明なエラー", "Unknown error"],
+  "下载更新": ["下載更新", "更新をダウンロード", "Download update"],
+  "下载中…": ["下載中…", "ダウンロード中…", "Downloading…"],
+  "重启并更新": ["重啟并更新", "再起動して更新", "Restart and update"],
+  "检查中…": ["檢查中…", "確認中…", "Checking…"],
+  "重新下载": ["重新下載", "再ダウンロード", "Download again"],
+  "版本": ["版本", "バージョン", "Version"],
+  "本机鼠标驱动软件": ["本機鼠標驅動軟件", "インストール済みマウスソフト", "Installed mouse software"],
+  "重新查找游戏出帧线程，进局后查看结果": ["重新查找游戲出幀線程，進局后查看結果", "次の試合で描画スレッドを再識別", "Re-identify the render thread during the next match"],
+  "先开启自动绑定，再重新识别": ["先開啟自動綁定，再重新識別", "自動固定をオンにしてから再識別", "Enable auto-bind before identifying again"],
+  "读取游戏、鼠标和 NVIDIA 设置入口": ["讀取游戲、鼠標和 NVIDIA 設置入口", "ゲーム、マウス、NVIDIA 設定を確認", "Check the game, mouse and NVIDIA settings"],
+  "游戏已定位": ["游戲已定位", "ゲーム検出済み", "Game found"],
+  "NVIDIA 设置可打开": ["NVIDIA 設置可打開", "NVIDIA 設定を利用可能", "NVIDIA settings available"],
+  "鼠标品牌未识别": ["鼠標品牌未識別", "マウスメーカー不明", "Mouse brand unknown"],
+  "禁用全屏优化": ["禁用全屏優化", "全画面表示の最適化を無効化", "Disable fullscreen optimizations"],
+  "已为 LOL 加标记，保留 DPI 等其他兼容性标记": ["已為 LOL 加標記，保留 DPI 等其他兼容性標記", "LoL に設定済み。ほかの互換性フラグは保持します。", "LOL flag set. Other compatibility flags are kept."],
+  "未加标记 · 开启后下次启动游戏生效": ["未加標記 · 開啟后下次啟動游戲生效", "未設定 · 次回起動時に適用", "Flag not set · takes effect next launch"],
+  "窗口化游戏优化": ["窗口化游戲優化", "ウィンドウ ゲームの最適化", "Windowed game optimizations"],
+  "已请求优化 DX11 窗口呈现，重启游戏后核对": ["已請求優化 DX11 窗口呈現，重啟游戲后核對", "DX11 のウィンドウ表示を最適化。ゲーム再起動後に確認。", "Requested DX11 windowed optimizations. Restart to check."],
+  "跟随系统设置": ["跟隨系統設置", "システム設定に従う", "Use system setting"],
+  "已为 LOL 单独关闭": ["已為 LOL 單獨關閉", "LoL のみオフ", "Off for LOL"],
+  "高性能 GPU": ["高性能 GPU", "高パフォーマンス GPU", "High-performance GPU"],
+  "LOL 偏好高性能 GPU，重启游戏后核对": ["LOL 偏好高性能 GPU，重啟游戲后核對", "LoL は高パフォーマンス GPU を優先。再起動後に確認。", "LOL prefers the high-performance GPU. Restart to check."],
+  "未指定，由 Windows 决定": ["未指定，由 Windows 決定", "指定なし。Windows が選択。", "Unspecified; Windows decides"],
+  "当前为省电显卡": ["當前為省電顯卡", "省電力 GPU を選択中", "Power-saving GPU selected"],
+  "由 Windows 决定": ["由 Windows 決定", "Windows に任せる", "Let Windows decide"],
+  "窗口化优化与 GPU 偏好存在同一个值里，会一起还原": ["窗口化優化與 GPU 偏好存在同一個值里，會一起還原", "ウィンドウ最適化と GPU 設定は同時に復元されます", "Windowed optimization and GPU preference restore together"],
+  "Windows 后台录制": ["Windows 后臺錄制", "Windows のバックグラウンド録画", "Windows background recording"],
+  "已开启历史捕获偏好，实际录制受总开关限制": ["已開啟歷史捕獲偏好，實際錄制受總開關限制", "履歴キャプチャ設定はオンです。実際の録画は全体設定に従います。", "Capture history enabled. Recording depends on the main switch."],
+  "历史捕获关闭 · 不影响 NVIDIA 即时回放": ["歷史捕獲關閉 · 不影響 NVIDIA 即時回放", "履歴キャプチャはオフ · NVIDIA インスタントリプレイに影響しません", "Capture history off · NVIDIA Instant Replay unaffected"],
+  "鼠标轮询率": ["鼠標輪詢率", "マウスのポーリングレート", "Mouse polling rate"],
+  "移动鼠标约 6 秒，测 Windows 实收报告率。建议对照 1000 Hz 与常用档位。": ["移動鼠標約 6 秒，測 Windows 實收報告率。建議對照 1000 Hz 與常用檔位。", "約 6 秒動かして Windows の受信レートを測定。1000 Hz と普段の設定を比較できます。", "Move the mouse for 6 seconds to measure the report rate Windows receives. Compare 1000 Hz and your usual setting."],
+  "测量": ["測量", "測定", "Measure"],
+  "在厂商工具里调整轮询率；恢复时选回原档位。": ["在廠商工具里調整輪詢率；恢復時選回原檔位。", "メーカーのツールでレートを変更できます。復元時は元の値を選択します。", "Set the rate in the vendor tool. Choose the old value to restore it."],
+  "设备 → 性能 → 轮询率。改前记下原档位，测试后在同处恢复。": ["設備 → 性能 → 輪詢率。改前記下原檔位，測試后在同處恢復。", "デバイス → パフォーマンス → ポーリングレート。テスト前に元の値を控えてください。", "Device → Performance → Polling rate. Record the original value before testing."],
+  "打开 Synapse": ["打開 Synapse", "Synapse を開く", "Open Synapse"],
+  "NVIDIA 低延迟模式": ["NVIDIA 低延遲模式", "NVIDIA 低遅延モード", "NVIDIA Low Latency Mode"],
+  "NVIDIA App 图形页或控制面板的程序设置。对照关、开、超高。": ["NVIDIA App 圖形頁或控制面板的程序設置。對照關、開、超高。", "NVIDIA App のグラフィックスまたはコントロールパネルのプログラム設定で、オフ・オン・ウルトラを比較。", "Use NVIDIA App Graphics or Control Panel Program Settings. Compare Off, On and Ultra."],
+  "NVIDIA 驱动设置": ["NVIDIA 驅動設置", "NVIDIA ドライバー設定", "NVIDIA driver settings"],
+  "未找到安装位置": ["未找到安裝位置", "インストール先が見つかりません", "Installation not found"],
+  "查看占用": ["查看占用", "容量を確認", "Check storage"],
+  "云顶之弈 TFT": ["云頂之弈 TFT", "チームファイト タクティクス", "Teamfight Tactics"],
+  "查看路径与文件大小。客户端更新可能重新下载。": ["查看路徑與文件大小。客戶端更新可能重新下載。", "場所と容量を確認。更新で再ダウンロードされる場合があります。", "Show path and size. Updates may re-download files."],
+  "查看路径与文件大小。移除可能影响海斗或其它助手。": ["查看路徑與文件大小。移除可能影響海斗或其它助手。", "場所と容量を確認。削除するとアシスタントに影響する場合があります。", "Show path and size. Removal can affect companion features."],
+  "国服 Cross 目录": ["國服 Cross 目錄", "中国版 Cross フォルダー", "China client Cross folder"],
+  "定位文件夹，不删除文件": ["定位文件夾，不刪除文件", "フォルダーの場所を開く", "Open folder for inspection"],
+  "RTSS 监控显示": ["RTSS 監控顯示", "RTSS の画面表示", "RTSS on-screen display"],
+  "显示中": ["顯示中", "表示中", "Visible"],
+  "已隐藏": ["已隱藏", "非表示", "Hidden"],
+  "全局生效，影响所有被 RTSS 挂钩的程序": ["全局生效，影響所有被 RTSS 掛鉤的程序", "RTSS が監視するすべてのアプリに適用", "Applies globally to all apps monitored by RTSS"],
+  "RTSS 正在运行，但无法读取显隐接口": ["RTSS 正在運行，但無法讀取顯隱接口", "RTSS は起動中ですが表示状態は取得できません", "RTSS running. Visibility status unavailable."],
+  "RTSS 未运行": ["RTSS 未運行", "RTSS は停止中", "RTSS is stopped"],
+  "NVIDIA 覆盖面板": ["NVIDIA 覆蓋面板", "NVIDIA オーバーレイ", "NVIDIA overlay panel"],
+  "打开或收起面板；停用整个覆盖层请用 NVIDIA App": ["打開或收起面板；停用整個覆蓋層請用 NVIDIA App", "パネルを開閉。全体の切り替えは NVIDIA App で行います。", "Open or hide the panel. Use NVIDIA App for the main toggle."],
+  "NVIDIA 性能统计": ["NVIDIA 性能統計", "NVIDIA パフォーマンス統計", "NVIDIA performance stats"],
+  "切换统计浮窗，再按一次恢复；不影响滤镜": ["切換統計浮窗，再按一次恢復；不影響濾鏡", "フィルターを維持したまま統計表示を切り替え", "Toggle stats without changing filters"],
+  "NVIDIA 游戏滤镜": ["NVIDIA 游戲濾鏡", "NVIDIA ゲームフィルター", "NVIDIA game filters"],
+  "在受支持的游戏内打开滤镜面板，Esc 返回": ["在受支持的游戲內打開濾鏡面板，Esc 返回", "対応ゲームでフィルターを開く。Esc で戻る。", "Open filters in a supported game. Press Esc to return."],
+  "覆盖层总开关与驱动低延迟模式": ["覆蓋層總開關與驅動低延遲模式", "オーバーレイ全体切り替えと低遅延モード", "Overlay master switch and driver low latency"],
+  "运行中": ["運行中", "実行中", "Running"],
+  "未运行": ["未運行", "停止中", "Stopped"],
+  "可按应用设置 OSD": ["可按應用設置 OSD", "アプリごとに OSD を設定", "Configure OSD per app"],
+  "RTSS 程序设置": ["RTSS 程序設置", "RTSS 設定", "RTSS settings"],
+  "Windows 游戏捕获设置": ["Windows 游戲捕獲設置", "Windows ゲームキャプチャ設定", "Windows game capture settings"],
+  "系统设置 → 游戏 → 捕获，核对总开关": ["系統設置 → 游戲 → 捕獲，核對總開關", "Windows 設定 → ゲーム → キャプチャ", "Windows Settings → Gaming → Captures"],
+  "未发现常用目录，可在资源预读页手选": ["未發現常用目錄，可在資源預讀頁手選", "標準の場所にありません。先読みページで指定できます。", "No common install folder found. Browse on the preload page."],
+  "请先选择游戏目录": ["請先選擇游戲目錄", "先にゲームフォルダーを選択", "Select the game directory first"],
+  "等待游戏对局启动": ["等待游戲對局啟動", "試合開始待ち", "Waiting for a match"]
+};
+
+const HELP_TEXT = {
+  automatic: ["检测到对局程序（League of Legends.exe）启动后，自动把所选地图和资源读进 Windows 文件缓存。\n加载和首次团战时少读磁盘，卡顿更少。只读取文件，不修改游戏。\n需要本工具在后台或托盘运行。",
+    "When the match program (League of Legends.exe) starts, the selected maps and resources are read into the Windows file cache.\nLoading and the first team fights hit the disk less. Files are only read, never modified.\nThis app must be running, in the tray is fine.",
+    "試合のプログラム（League of Legends.exe）の起動を検知すると、選択したマップとリソースを Windows のファイルキャッシュに読み込みます。\nロード中や最初の集団戦でのディスク読み込みが減ります。ファイルは読み取るだけです。\nこのアプリがトレイで動いている必要があります。"],
+  guard: ["预读时持续检查可用内存，低于 1 GiB 或总量的 10% 时立即停止，避免把游戏挤到虚拟内存。\n已读入的缓存由 Windows 按需回收，不需要手动清理。建议保持开启。",
+    "Free memory is checked while preloading. Below 1 GiB or 10% of total it stops at once so the game is not pushed into the page file.\nWindows reclaims the cache by itself. Keep this on.",
+    "先読み中は空きメモリを監視し、1 GiB または全体の 10% を下回るとすぐに停止します。\nキャッシュは Windows が自動で解放します。オンのままを推奨します。"],
+  heroes: ["从本局日志读出双方英雄，额外预读他们的模型、技能特效和语音资源包。\n减少第一次放技能、第一次看到某个皮肤时的卡顿。日志写得晚时可能只识别到部分英雄。",
+    "Reads both teams' champions from the match log and preloads their models, ability effects and voice packs.\nReduces hitches the first time an ability or skin appears. If the log is written late, only some champions may be found.",
+    "試合ログから両チームのチャンピオンを読み取り、モデル・スキルエフェクト・ボイスを先読みします。\n初めてスキルやスキンが表示される時のカクつきを減らします。ログが遅いと一部のみ検出されることがあります。"],
+  shared: ["多张地图共用的界面、通用特效等资源包。体积不大但几乎每局都会用到，建议开启。",
+    "UI and common effect packs shared by all maps. Small, but used in nearly every match. Keep this on.",
+    "全マップ共通の UI とエフェクト。容量は小さく、ほぼ毎試合使われます。オンを推奨します。"],
+  shaders: ["预读着色器资源包与 DX11 着色器缓存，减少特效第一次出现时的编译卡顿。\n会多读一些数据；内存小于 16 GB 时可以关闭。",
+    "Preloads shader packs and the DX11 shader cache to reduce compile hitches when an effect first appears.\nReads more data; turn off on PCs with less than 16 GB of memory.",
+    "シェーダーと DX11 キャッシュを先読みし、エフェクト初回表示時のカクつきを減らします。\n読み込み量が増えるため、メモリ 16 GB 未満ならオフでも構いません。"],
+  map: ["只预读你常玩的地图。两张都选时读取量约为单张的两倍，也会占用更多内存缓存。",
+    "Preload only the maps you play. Selecting both reads about twice as much and uses more cache memory.",
+    "よく遊ぶマップだけを先読みします。両方を選ぶと読み込み量とキャッシュ使用量がおよそ 2 倍になります。"],
+  inspect: ["按当前的地图和选项列出要预读的资源包，逐个确认文件存在且可以读取。只读文件开头，不做真正的预读。",
+    "Lists the packs for the current maps and options and checks each one exists and is readable. Only the first bytes are read.",
+    "現在の設定で先読みするパックを一覧にし、存在と読み取りを確認します。先頭のみを読み、先読みはしません。"],
+  browse: ["手动选择游戏目录，也就是包含 League of Legends.exe 的 Game 文件夹。",
+    "Choose the game folder by hand: the Game folder that contains League of Legends.exe.",
+    "ゲームフォルダー（League of Legends.exe がある Game フォルダー）を手動で選びます。"],
+  autoSearch: ["搜索常用盘符的安装目录和 Windows 登记的游戏位置。已经有效的选择不会被替换。",
+    "Searches common drives and the locations registered in Windows. A valid selection is kept.",
+    "よく使うドライブと Windows に登録された場所を検索します。有効な選択は変更しません。"],
+  bind: ["进入对局后，识别负责提交画面的游戏线程，把它固定到下方选中的核心，避免被调度到能效核或与其他线程抢占。\n关闭开关或游戏退出时恢复线程原来的设置。只调用 Windows 线程接口，不读写游戏内存。",
+    "In a match, finds the game thread that presents frames and pins it to the core selected below, so it is not moved to efficiency cores or crowded out.\nThe original setting is restored when you turn this off or the game exits. Uses only Windows thread APIs, never game memory.",
+    "試合中、フレームを提出するゲームスレッドを見つけ、下で選んだコアに固定します。効率コアへの移動や競合を防ぎます。\nオフにするかゲーム終了時に元に戻します。Windows のスレッド API のみを使い、ゲームのメモリには触れません。"],
+  boost: ["绑定成功后，把出帧线程的优先级设为「高于正常」，不使用实时优先级。\n后台程序多时可减少出帧线程被抢占。只在自动绑定开启并识别成功后生效。",
+    "After pinning, the frame thread runs at Above Normal priority (never Realtime).\nHelps when many background apps compete for the CPU. Applies only after automatic pinning succeeds.",
+    "固定後、フレームスレッドの優先度を「通常以上」にします（リアルタイムは使いません）。\n自動固定が成功した時のみ有効です。"],
+  recal: ["在对局中重新识别出帧线程。改过分辨率、切换过窗口模式，或状态显示异常时使用。\n需要已开启自动绑定且游戏正在对局中。",
+    "Finds the frame thread again during a match. Use it after changing resolution or window mode, or if the status looks wrong.\nNeeds automatic pinning on and a match running.",
+    "試合中にフレームスレッドを再検出します。解像度やウィンドウモードを変えた時に使います。\n自動固定がオンで試合中である必要があります。"],
+  recommend: ["按 CPU 拓扑重新推荐：优先性能核，使用物理核的第一个线程，避开系统常用的 CPU 0。",
+    "Picks the recommended core from the CPU layout: a performance core, the first thread of a physical core, never CPU 0.",
+    "CPU 構成から推奨コアを選び直します。性能コアの最初のスレッドを使い、CPU 0 は避けます。"],
+  probe: ["在每个候选核心上运行同一段短计算任务（每核 144 次），比较 P95 耗时，约需十几秒。\n只给出建议，点「采用」才更换目标核心。结果反映本工具的计算任务，不等于游戏帧率。",
+    "Runs the same short task 144 times on each candidate core and compares the P95 time. Takes about 15 seconds.\nIt only suggests a core; press Adopt to change the target. It measures this app's task, not game FPS.",
+    "各候補コアで同じ短い処理を 144 回実行し P95 を比較します（約 15 秒）。\n提案のみで、「採用」を押すまで目標は変わりません。ゲームの FPS ではありません。"],
+  fso: ["相当于在游戏程序的「属性 → 兼容性」里勾选「禁用全屏优化」。\n部分电脑上可以减少独占全屏的输入延迟或切屏黑屏；新版 Windows 上收益因机器而异。\n保留原有的 DPI 等兼容性标记，可随时还原。",
+    "Same as ticking Disable fullscreen optimizations under the game's Properties → Compatibility.\nOn some PCs it lowers input lag or fixes black screens when switching; on recent Windows the gain varies.\nOther flags such as DPI are kept. Can be restored at any time.",
+    "ゲームのプロパティ → 互換性の「全画面表示の最適化を無効にする」と同じです。\n入力遅延や切り替え時の暗転が減る場合がありますが、効果は PC によって異なります。\nDPI など他のフラグは保持され、いつでも元に戻せます。"],
+  windowed: ["Windows 11 的「窗口化游戏优化」：让 DX11 的窗口 / 无边框模式使用翻转呈现，降低延迟，并支持自动 HDR 和可变刷新率。\n只为所选客户端单独开启，不改系统全局开关。下次启动游戏生效。",
+    "Windows 11 Optimizations for windowed games: DX11 windowed and borderless modes use flip presentation for lower latency, Auto HDR and VRR.\nTurned on for the selected client only, not system-wide. Applies the next time the game starts.",
+    "Windows 11 の「ウィンドウ ゲームの最適化」。DX11 のウィンドウ／ボーダーレスでフリップ表示を使い、遅延を減らして自動 HDR と VRR に対応します。\n選択したクライアントのみに適用し、次回起動時に有効になります。"],
+  gpu: ["在 Windows「图形设置」里为游戏指定高性能显卡。\n双显卡笔记本可避免游戏跑在核显上；台式机通常没有影响。下次启动游戏生效。",
+    "Sets the game to the high-performance GPU in Windows Graphics settings.\nOn laptops with two GPUs it keeps the game off the integrated GPU; desktops are usually unaffected. Applies on next launch.",
+    "Windows のグラフィックス設定でゲームに高パフォーマンス GPU を指定します。\n2 つの GPU を持つノート PC で内蔵 GPU の使用を防ぎます。次回起動時に有効です。"],
+  dvr: ["Windows 游戏栏的「后台录制」会持续编码画面，占用一些 GPU 和硬盘资源。\n不用 Xbox Game Bar 回放时建议关闭。不影响 NVIDIA 即时回放，作用于当前用户的所有游戏。",
+    "Game Bar background recording keeps encoding the screen and uses some GPU and disk.\nTurn it off if you do not use Xbox Game Bar replays. NVIDIA Instant Replay is unaffected. Applies to all games of this Windows user.",
+    "Game Bar のバックグラウンド録画は常に画面をエンコードし、GPU とディスクを使います。\n使わない場合はオフを推奨します。NVIDIA のインスタントリプレイには影響しません。"],
+  restoreAll: ["把本工具改过的 Windows 设置恢复成第一次修改前的值。\n如果某项之后被其他程序或你手动改过，会跳过并提示，不会覆盖。",
+    "Restores the Windows settings this app changed to the values before its first change.\nItems changed later by you or another app are skipped and reported, never overwritten.",
+    "このアプリが変更した Windows 設定を最初の変更前の値に戻します。\n後から他のアプリや手動で変更された項目はスキップします。"],
+  oemPower: ["笔记本的风扇、CPU / GPU 功耗档位由厂商控制中心管理，多数笔记本上 Windows 电源计划不起作用。\n玩游戏时建议接电源，并在厂商工具里选「性能」或「狂暴」模式。",
+    "On laptops, fan and CPU/GPU power modes are managed by the maker's control center; Windows power plans rarely apply.\nPlug in and pick the Performance or Turbo mode in that tool when gaming.",
+    "ノート PC のファンや電力モードはメーカーのツールで管理され、Windows の電源プランはほとんど効きません。\nゲーム中は電源に接続し、メーカーツールで「パフォーマンス」モードを選んでください。"],
+  powerBalanced: ["切换到 Windows 自带的「平衡」电源计划，兼顾功耗和性能。", "Switch to the built-in Balanced power plan.", "Windows 標準の「バランス」プランに切り替えます。"],
+  powerHigh: ["切换到「高性能」计划。CPU 保持较高频率，温度和耗电会增加。", "Switch to High performance. The CPU stays at higher clocks, with more heat and power.", "「高パフォーマンス」に切り替えます。発熱と消費電力が増えます。"],
+  powerUndo: ["恢复本工具第一次切换前的电源计划。", "Return to the plan that was active before this app first switched it.", "このアプリが最初に切り替える前のプランに戻します。"],
+  powerPage: ["打开控制面板的电源选项，查看全部电源计划。", "Open Power Options in Control Panel.", "コントロールパネルの電源オプションを開きます。"],
+  powerModePage: ["打开 Windows 设置的「电源」页面，查看当前供电下的电源模式。", "Open the Power page in Windows Settings.", "Windows 設定の電源ページを開きます。"],
+  storageCross: ["Cross 是 WeGame 的英雄联盟助手组件（海斗、录制等），其中包含反作弊相关文件。\n本工具只显示占用并打开位置，不会删除。不用这些功能时推荐手动清理；客户端更新可能重新下载。",
+    "Cross is WeGame's League companion (match assistant, recording). It contains anti-cheat files.\nThis app only shows its size and opens the folder. If you do not use those features, clearing it by hand is recommended; updates may download it again.",
+    "Cross は WeGame の LoL アシスタント（録画など）で、アンチチート関連ファイルを含みます。\nこのアプリは容量表示と場所を開くだけで削除しません。"],
+  storageTft: ["云顶之弈的独立资源。只显示占用和位置；手动删除会导致云顶无法启动，客户端更新可能重新下载。",
+    "Teamfight Tactics resources. Shows size and location only; deleting them breaks TFT and updates may download them again.",
+    "TFT のリソースです。容量と場所の表示のみ。削除すると TFT が起動しなくなります。"],
+  scan: ["重新检查正在运行的录屏、监控和覆盖层工具（如 RTSS、NVIDIA、Discord、OBS）。\n只看进程和可见窗口，不采集窗口标题或游戏内容。",
+    "Checks again for recording, monitoring and overlay tools such as RTSS, NVIDIA, Discord and OBS.\nOnly processes and visible windows are inspected; no titles or game content.",
+    "録画・モニター・オーバーレイ系ツール（RTSS、NVIDIA、Discord、OBS など）を再確認します。\nプロセスと表示ウィンドウのみを確認します。"],
+  osd: ["RivaTuner 的屏幕显示（帧率、温度等）。这里切换的是全局开关，影响所有被 RTSS 挂钩的程序。\nRTSS 重启后以它自己的设置为准。",
+    "RivaTuner's on-screen display (FPS, temperatures). This is the global switch for every app RTSS hooks.\nAfter RTSS restarts, its own setting applies.",
+    "RivaTuner の画面表示（FPS や温度）。RTSS が監視する全アプリに適用される全体スイッチです。"],
+  nvOpen: ["等同按下 Alt+Z，打开或收起 NVIDIA 覆盖面板。要彻底关闭覆盖层，请在 NVIDIA App 设置里关掉「NVIDIA 覆盖」。",
+    "Same as pressing Alt+Z: opens or hides the NVIDIA overlay. To turn the overlay off entirely, use NVIDIA App settings.",
+    "Alt+Z と同じです。オーバーレイ全体のオフは NVIDIA App の設定で行います。"],
+  nvStats: ["等同按下 Alt+R，显示或隐藏 NVIDIA 性能统计浮窗（帧率、延迟、GPU 占用）。再按一次恢复。",
+    "Same as pressing Alt+R: shows or hides NVIDIA performance stats (FPS, latency, GPU load). Press again to restore.",
+    "Alt+R と同じです。NVIDIA のパフォーマンス統計を表示／非表示にします。"],
+  nvFilters: ["等同按下 Alt+F3，在支持的游戏里打开 NVIDIA 滤镜面板，按 Esc 返回。",
+    "Same as pressing Alt+F3: opens NVIDIA game filters in supported games. Press Esc to return.",
+    "Alt+F3 と同じです。対応ゲームでフィルターを開き、Esc で戻ります。"],
+  nvApp: ["打开 NVIDIA App（没有时打开 NVIDIA 控制面板），可以按游戏调整覆盖层、低延迟模式、最高帧率和电源管理模式。",
+    "Opens NVIDIA App (or the NVIDIA Control Panel) to set the overlay, low latency mode, max frame rate and power management per game.",
+    "NVIDIA App（なければコントロールパネル）を開き、ゲームごとの設定を変更します。"],
+  afterburner: ["打开 MSI Afterburner，调整监控项目和屏幕显示内容。", "Opens MSI Afterburner to choose what is monitored and shown.", "MSI Afterburner を開きます。"],
+  rtss: ["打开 RTSS，可以按程序单独设置屏幕显示。", "Opens RTSS to set the on-screen display per application.", "RTSS を開き、アプリごとに表示を設定します。"],
+  cross: ["打开 WeGame Cross 所在文件夹，只是定位，不会删除任何文件。", "Opens the WeGame Cross folder. Nothing is deleted.", "WeGame Cross のフォルダーを開きます。何も削除しません。"],
+  capture: ["打开 Windows 设置 → 游戏 → 捕获，核对录制和后台录制开关。", "Opens Windows Settings → Gaming → Captures.", "Windows 設定 → ゲーム → キャプチャを開きます。"],
+  graphicsPreset: ["一次开启「禁用全屏优化」「窗口化游戏优化」「高性能 GPU」三项，只作用于当前客户端的游戏程序。\n每项都先备份原值，点「还原」即可恢复；对局进行中不会写入。",
+    "Turns on Disable fullscreen optimizations, Optimizations for windowed games and High-performance GPU for the current client's game only.\nEach original value is saved first and can be restored. Nothing is written while a match runs.",
+    "「全画面最適化を無効」「ウィンドウ ゲームの最適化」「高パフォーマンス GPU」を現在のクライアントにまとめて適用します。\n元の値を保存し、いつでも元に戻せます。"],
+  driverConfig: ["选择要查看和修改的客户端。NVIDIA 驱动按游戏程序匹配配置；国服和国际服被识别为同一个配置时，改动会同时影响两端。",
+    "Choose the client to view. The NVIDIA driver matches profiles by game program; if both clients share one profile, changes affect both.",
+    "表示するクライアントを選びます。両方が同じドライバープロファイルの場合、変更は両方に影響します。"],
+  fps: ["在 NVIDIA 驱动里限制最高帧率，通常比游戏内锁帧更平稳。\n建议设为略低于你能稳定跑到的帧率（本机对照值 240），测试时把游戏内帧率设为不限制。",
+    "Caps the frame rate in the NVIDIA driver, usually smoother than the in-game cap.\nSet it a little below the rate you hold steadily (240 on this PC) and leave the in-game cap Uncapped.",
+    "NVIDIA ドライバーで最大フレームレートを制限します。ゲーム内の上限より安定しやすいです。\n安定して出せる値より少し低く設定し、ゲーム内は上限なしにします。"],
+  fpsTarget: ["只把目标帧率记在本工具里，不改驱动。", "Saves the target in this app only. The driver is not changed.", "目標値をこのアプリに保存するだけで、ドライバーは変更しません。"],
+  fpsApply: ["写入 NVIDIA 驱动。只有驱动为该客户端单独建了配置时才可用，避免误改另一个客户端。",
+    "Writes the limit to the NVIDIA driver. Available only when the driver has a separate profile for this client.",
+    "NVIDIA ドライバーに書き込みます。このクライアント専用のプロファイルがある場合のみ使えます。"],
+  fpsUndo: ["恢复本工具第一次修改前的驱动帧率设置。", "Restores the driver value from before this app's first change.", "最初の変更前のドライバー設定に戻します。"],
+  latency: ["NVIDIA 低延迟模式。关闭：由游戏决定预渲染帧数；开启：最多预渲染 1 帧；超高：即时提交帧，延迟最低。\nGPU 占满时降低输入延迟最明显，CPU 瓶颈时作用较小。",
+    "NVIDIA Low Latency Mode. Off: the game decides the queue; On: at most one queued frame; Ultra: frames are submitted just in time.\nHelps most when the GPU is fully loaded, less when the CPU is the bottleneck.",
+    "NVIDIA 低遅延モード。オフ：ゲーム任せ、オン：先行フレーム 1、ウルトラ：ジャストインタイムで提出します。\nGPU 使用率が高い時に最も効果があります。"],
+  officialLatency: ["直接读写 NVIDIA App 当前打开的「英雄联盟」程序设置页。先在 NVIDIA App 里打开该页面，再回来操作。",
+    "Reads and changes the League page currently open in NVIDIA App. Open that page in NVIDIA App first.",
+    "NVIDIA App で開いている League のページを直接読み書きします。先にそのページを開いてください。"],
+  battery: ["笔记本用电池时，NVIDIA 会把游戏帧率限制在较低的目标（通常 30–60 FPS）来省电。\n插电玩游戏没有影响；用电池玩 LOL 时建议关闭，否则帧率会被锁住。台式机没有此项。",
+    "On battery, NVIDIA limits games to a low target (often 30–60 FPS) to save power.\nNo effect when plugged in; turn it off if you play on battery. Desktops do not have this option.",
+    "バッテリー駆動時、NVIDIA はフレームレートを低い目標（多くは 30〜60 FPS）に制限します。\n電源接続時は影響ありません。デスクトップにはありません。"],
+  nvBattery: ["打开 NVIDIA App 的「图形 → 全局设置」，在那里查看 Battery Boost。", "Opens Graphics → Global settings in NVIDIA App.", "NVIDIA App のグラフィックス → グローバル設定を開きます。"],
+  polling: ["移动鼠标约 6 秒，统计 Windows 实际收到的鼠标报告次数。\n用来确认驱动里设置的 1000 / 2000 / 4000 Hz 是否真的生效。结果受移动速度和 USB 接口影响，以厂商软件为准。",
+    "Move the mouse for about 6 seconds to count the reports Windows receives.\nUse it to confirm the 1000 / 2000 / 4000 Hz set in the driver is active. Speed and USB port affect the result; the vendor tool is authoritative.",
+    "約 6 秒マウスを動かし、Windows が受け取るレポート数を数えます。\nドライバーで設定した 1000 / 2000 / 4000 Hz が有効か確認できます。"],
+  startup: ["登录 Windows 后自动在托盘启动，进入对局时自动预读和绑核就能直接工作。\n使用当前用户的计划任务；关闭开关会删除该任务。",
+    "Starts in the tray when you sign in to Windows, so automatic preloading and pinning work in every match.\nUses a scheduled task for this user; turning it off removes the task.",
+    "Windows サインイン時にトレイで起動し、自動先読みとコア固定が常に動くようにします。\nオフにするとタスクを削除します。"],
+  startMin: ["启动时不弹出主窗口，直接进入托盘。双击托盘图标打开。", "Starts in the tray without opening the window. Double-click the tray icon to open it.", "ウィンドウを開かずトレイで起動します。"],
+  close: ["选「最小化到托盘」时，点右上角 × 只隐藏窗口，后台监测继续。\n彻底退出请用托盘菜单或「设置 → 退出程序」。",
+    "With Minimize to tray, the × button only hides the window and monitoring continues.\nTo quit, use the tray menu or Settings → Exit.",
+    "「トレイに最小化」では × でウィンドウを隠すだけで監視は続きます。\n終了はトレイメニューか設定から行います。"],
+  zoom: ["整体放大或缩小界面文字和控件。高分屏或觉得字小时可调大。", "Scales text and controls. Increase it on high-resolution screens.", "文字とコントロールを拡大・縮小します。"],
+  update: ["从 GitHub 发布页下载新版本，校验 SHA-256 通过后，在重启时替换程序文件，配置保留。",
+    "Downloads the new version from GitHub, verifies its SHA-256, and replaces the program files on restart. Settings are kept.",
+    "GitHub から新バージョンをダウンロードし、SHA-256 を確認して再起動時に置き換えます。設定は保持されます。"],
+  autoUpdate: ["启动时检查 GitHub 发布页，最多每 20 小时一次。发现新版本只在这里和侧栏提示，下载和安装都需要你确认。",
+    "Checks GitHub releases at startup, at most every 20 hours. New versions are only announced here and in the sidebar; you confirm the download and install.",
+    "起動時に GitHub を確認します（最大 20 時間に 1 回）。新しいバージョンは通知のみで、更新は確認後に行います。"],
+  diag: ["把版本、Windows 版本、CPU、显卡、客户端路径和自检结果复制到剪贴板。不包含账号或个人信息。",
+    "Copies the version, Windows build, CPU, GPU, client paths and self-check result to the clipboard. No account or personal data.",
+    "バージョン、Windows、CPU、GPU、クライアントの場所、自己診断結果をコピーします。アカウント情報は含みません。"],
+  selfCheck: ["重新检测游戏目录、鼠标品牌和 NVIDIA 设置入口。换了外设或重装客户端后使用。",
+    "Detects the game folder, mouse brand and NVIDIA settings again. Use it after changing hardware or reinstalling the client.",
+    "ゲームフォルダー、マウス、NVIDIA 設定を再検出します。"],
+  clientScan: ["重新搜索国服和国际服的安装位置。", "Searches again for the China and global clients.", "中国版とグローバル版の場所を再検索します。"],
+};
+const HELP = {};
+for (const [key, [zh, en, ja]] of Object.entries(HELP_TEXT)) { HELP[key] = zh; translations[zh] = [null, ja, en]; }
+for (const [zh, en, ja] of [
+  ["预读、出帧线程和最近对局的状态", "Preload, frame thread and recent match status", "先読み、フレームスレッド、最近の試合の状態"],
+  ["进局前把地图和英雄资源读进内存缓存，减少加载与首次团战的卡顿", "Reads maps and champions into the memory cache before the match to cut loading and first-fight hitches", "試合前にマップとチャンピオンをキャッシュに読み込み、ロードと最初の集団戦のカクつきを減らします"],
+  ["把负责出帧的游戏线程固定到一个性能核；选核只设定目标，开启自动绑定后才生效", "Pins the game's frame thread to one performance core. Choosing a core only sets the target until automatic pinning is on.", "フレームを出すゲームスレッドを性能コアに固定します。自動固定をオンにするまでは目標の設定のみです。"],
+  ["Windows 图形、兼容性与电源设置，每项都记录原值、可以还原", "Windows graphics, compatibility and power settings. Every change can be restored.", "Windows のグラフィックス・互換性・電源設定。すべて元に戻せます。"],
+  ["检测录屏、监控与覆盖层工具，快速切换 RTSS 和 NVIDIA 覆盖层", "Find recording, monitoring and overlay tools; toggle RTSS and the NVIDIA overlay", "録画・モニター・オーバーレイ系ツールの確認と切り替え"],
+  ["显示器参数与最近几局的帧时间摘要", "Display mode and frame-time summaries of recent matches", "ディスプレイ設定と最近の試合のフレーム時間"],
+  ["语言、外观、启动方式与更新", "Language, appearance, startup and updates", "言語、外観、起動、更新"],
+  ["按本机支持的项目批量应用，所有改动都可以还原", "Apply what this PC supports in one step; everything can be restored", "この PC が対応する項目をまとめて適用。すべて元に戻せます"],
+  ["NVIDIA 驱动设置、覆盖层快捷操作与鼠标", "NVIDIA driver settings, overlay shortcuts and mouse", "NVIDIA ドライバー設定、オーバーレイ、マウス"],
+  ["进入加载界面时自动预读，不用手动点", "Preloads automatically on the loading screen", "ロード画面で自動的に先読み"],
+  ["进局后把出帧线程固定到所选核心", "Pins the frame thread to the chosen core in matches", "試合中、フレームスレッドを選択コアに固定"],
+  ["绑定成功后把出帧线程提高一档", "Raises the frame thread one level after pinning", "固定後にフレームスレッドの優先度を一段上げる"],
+  ["内存不足时自动停止预读", "Stops preloading when memory runs low", "メモリ不足時に先読みを停止"],
+  ["从对局日志识别双方英雄，补读他们的模型、技能特效和语音", "Finds both teams' champions in the log and preloads their models, effects and voice", "ログから両チームのチャンピオンを検出し、モデル・エフェクト・ボイスを先読み"],
+  ["各地图共用的界面与特效资源，几乎每局都会用到，建议开启", "UI and effect packs shared by all maps, used almost every match. Recommended.", "全マップ共通の UI とエフェクト。推奨。"],
+  ["减少特效第一次出现时的卡顿；内存小于 16 GB 时可以关闭", "Fewer hitches when effects first appear; turn off with less than 16 GB of memory", "エフェクト初回表示のカクつきを軽減。16 GB 未満ならオフでも可"],
+  ["检测到对局程序启动后自动开始；本工具在托盘运行即可", "Starts when the match program launches; this app can stay in the tray", "試合の起動を検知して開始。トレイ常駐で動作します"],
+  ["可用内存低于 1 GiB 或总量的 10% 时停止预读", "Stops when free memory drops below 1 GiB or 10% of total", "空きメモリが 1 GiB または全体の 10% 未満で停止"],
+  ["总开关。进局识别成功后才绑定，关闭开关或退出游戏时恢复原设置", "Master switch. Pins only after the thread is found; restores the original setting when turned off or the game exits.", "全体スイッチ。検出後に固定し、オフやゲーム終了時に元に戻します。"],
+  ["设为「高于正常」，不用实时优先级；只在绑定成功后生效", "Sets Above Normal, never Realtime; only after pinning succeeds", "「通常以上」に設定（リアルタイムは不使用）。固定成功後のみ"],
+  ["只预读常玩的地图；两张都选会占用更多内存缓存。", "Preload only the maps you play; both use more cache memory.", "よく遊ぶマップのみ。両方だとキャッシュ使用量が増えます。"],
+  ["只对所选客户端的游戏程序生效，写入当前 Windows 用户的设置。首次修改前自动备份原值，下次启动游戏时生效。", "Applies to the selected client's game only, in the current Windows user's settings. Original values are saved before the first change; takes effect on next launch.", "選択したクライアントのみ、現在のユーザー設定に書き込みます。元の値を保存し、次回起動時に有効になります。"],
+  ["电源与性能", "Power and performance", "電源とパフォーマンス"],
+  ["笔记本厂商性能模式", "Laptop maker performance mode", "メーカーのパフォーマンスモード"],
+  ["打开厂商控制面板", "Open maker control center", "メーカーツールを開く"],
+  ["还原计划", "Restore plan", "プランを戻す"],
+  ["控制面板", "Control Panel", "コントロールパネル"],
+  ["Windows 电源模式", "Windows power mode", "Windows 電源モード"],
+  ["这里切换的是控制面板里的电源计划。Windows 设置中的「电源模式」和 NVIDIA 驱动的电源管理是另外两项独立设置。", "This switches the Control Panel power plan. The Windows power mode and NVIDIA power management are separate settings.", "ここではコントロールパネルの電源プランを切り替えます。Windows の電源モードと NVIDIA の電源管理は別の設定です。"],
+  ["客户端存储", "Client storage", "クライアントの容量"],
+  ["恢复本工具记录的 Windows 原值；被其他程序改过的项会跳过，保留现状。", "Restores saved Windows values; items changed by other apps are skipped.", "保存した値に戻します。他のアプリが変更した項目はスキップします。"],
+  ["原值备份在 HKCU\\Software\\LoLOptimize\\Restore。退出本工具不会撤销这些设置，需要恢复时在这里还原。", "Backups are in HKCU\\Software\\LoLOptimize\\Restore. Exiting this app does not undo changes; restore them here.", "バックアップは HKCU\\Software\\LoLOptimize\\Restore にあります。終了しても元に戻らないため、ここで復元してください。"],
+  ["运行中的工具", "Running tools", "実行中のツール"],
+  ["检测到的覆盖层与监控工具", "Detected overlay and monitoring tools", "検出したオーバーレイ・モニターツール"],
+  ["进程在运行不代表正在游戏里叠加画面。快捷键和 RTSS 显示开关即时生效，这些软件重启后以它们自己的设置为准。", "A running process does not mean it draws over the game. Hotkeys and the RTSS switch apply now; after a restart each tool uses its own settings.", "プロセスがあってもゲームに重ねて表示しているとは限りません。"],
+  ["覆盖面板、性能统计、游戏滤镜", "Overlay, performance stats, game filters", "オーバーレイ、統計、フィルター"],
+  ["国服 Cross、Windows 捕获", "WeGame Cross, Windows capture", "WeGame Cross、Windows キャプチャ"],
+  ["条线索", "clues", "件の手がかり"],
+  ["常规", "General", "一般"],
+  ["切换本工具的界面语言。游戏语言请在客户端里设置。", "Language of this app. Set the game language in the client.", "このアプリの表示言語。ゲームの言語はクライアントで設定します。"],
+  ["启动后最小化到托盘", "Start minimized to tray", "トレイに最小化して起動"],
+  ["打开程序时不弹出窗口，双击托盘图标打开。", "Starts without a window; double-click the tray icon to open.", "ウィンドウなしで起動し、トレイアイコンのダブルクリックで開きます。"],
+  ["关闭按钮", "Close button", "閉じるボタン"],
+  ["缩到托盘时后台监测继续，自动预读与绑核照常工作。", "In the tray, monitoring continues and automatic preloading and pinning keep working.", "トレイでも監視は続き、自動先読みとコア固定は動作します。"],
+  ["跟随系统时随 Windows 的浅色 / 深色设置切换。", "System follows the Windows light or dark setting.", "システムに合わせると Windows のライト／ダーク設定に従います。"],
+  ["界面缩放", "Interface scale", "表示倍率"],
+  ["高分屏上觉得字小可以调大，窗口大小不变。", "Enlarge text on high-resolution screens; the window size stays the same.", "高解像度で文字が小さい時に拡大します。"],
+  ["减弱后只保留必要的淡入淡出，适合远程桌面或低配电脑。", "Reduced keeps only essential fades, good for remote desktop or slower PCs.", "必要なフェードのみ残します。"],
+  ["本机自检", "Self-check", "自己診断"],
+  ["重新自检", "Run again", "再診断"],
+  ["启动时检查 GitHub 发布页。有新版本只提示，下载和安装都需要你确认。", "Checks GitHub releases at startup. New versions are announced; you confirm the download and install.", "起動時に GitHub を確認します。更新は確認後に行います。"],
+  ["数据与支持", "Data and support", "データとサポート"],
+  ["复制诊断信息", "Copy diagnostics", "診断情報をコピー"],
+  ["版本、系统、CPU、显卡和客户端路径。反馈问题时粘贴给开发者。", "Version, system, CPU, GPU and client paths, for bug reports.", "バージョン、システム、CPU、GPU、クライアントの場所。不具合報告用です。"],
+  ["复制", "Copy", "コピー"],
+  ["恢复主题、强调色、缩放、动效和关闭按钮行为，不影响任何优化设置。", "Resets theme, accent, scale, motion and close button. Tuning settings are untouched.", "テーマ、色、倍率、動き、閉じるボタンを初期化します。最適化設定は変わりません。"],
+  ["资源预读 · 出帧线程绑定 · 系统与硬件设置", "Preloading · Frame thread pinning · System and hardware settings", "先読み · スレッド固定 · システムとハードウェア"],
+  ["本工具只读游戏文件、只调整 Windows 和驱动的公开设置。", "Game files are only read; only public Windows and driver settings are changed.", "ゲームファイルは読み取りのみ。Windows とドライバーの公開設定だけを変更します。"],
+  ["结束后台监测并退出，自动预读和自动绑核会停止工作。", "Stops monitoring and quits; automatic preloading and pinning stop.", "監視を停止して終了します。自動先読みとコア固定も止まります。"],
+  ["一次开启下面三项，只作用于当前客户端的游戏程序。每项先备份原值，可随时还原；对局进行中不会写入。", "Turns on the three items below for the current client's game. Original values are saved and can be restored; nothing is written during a match.", "下の 3 項目を現在のクライアントにまとめて適用します。元の値を保存し、試合中は書き込みません。"],
+  ["NVIDIA 建议值", "Suggested NVIDIA values", "NVIDIA の推奨値"],
+  ["前往硬件设备", "Go to Hardware", "ハードウェアへ"],
+  ["本机对照用的参考值，尚未接入一键应用。请在「硬件设备」页或 NVIDIA App 中逐项设置，并在同一场景对比帧时间。", "Reference values for this PC, not applied by one click yet. Set each in Hardware or NVIDIA App and compare frame times in the same scene.", "この PC の参考値で、まだ一括適用はできません。ハードウェアページか NVIDIA App で個別に設定してください。"],
+  ["GPU 占满时降低输入延迟", "Lower input lag when the GPU is fully loaded", "GPU 高負荷時の入力遅延を軽減"],
+  ["略低于稳定帧率，游戏内帧率设为不限制", "A little below your steady FPS; in-game cap Uncapped", "安定 FPS より少し低く、ゲーム内は上限なし"],
+  ["用电池玩游戏时避免帧率被锁", "Avoids a locked frame rate on battery", "バッテリー時の FPS 制限を回避"],
+  ["NVIDIA 显卡", "NVIDIA graphics", "NVIDIA グラフィックス"],
+  ["「应用」会写入显卡驱动，退出本工具后仍然有效；每项都记录首次修改前的值，可随时「还原」。", "Apply writes to the graphics driver and stays after exit. Each first value is saved so you can Restore it.", "「適用」はドライバーに書き込み、終了後も有効です。元の値はいつでも復元できます。"],
+  ["NVIDIA 性能设置", "NVIDIA performance settings", "NVIDIA パフォーマンス設定"],
+  ["最高帧率、低延迟模式、Battery Boost", "Max frame rate, low latency, Battery Boost", "最大フレームレート、低遅延、Battery Boost"],
+  ["目标客户端", "Target client", "対象クライアント"],
+  ["驱动按游戏程序匹配配置。国服和国际服共用一个配置时，改动会同时影响两端。", "The driver matches profiles by game program. If both clients share a profile, changes affect both.", "ドライバーはゲームごとにプロファイルを照合します。共有時は両方に影響します。"],
+  ["驱动最高帧率 · 国服", "Driver FPS limit · China", "ドライバー FPS 上限 · 中国版"],
+  ["驱动最高帧率 · 国际服", "Driver FPS limit · Global", "ドライバー FPS 上限 · グローバル版"],
+  ["NVIDIA App 当前页面 · 低延迟", "NVIDIA App current page · Low latency", "NVIDIA App 現在のページ · 低遅延"],
+  ["本工具没有覆盖的选项（例如电源管理模式）请在官方设置里按游戏调整。", "Use the official settings for options not covered here, such as power management mode.", "ここにない項目（電源管理モードなど）は公式設定で調整します。"],
+  ["NVIDIA 覆盖层快捷操作", "NVIDIA overlay shortcuts", "NVIDIA オーバーレイ操作"],
+  ["鼠标与外设", "Mouse and peripherals", "マウスと周辺機器"],
+  ["鼠标轮询率测量", "Mouse polling rate test", "マウスのポーリングレート測定"],
+  ["移动鼠标约 6 秒，测量 Windows 实际收到的报告率，用来核对驱动里设置的档位是否生效。", "Move the mouse for about 6 seconds to measure the rate Windows receives and check the driver setting.", "約 6 秒動かして実際のレートを測定し、ドライバー設定を確認します。"],
+  ["开始测量", "Start test", "測定開始"],
+  ["按已连接设备识别品牌，并列出本机已安装的厂商工具。轮询率等档位请在厂商工具中修改和恢复。", "Brands come from connected devices; installed vendor tools are listed. Change and restore rates in the vendor tool.", "接続機器からメーカーを識別し、インストール済みのツールを表示します。"],
+  ["鼠标", "Mouse", "マウス"],
+  ["预读计划", "Preload plan", "先読みプラン"], ["修改范围", "Change scope", "範囲を変更"], ["本局英雄", "Match champions", "試合のチャンピオン"],
+  ["着色器缓存", "Shader cache", "シェーダーキャッシュ"], ["进局自动开始", "Start on match", "試合で自動開始"],
+  ["未读取", "Not read", "未取得"],
+]) translations[zh] = [null, ja, en];
+const traditionalChars = {"与": "與", "两": "兩", "个": "個", "为": "為", "义": "義", "乱": "亂", "仅": "僅", "从": "從", "仓": "倉", "优": "優", "会": "會", "传": "傳", "体": "體", "储": "儲", "兰": "蘭", "关": "關", "内": "內", "写": "寫", "决": "決", "况": "況", "准": "準", "减": "減", "几": "幾", "击": "擊", "划": "劃", "刚": "剛", "删": "刪", "别": "別", "务": "務", "动": "動", "区": "區", "单": "單", "厂": "廠", "历": "歷", "压": "壓", "参": "參", "双": "雙", "发": "發", "变": "變", "叠": "疊", "台": "臺", "吗": "嗎", "启": "啟", "员": "員", "响": "響", "唤": "喚", "围": "圍", "国": "國", "图": "圖", "块": "塊", "处": "處", "备": "備", "复": "復", "头": "頭", "夹": "夾", "实": "實", "对": "對", "将": "將", "尝": "嘗", "层": "層", "属": "屬", "峡": "峽", "师": "師", "帧": "幀", "库": "庫", "应": "應", "开": "開", "异": "異", "张": "張", "强": "強", "当": "當", "录": "錄", "径": "徑", "态": "態", "总": "總", "戏": "戲", "户": "戶", "扑": "撲", "执": "執", "护": "護", "报": "報", "拦": "攔", "择": "擇", "挂": "掛", "换": "換", "据": "據", "数": "數", "无": "無", "旧": "舊", "时": "時", "显": "顯", "暂": "暫", "机": "機", "权": "權", "条": "條", "来": "來", "极": "極", "构": "構", "标": "標", "样": "樣", "档": "檔", "检": "檢", "没": "沒", "浅": "淺", "测": "測", "浏": "瀏", "温": "溫", "滤": "濾", "点": "點", "热": "熱", "状": "狀", "独": "獨", "现": "現", "电": "電", "画": "畫", "监": "監", "盖": "蓋", "盘": "盤", "着": "著", "确": "確", "稳": "穩", "笔": "筆", "简": "簡", "类": "類", "紧": "緊", "红": "紅", "约": "約", "级": "級", "纹": "紋", "线": "線", "练": "練", "组": "組", "细": "細", "经": "經", "绑": "綁", "结": "結", "给": "給", "绝": "絕", "统": "統", "继": "繼", "绪": "緒", "续": "續", "缓": "緩", "编": "編", "缩": "縮", "罗": "羅", "联": "聯", "脑": "腦", "腾": "騰", "节": "節", "荐": "薦", "获": "獲", "蓝": "藍", "补": "補", "装": "裝", "见": "見", "观": "觀", "览": "覽", "计": "計", "认": "認", "议": "議", "讯": "訊", "记": "記", "许": "許", "设": "設", "访": "訪", "证": "證", "识": "識", "译": "譯", "试": "試", "话": "話", "询": "詢", "该": "該", "语": "語", "误": "誤", "说": "說", "请": "請", "读": "讀", "调": "調", "败": "敗", "资": "資", "跃": "躍", "转": "轉", "轮": "輪", "软": "軟", "载": "載", "较": "較", "辑": "輯", "输": "輸", "边": "邊", "过": "過", "运": "運", "还": "還", "这": "這", "进": "進", "连": "連", "迟": "遲", "选": "選", "钩": "鉤", "钮": "鈕", "错": "錯", "键": "鍵", "镜": "鏡", "闭": "閉", "问": "問", "闲": "閑", "间": "間", "际": "際", "随": "隨", "隐": "隱", "页": "頁", "顶": "頂", "项": "項", "顾": "顧", "预": "預", "频": "頻", "题": "題", "饰": "飾", "驱": "驅", "验": "驗"};
+const textSources = new WeakMap();
+const attrSources = new WeakMap();
+const dictionaryKeys = Object.keys(translations).sort((a,b) => b.length - a.length);
+const escapedKeys = dictionaryKeys.map(key => key.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&"));
+const phrasePattern = new RegExp(escapedKeys.join("|"), "g");
+const localizable = /[\u3400-\u9fff]/;
+function localize(source) {
+  const i = ["zh-Hant","ja","en"].indexOf(S.ui.language);
+  if (i < 0 || !localizable.test(source) || /^\s*(?:[A-Z]:\\|\\\\)/i.test(source)) return source;
+  const translated = source.replace(phrasePattern, (phrase) => translations[phrase][i] == null ? phrase : translations[phrase][i]);
+  return i === 0 ? translated.replace(/[\u3400-\u9fff]/g, ch => traditionalChars[ch] || ch) : translated;
+}
+function translateText(node) {
+  const old = textSources.get(node);
+  const source = old && old.output === node.data ? old.source : node.data;
+  const output = localize(source);
+  textSources.set(node,{source,output});
+  if (node.data !== output) node.data = output;
+}
+function translateAttributes(el) {
+  const previous = attrSources.get(el) || {};
+  for (const key of ["data-tip","aria-label","title"]) {
+    const text = el.getAttribute(key);
+    if (text === null) continue;
+    const old = previous[key], source = old && old.output === text ? old.source : text;
+    const output = localize(source);
+    previous[key] = {source,output};
+    if (output !== text) el.setAttribute(key,output);
+  }
+  attrSources.set(el,previous);
+}
+function translateTree(root) {
+  if (root.nodeType === Node.TEXT_NODE) { translateText(root); return; }
+  if (root.nodeType !== Node.ELEMENT_NODE || root.closest("script,style,svg")) return;
+  translateAttributes(root);
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {
+    acceptNode: node => node.nodeType === Node.ELEMENT_NODE && node.matches("script,style,svg") ?
+      NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT
+  });
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    if (node.nodeType === Node.TEXT_NODE) translateText(node);
+    else translateAttributes(node);
+  }
+}
+function watchTranslations() {
+  const observer = new MutationObserver(changes => {
+    for (const change of changes) {
+      if (change.type === "attributes") translateAttributes(change.target);
+      else if (change.type === "characterData") translateText(change.target);
+      else for (const node of change.addedNodes) translateTree(node);
+    }
+  });
+  observer.observe(document.body,{subtree:true,childList:true,characterData:true,
+    attributes:true,attributeFilter:["data-tip","aria-label","title"]});
+}
+
+/* ---------- navigation ---------- */
+function buildNav() {
+  const nav = $("nav"), foot = $("navFoot");
+  [0,7,1,2,3,8,4,5,6].forEach(i => {
+    const [name, , ic] = PAGES[i];
+    const b = document.createElement("button");
+    b.className = "nav-item nodrag"; b.dataset.page = i;
+    b.innerHTML = icon(ic) + `<span>${name}</span>` + (i === 0 ? '<i class="dot ok" id="navLive"></i>' : i === 6 ? '<i class="dot busy" id="navUpd"></i>' : "");
+    b.onclick = () => go(i);
+    (i === 6 ? foot : nav).appendChild(b);
+  });
+  document.querySelectorAll("[data-go]").forEach((el) => (el.onclick = () => go(+el.dataset.go)));
+}
+function go(i, fromHost) {
+  if (i === S.page && document.querySelector(".page.on")) { if (!fromHost) send("nav", { page: i }); return; }
+  S.page = i;
+  $("globalTip").hidden = true;
+  document.querySelectorAll(".page").forEach((p) => p.classList.toggle("on", +p.dataset.page === i));
+  document.querySelectorAll(".nav-item").forEach((b) => b.classList.toggle("on", +b.dataset.page === i));
+  const btn = document.querySelector(`#nav .nav-item[data-page="${i}"]`), ind = $("navInd");
+  if (btn) { ind.style.opacity = 1; ind.style.transform = `translateY(${btn.offsetTop}px)`; } else ind.style.opacity = 0;
+  const crumb = $("crumb");
+  crumb.innerHTML = `<h1>${PAGES[i][0]}</h1><p>${PAGES[i][1]}</p>`;
+  if (i === 3 && !S.system) skeleton("sysRows", 4);
+  if (i === 4 && !S.tools) { skeleton("toolRows", 4); skeleton("appRows", 4); }
+  if (i === 8 && !S.tools) skeleton("hardwareOverlayActions", 1);
+  if (!fromHost) send("nav", { page: i });
+}
+function skeleton(id, n) { $(id).innerHTML = Array.from({ length: n }, () => '<div class="skel"></div>').join(""); }
+
+/* ---------- reusable rows ---------- */
+function helpMark(key) { return HELP[key] ? `<i class="help" data-tip="${esc(HELP[key])}">${icon("i-info")}</i>` : ""; }
+function fillHelp(root) {
+  (root || document).querySelectorAll("[data-help]").forEach((el) => { const t = HELP[el.dataset.help]; if (t && el.dataset.tip !== t) el.dataset.tip = t; });
+}
+function switchRow(o) {
+  return `<div class="row rise${o.off ? " off" : ""}" style="--i:${o.i || 0}" id="row-${o.key}"><span class="ico">${icon(o.icon)}</span>
+    <div class="txt"><b>${esc(o.title)}${helpMark(o.key)}</b><span>${esc(o.detail)}</span></div><div class="tail">${o.extra || ""}<button class="sw" role="switch" data-key="${o.key}"></button></div></div>`;
+}
+const QUICK = [
+  ["automatic", "i-clock", "对局自动预读", "进入加载界面时自动预读，不用手动点"],
+  ["bind", "i-bolt", "自动绑定出帧线程", "进局后把出帧线程固定到所选核心"],
+  ["boost", "i-sparkle", "提升线程优先级", "绑定成功后把出帧线程提高一档"],
+  ["guard", "i-memory", "低内存保护", "内存不足时自动停止预读"],
+];
+function buildStatic() {
+  $("quick").innerHTML = QUICK.map(([k, ic, t, d], n) => switchRow({ key: k, icon: ic, title: t, detail: d, i: 6 + n })).join("");
+  $("preloadRows").innerHTML = [
+    ["heroes", "i-user", "本局英雄资源", "从对局日志识别双方英雄，补读他们的模型、技能特效和语音"],
+    ["shared", "i-cube", "共用地图资源", "各地图共用的界面与特效资源，几乎每局都会用到，建议开启"],
+    ["shaders", "i-sparkle", "着色器与 DX11 缓存", "减少特效第一次出现时的卡顿；内存小于 16 GB 时可以关闭"],
+  ].map(([k, ic, t, d], n) => switchRow({ key: k, icon: ic, title: t, detail: d, i: 5 + n })).join("");
+  $("autoRows").innerHTML = [
+    ["automatic", "i-clock", "对局自动预读", "检测到对局程序启动后自动开始；本工具在托盘运行即可"],
+    ["guard", "i-memory", "低内存保护", "可用内存低于 1 GiB 或总量的 10% 时停止预读"],
+  ].map(([k, ic, t, d], n) => switchRow({ key: k, icon: ic, title: t, detail: d, i: 9 + n })).join("");
+  $("affRows").innerHTML = [
+    ["bind", "i-bolt", "自动绑定出帧线程", "总开关。进局识别成功后才绑定，关闭开关或退出游戏时恢复原设置"],
+    ["boost", "i-sparkle", "提升线程优先级", "设为「高于正常」，不用实时优先级；只在绑定成功后生效"],
+  ].map(([k, ic, t, d], n) => switchRow({ key: k, icon: ic, title: t, detail: d, i: 1 + n })).join("");
+  document.addEventListener("click", (e) => {
+    const sw = e.target.closest(".sw[data-key]");
+    if (sw && !sw.disabled) {
+      const on = sw.getAttribute("aria-checked") !== "true";
+      document.querySelectorAll(`.sw[data-key="${sw.dataset.key}"]`).forEach((x) => setSw(x, on));
+      send("set", { key: sw.dataset.key, value: on });
+    }
+    const op = e.target.closest("[data-open]");
+    if (op) send("open", { id: op.dataset.open });
+  });
+  segment($("segMap"), MAPS, (i) => send("map", { value: i }));
+  segment($("segMotion"), ["完整", "减弱"], (i) => setUi("motion", i ? "reduced" : "full"));
+  segment($("segClose"), ["最小化到托盘", "退出程序"], (i) => setUi("closeToTray", i === 0));
+  $("swatches").innerHTML = ACCENTS.map(([id, name, c]) => `<button class="swatch" data-accent="${id}" data-tip="${name}" style="background:${c}"></button>`).join("");
+  segment($("segLang"), ["简体中文","繁體中文","日本語","English"], (i) => setUi("language", ["zh","zh-Hant","ja","en"][i]));
+  segment($("segTheme"), ["浅色", "深色", "跟随系统"], (i) => setUi("theme", ["light", "dark", "system"][i]));
+  segment($("segZoom"), ZOOMS.map((z) => z + "%"), (i) => setUi("zoom", ZOOMS[i]));
+  $("diagCopy").onclick = () => send("diag");
+  fillHelp();
+  $("swAutoUpd").onclick = () => setUi("autoUpdate", !S.ui.autoUpdate);
+  $("btnUpd").onclick = () => { const st = S.update && S.update.state; send("update", { action: st === "available" || st === "error" && S.update.version ? "download" : st === "ready" ? "apply" : "check" }); };
+  $("btnUpdPage").onclick = () => send("update", { action: "page" });
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", applyUi);
+  $("swatches").onclick = (e) => { const s = e.target.closest(".swatch"); if (s) setUi("accent", s.dataset.accent); };
+  $("swStartMin").onclick = () => setUi("startMinimized", !S.ui.startMinimized);
+
+  $("btnStart").onclick = () => send("start");
+  $("btnStop").onclick = () => send("stop");
+  $("topResize").onmousedown = e => { if (e.button === 0) { e.preventDefault(); send("resizeTop"); } };
+  $("btnBrowse").onclick = () => send("browse");
+  $("btnAutoSearch").onclick = () => send("scanClients");
+  $("preloadClient").onchange = () => { const id = $("preloadClient").value; if(id) send("client",{id}); };
+  $("driverClient").onchange = renderDriverControls;
+  $("readNvidiaLive").onclick = () => send("advanced");
+  $("latencyApply").onclick = () => driverLatency(false);
+  $("latencyUndo").onclick = () => driverLatency(true);
+  $("startupToggle").onclick = () => send("startup",{value:S.startup!=="on"});
+  $("exitApp").onclick = () => send("win",{action:"exit"});
+  $("winMax").onclick = () => send("win",{action:"maximize"});
+  $("resetAppearance").onclick = () => send("reset",{page:"appearance"});
+  $("btnInspect").onclick = () => { $("btnInspect").disabled = true; send("inspect"); };
+  $("btnFiles").onclick = () => $("files").classList.toggle("open");
+  $("btnProbe").onclick = () => send("probe");
+  $("btnRecal").onclick = () => send("recalibrate");
+  $("btnAdopt").onclick = () => {
+    send("adopt");
+    S.probeResult=null;
+    $("probe").classList.remove("show");
+    $("btnAdopt").hidden=true;
+    $("btnProbe").hidden=false;
+  };
+  $("btnRecommend").onclick = () => S.init && send("core", { value: S.init.recommended });
+  $("btnRestoreAll").onclick = () => send("restoreAll");
+  $("applyGraphicsPreset").onclick = () => requestGraphicsPreset(false);
+  $("undoGraphicsPreset").onclick = () => requestGraphicsPreset(true);
+  $("powerPlanSummary").onclick = e => {
+    if ($("powerPlanSummary").getAttribute("aria-disabled")==="true") e.preventDefault();
+  };
+  $("btnReload").onclick = () => { send("reload"); };
+  $("winMin").onclick = () => send("win", { action: "min" });
+  $("winClose").onclick = () => send("win", { action: "close" });
+}
+function segment(el, labels, pick) {
+  el.innerHTML = '<span class="thumb"></span>' + labels.map((l, i) => `<button data-i="${i}">${esc(l)}</button>`).join("");
+  el.onclick = (e) => { const b = e.target.closest("button"); if (b && !b.disabled) { segSet(el, +b.dataset.i); pick(+b.dataset.i); } };
+}
+function segSet(el, i, disabled) {
+  const btns = el.querySelectorAll("button"), b = btns[i], th = el.querySelector(".thumb");
+  btns.forEach((x, k) => { x.classList.toggle("on", k === i); x.disabled = !!disabled; });
+  if (!b) return;
+  requestAnimationFrame(() => { th.style.width = b.offsetWidth + "px"; th.style.transform = `translateX(${b.offsetLeft}px)`; });
+}
+
+/* ---------- state rendering ---------- */
+const TONE_TITLE = { ok: "监测中", busy: "预读中", warn: "需要注意", idle: "就绪" };
+function onState(s) {
+  const first = !S.state;
+  const previous = S.state;
+  S.state = s;
+  if(previous && (previous.dir!==s.dir || previous.map!==s.map || previous.shared!==s.shared || previous.shaders!==s.shaders)) resetResourceCheck();
+  document.querySelectorAll(".sw[data-key]").forEach((x) => {
+    const k = x.dataset.key;
+    const enabled = { automatic: s.autoEnabled, bind: s.bindEnabled, heroes: !s.locked, shared: !s.locked, shaders: !s.locked, guard: !s.locked }[k];
+    setSw(x, !!s[k], enabled !== false);
+  });
+  segSet($("segMap"), s.map, s.locked);
+  // hero
+  const ring = $("ring"), done = s.badge.indexOf("已完成") === 0;
+  const pct = s.running ? s.pct : done ? 100 : 0;
+  ring.classList.toggle("done", done && !s.running);
+  $("ringVal").style.strokeDashoffset = 395.8 * (1 - pct / 100);
+  countTo($("ringNum"), pct, 0, "%");
+  setText($("ringCap"), s.running ? "预读进度" : s.tone === "ok" ? "等待对局" : "预读进度");
+  const title = s.running ? "预读中" : s.badge && s.badge !== "就绪" ? s.badge.replace(" · 100%", "") : "就绪";
+  setText($("heroTitle"), title);
+  $("heroTone").className = "hero-state tone-" + s.tone;
+  setText($("heroLine"), s.status);
+  const plan = [["i-map", "地图", MAPS[s.map], true], ["i-cube", "共用资源", null, s.shared], ["i-user", "本局英雄", null, s.heroes],
+    ["i-sparkle", "着色器缓存", null, s.shaders], ["i-clock", "进局自动开始", null, s.automatic]];
+  const planHtml = plan.map(([ic, k, v, on]) => `<li class="${on ? "on" : ""}">${icon(ic)}<span>${esc(k)}</span>${v ? `<b>${esc(v)}</b>` : on ? `<i class="yes">${icon("i-check")}</i>` : '<i class="no"></i>'}</li>`).join("");
+  if ($("plan").dataset.v !== planHtml) { $("plan").innerHTML = planHtml; $("plan").dataset.v = planHtml; }
+  $("btnStart").disabled = !s.canStart; $("btnStop").disabled = !s.canStop;
+  // sidebar live
+  $("live").className = "live tone-" + s.tone;
+  setText($("liveTitle"), s.running ? s.pct + "%" : TONE_TITLE[s.tone] && s.tone !== "warn" ? (s.badge || "就绪") : s.badge);
+  setText($("liveText"), s.running ? "正在预读" : s.automatic ? "自动预读已开" : "");
+  $("liveBar").style.width = (s.running ? s.pct : 0) + "%";
+  $("navLive").classList.toggle("show", s.tone === "ok" || s.running);
+  // tiles
+  setText($("tDir"), s.dirValid ? "已定位" : "未定位");
+  setText($("tDirS"), s.dirValid ? tail(s.dir) : "到「资源预读」选择游戏目录");
+  setText($("tCore"), s.bind ? "目标 CPU " + s.core : "未开启");
+  setText($("tCoreS"), s.bind || s.affinity.includes("恢复") ? s.affinity : "预选 CPU "+s.core+" · 未应用");
+  // preload page
+  setText($("dirPath"), s.dir || "未选择");
+  $("dirTag").className = "tag " + (s.dirValid ? "ok" : "warn");
+  setText($("dirTag"), s.dirValid ? "有效" : "无效");
+  $("btnBrowse").disabled = s.locked || s.probing;
+  $("btnAutoSearch").disabled = s.locked || s.probing;
+  if (!s.dirValid) $("btnInspect").disabled = true;
+  else if (!previous || !previous.dirValid) $("btnInspect").disabled = false;
+  $("preloadClient").disabled = s.locked || s.probing;
+  // affinity page
+  const waiting = s.affinity.includes("等待游戏对局启动");
+  const restoring = !s.bind && s.affinity.includes("重试");
+  setText($("affTitle"), restoring ? "正在恢复线程设置" : !s.bind ? "绑定已关闭" :
+    waiting ? "自动绑定已开启 · 等待进局" : s.affinityTone==="ok" ? "已绑定" :
+    s.affinityTone==="busy" ? "识别出帧线程中" : "需要注意");
+  setText(document.querySelector("#affRows #row-boost .txt span"), s.bind ?
+    "绑定成功后将出帧线程设为高于正常，不改变其他线程" :
+    "自动绑定已关闭。这里只保存偏好，不改变线程优先级");
+  setText($("affLine"), !s.bind && s.affinity==="绑定已关闭。" ? "已预选 CPU "+s.core+"，开启自动绑定后才会应用。" : s.affinity);
+  $("affState").className = "row tone-" + s.affinityTone;
+  $("affState").querySelector(".ico").innerHTML = `<span class="dot"></span>`;
+  $("btnRecal").dataset.tip = !s.bind ? "先开启自动绑定，再重新识别" : !s.dirValid ? "请先定位游戏目录。" : HELP.recal;
+  setText($("coreHint"), !s.bind ? "预选核心 · 关闭自动绑定时只保存选择" : waiting ? "目标核心 · 识别成功后应用" : "目标核心 · 切换后请核对上方状态");
+  $("btnProbe").dataset.tip = s.running ? "预读正在运行，请停止后再测。" : HELP.probe;
+  $("btnProbe").disabled=!!(S.probing || s.running || s.probing);
+  if(S.probeResult) showProbeResult();
+  renderCores();
+  if (first) { go(S.page, true); }
+}
+function tail(p) { const parts = (p || "").replace(/\\+$/, "").split("\\"); return parts.length <= 2 ? p : "…\\" + parts.slice(-2).join("\\"); }
+function countTo(el, to, dec, suffix) {
+  const from = +el.dataset.v || 0; if (from === to && el.dataset.v) return;
+  el.dataset.v = to; const t0 = performance.now(), dur = S.ui.motion === "reduced" ? 1 : 700;
+  const step = (t) => { const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3), v = from + (to - from) * e;
+    el.innerHTML = v.toFixed(dec) + (suffix ? `<small>${suffix}</small>` : ""); if (k < 1) requestAnimationFrame(step); };
+  requestAnimationFrame(step);
+}
+
+/* ---------- cores ---------- */
+function renderCores() {
+  if (!S.init || !S.state) return;
+  const cpus = S.init.cores, cur = S.state.core, rec = S.init.recommended;
+  const key = JSON.stringify([cur, cpus.length, S.state.bind]);
+  const host$ = $("coreMap");
+  if (host$.dataset.k === key) return; host$.dataset.k = key;
+  const byCore = new Map();
+  cpus.forEach((c) => { if (!byCore.has(c.core)) byCore.set(c.core, []); byCore.get(c.core).push(c); });
+  const phys = [...byCore.values()].map((list) => list.sort((a, b) => a.cpu - b.cpu)).sort((a,b) => a[0].cpu-b[0].cpu);
+  const hybrid = cpus.some((c) => c.hybrid);
+  const P = phys.filter((l) => !hybrid || l[0].perf), E = phys.filter((l) => hybrid && !l[0].perf);
+  let sel = null;
+  const tile = (l, name, e) => {
+    const isSel = l.some((c) => c.cpu === cur); if (isSel) sel = name;
+    const cpuList = l.map((c) => c.cpu).join(" · ");
+    return `<button class="core${e ? " e" : ""}${isSel ? " sel" : ""}" data-cpu="${l[0].cpu}" data-tip="${name} · CPU ${cpuList}${l.length > 1 ? "\n选中首线程，另一线程留给系统" : ""}">
+      ${l.some((c) => c.cpu === rec) ? '<span class="rec">★</span>' : ""}${l.length > 1 ? '<i class="sib"></i>' : ""}<b>${name}</b>${e ? "" : `<span>${cpuList}</span>`}</button>`;
+  };
+  let html = `<div class="grp"><b>${hybrid ? "性能核 · P-core" : "核心"}</b>${P.length} 核 ${P.reduce((n, l) => n + l.length, 0)} 线程</div><div class="grid8">${P.map((l, i) => tile(l, (hybrid ? "P" : "C") + i)).join("")}</div>`;
+  if (E.length) html += `<div class="grp"><b>能效核 · E-core</b>${E.length} 核</div><div class="grid8">${E.map((l, i) => tile(l, "E" + i, true)).join("")}</div>`;
+  host$.innerHTML = html;
+  host$.onclick = (e) => { const b = e.target.closest(".core"); if (b) send("core", { value: +b.dataset.cpu }); };
+  $("coreSel").innerHTML = sel ? `${S.state.bind ? "目标" : "预选"} <b>CPU ${cur} · ${sel}</b>${cur === rec ? "（推荐）" : ""}` : "";
+}
+
+/* ---------- system / tools / review ---------- */
+function rowsInto(id, rows, start) {
+  const el = $(id);
+  el.innerHTML = rows.map((r, n) => {
+    const preset = ["fso", "windowed", "gpu"].includes(r.id);
+    const cross = r.id === "storageCross" || r.id === "cross";
+    let tailHtml = "";
+    if (r.saved) tailHtml += `<span class="tag">已修改</span><button class="btn ghost" data-undo="${r.id}" data-tip="${esc(r.undoTip || "还原为首次修改前的值")}">${icon("i-undo")}还原</button>`;
+    if (r.kind === "switch") tailHtml += `<button class="sw" role="switch" data-act="${r.id}" aria-checked="${r.on}" ${r.enabled ? "" : "disabled"}></button>`;
+    if (r.kind === "key") tailHtml += `<button class="btn" data-act="${r.id}" ${r.enabled ? "" : "disabled"}><kbd>${r.label.split("+").map((k) => `<i>${esc(k.trim())}</i>`).join("+")}</kbd></button>`;
+    if (r.kind === "open") tailHtml += `<button class="btn${cross ? " caution" : ""}" data-act="${r.id}" ${r.enabled ? "" : "disabled"}>${icon("i-open")}${esc(r.label || "打开")}</button>`;
+    return `<div class="row rise${preset ? " preset" : ""}${cross ? " caution" : ""}${r.enabled === false && r.kind !== "open" ? " off" : ""}" style="--i:${(start || 1) + n}"><span class="ico">${icon(r.icon)}</span>
+      <div class="txt"><b>${esc(r.title)}${helpMark(r.id)}</b><span ${r.tip ? `data-tip="${esc(r.tip)}"` : ""}>${esc(r.detail)}</span></div><div class="tail">${tailHtml}</div></div>`;
+  }).join("");
+}
+document.addEventListener("click", (e) => {
+  const a = e.target.closest("[data-act]"); if (a && !a.disabled) { if (a.dataset.act==="selfCheck") send("selfCheck"); else send("act", { id: a.dataset.act }); }
+  const u = e.target.closest("[data-undo]"); if (u) send("undo", { id: u.dataset.undo });
+});
+function drawAdvanced(m) {
+  S.advanced = Object.assign({}, S.advanced, m);
+  if (Object.prototype.hasOwnProperty.call(m,"power")) drawPowerSettings(m);
+  if (m.cn && m.riot) {
+    $("batteryRow").hidden = !m.battery;
+    $("openPerformanceDriver").disabled = !m.nvidia;
+    setText($("mouseDevices"), m.devices || "未识别到鼠标品牌，可直接测量");
+    rowsInto("mouseTools", m.mouseTools, 1);
+    renderDriverControls();
+  }
+}
+function drawPowerSettings(m) {
+  const power = m.power;
+  $("oemPowerRow").hidden=!m.laptop;
+  $("oemPowerBtn").disabled=!m.laptop||!m.oemPower;
+  $("powerPlanControls").disabled=!!m.laptop;
+  $("powerPlanSummary").setAttribute("aria-disabled",String(!!m.laptop));
+  if(m.laptop)$("powerPlanFold").open=false;
+  if(m.laptop) setText($("oemPowerNote"),m.oemPower?(m.oemPowerName||"已找到厂商工具")+" · 调整整机散热、功耗与性能档位。":"未找到厂商工具，请从开始菜单查看。");
+  setText($("powerState"), m.laptop ? "笔记本请使用厂商性能模式" : !power ? "无法读取电源计划" : power.current === "high" ? "当前电源计划为高性能" :
+    power.current === "balanced" ? "当前电源计划为平衡" : "当前使用其它电源计划");
+  setText($("powerModeState"), (power && power.current==="high" ? "高性能计划下，Windows 自动决定电源模式。可切回平衡计划，再到系统设置查看可用档位。" : "Windows 当前电源模式 · " + ((!power ? "" : ({performance:"最佳性能",balanced:"平衡",efficient:"最佳能效"})[power.mode]) || "请在设置中查看")));
+  $("powerHigh").disabled = !power || !power.available || power.current === "high";
+  $("powerBalanced").disabled = !power || !power.balanced || power.current === "balanced";
+  $("powerUndo").disabled = !power || !power.restore;
+}
+function renderDriverControls() {
+  if (!S.advanced?.cn || !S.advanced.riot) return;
+  const m=S.advanced, client=$("driverClient").value;
+  for (const id of ["cn","riot"]) {
+    const item = m[id], row = $("fps-" + id), input = row.querySelector("input");
+    row.hidden=id!==client;
+    const target=String(item.target);
+    if (input.dataset.savedTarget!==target) {
+      input.value=target;
+      input.dataset.savedTarget=target;
+    }
+    setText(row.querySelector(".driver-state"), item.fps === null ? "驱动配置尚未定位" :
+      (item.isolated ? "独立配置" : "非独立配置") + " · " + item.profile + " · " + (item.fps ? item.fps + " FPS" : "未限帧"));
+    row.querySelector('[data-fps="fpsTarget"]').disabled = !m.nvidia;
+    row.querySelector('[data-fps="fpsApply"]').disabled = !item.isolated;
+    row.querySelector('[data-fps="fpsUndo"]').disabled = !item.isolated || !item.restore;
+  }
+  const latency=client==="cn"?m.latencyCn:m.latencyRiot;
+  if (!latency) return;
+  if (latency.mode>=0 && latency.mode<3) $("latencyMode").value=latency.mode;
+  else $("latencyMode").value="-9";
+  $("latencyMode").disabled=!latency.support;
+  $("latencyApply").disabled=!latency.support;
+  $("latencyUndo").disabled=!latency.restore;
+  setText($("latencyState"),latency.scope==="missing"?"驱动配置尚未定位":
+    (latency.scope==="shared"?"国服和国际服共用 · 应用会同时影响两端":"影响所选驱动配置") + " · " + latency.profile +
+    (latency.mode<0?" · 驱动未返回模式，可查看官方页面":latency.support?"":" · 当前组合无法直接修改"));
+}
+function drawLiveNvidia(m) {
+  const app=m.app || {};
+  const busy=!!S.nvidiaBusy;
+  setText($("officialLatency"), busy ? "等待 NVIDIA 回读" : app.league && app.latency ? app.latency + " · NVIDIA App 实时读数" : "请打开 NVIDIA App 的英雄联盟程序设置页");
+  const modes={Ultra:2,On:1,Off:0,"超高":2,"开启":1,"关闭":0,"開啟":1,"關閉":0,"ウルトラ":2,"オン":1,"オフ":0};
+  if (app.latency!==S.officialLatency) {
+    if (Object.prototype.hasOwnProperty.call(modes,app.latency)) $("officialLatencyMode").value=modes[app.latency];
+    else if (/^(Global|全局|全域|グローバル)/i.test(app.latency||"")) $("officialLatencyMode").value=-1;
+  }
+  S.officialLatency=app.latency;
+  $("officialLatencyMode").disabled=busy||!app.latencyControl;
+  $("officialLatencyApply").disabled=busy||!app.latencyControl;
+  $("officialLatencyUndo").disabled=busy||!app.latencyControl||!m.latencyUndo;
+  const usable=!busy&&app.batteryControl;
+  const enabled=modes[app.battery]===1 || app.battery==="On (Default)";
+  $("batteryOn").disabled=!usable||enabled;
+  $("batteryOff").disabled=!usable||!enabled;
+  $("batteryUndo").disabled=!usable||!m.batteryUndo;
+  const batteryReading=app.battery ? app.battery + " · NVIDIA App 页面读数。" : "";
+  setText($("batteryStatus"),busy ? "等待 NVIDIA 回读" : usable ? (enabled?"开启":"关闭") + " · 全局设置实读" :
+    batteryReading + "打开 NVIDIA App 的图形 → 全局设置，可操作全局开关。");
+}
+document.addEventListener("click",e=>{
+  const button=e.target.closest("[data-live]");
+  if(button&&!button.disabled) send("liveNvidiaChange",{action:button.dataset.live,value:Number($("officialLatencyMode").value)});
+});
+function driverLatency(undo) {
+  const id=$("driverClient").value;
+  const item=id==="cn"?S.advanced.latencyCn:S.advanced.latencyRiot;
+  send("latency",{id,scope:item.scope,value:Number($("latencyMode").value),undo});
+}
+document.addEventListener("click", e => {
+  const control = e.target.closest("[data-fps]");
+  if (!control || control.disabled) return;
+  const row = control.closest("[data-driver-client]"), input = row.querySelector("input");
+  if (control.dataset.fps !== "fpsUndo" && !input.reportValidity()) return;
+  send("gpuFps", { action:control.dataset.fps, id:row.dataset.driverClient, value:input.valueAsNumber || 0 });
+});
+function requestGraphicsPreset(undo) {
+  if (!S.graphicsPreset) return;
+  $("applyGraphicsPreset").disabled=true;
+  $("undoGraphicsPreset").disabled=true;
+  send("graphicsPreset",{path:S.graphicsPreset.path,undo});
+}
+function drawGraphicsPreset(m) {
+  S.graphicsPreset=m;
+  setText($("presetTargetPath"), m.canApply ? m.path : "请先选择已安装的游戏客户端");
+  $("presetTargetPath").dataset.tip=m.canApply?m.path:"";
+  $("applyGraphicsPreset").disabled=!m.canApply;
+  $("undoGraphicsPreset").disabled=!m.canUndo;
+  $("graphicsPresetRows").innerHTML=m.rows.map(row =>
+    `<div class="row"><span class="ico">${icon(row.icon)}</span><div class="txt"><b>${esc(row.title)}${helpMark(row.id)}</b><span>${esc(row.detail)}</span></div>
+      <span class="tag${row.on ? " ok" : ""}">${row.enabled ? (row.on ? "已开启" : "待开启") : "不可用"}</span></div>`
+  ).join("");
+}
+function onSystem(m) {
+  S.system=m.rows;
+  rowsInto("sysRows", m.rows, 1);
+  rowsInto("storageRows", m.storage || [], 1);
+}
+function onTools(m) {
+  S.tools = m;
+  const detected=Array.isArray(m.detected)?m.detected.join(" · "):m.detected;
+  setText($("detected"), detected || "暂无结果");
+  const osd = m.overlay.find(row => row.id === "osd");
+  setText($("rtssBadge"), osd && osd.enabled ? (osd.on ? "全局 OSD 开" : "全局 OSD 关") : "状态不可用");
+  rowsInto("rtssRows", m.overlay.filter(row => row.id === "osd").concat(m.apps.filter(row => row.id === "afterburner" || row.id === "rtss")), 1);
+  const nvidia = m.overlay.filter(row => row.id !== "osd").concat(m.apps.filter(row => row.id === "nvApp"));
+  rowsInto("toolRows", nvidia, 1);
+  const labels = {nvOpen:"覆盖面板",nvStats:"性能统计",nvFilters:"游戏滤镜",nvApp:"打开 NVIDIA"};
+  const available = nvidia.filter(row => row.enabled).length;
+  setText($("hardwareOverlayStatus"), available ? available + "/" + nvidia.length + " · " + localize("可用操作") : "未检测到 NVIDIA 设置");
+  $("hardwareOverlayActions").innerHTML = nvidia.map(row =>
+    `<span data-tip="${esc(row.kind === "key" && row.enabled ? row.label + " · " + row.detail : row.detail)}">
+      <button class="btn" data-act="${row.id}" ${row.enabled ? "" : "disabled"}>${icon(row.icon)}${esc(labels[row.id])}</button></span>`
+  ).join("");
+  rowsInto("appRows", m.apps.filter(row => !["nvApp","rtss","afterburner"].includes(row.id)), 1);
+  $("otherOverlayCards").innerHTML=(m.otherOverlays || []).map(item =>
+    `<details class="fold card"><summary><span class="ico">${icon("i-layers")}</span><span class="sum-txt">${esc(item.name)}<small>${item.evidence.length} 条线索</small></span></summary><ul>${item.evidence.map(evidence=>`<li>${esc(evidence)}</li>`).join("")}</ul></details>`
+  ).join("");
+}
+function drawClientChoice() {
+  if (!S.clients) return;
+  const entry = S.clients[$("clientChoice").value];
+  $("clientApply").disabled = !entry.ready || entry.current;
+  setText($("clientApply"), entry.current ? "当前使用" : entry.ready ? "切换到此客户端" : "待就绪");
+  setText($("clientCandidate"), entry.current ? "此客户端已选用" :
+    (entry.ready ? "已定位 " : "待就绪 ") + entry.path);
+}
+function onClients(m) {
+  const first = !S.clients;
+  S.clients = m;
+  $("clientChoice").onchange = drawClientChoice;
+  $("clientScan").onclick = () => send("clients");
+  $("clientApply").onclick = () => send("client", {id: $("clientChoice").value});
+  const active = m.cn.current ? "国服 WeGame" : m.riot.current ? "国际服 Riot" : m.activeReady ? "自定义客户端" : "尚未选用客户端";
+  if (first && m.riot.current) $("clientChoice").value = "riot";
+  setText($("clientActive"), "当前客户端 · " + active);
+  setText($("clientPath"), m.activePath || "无有效游戏目录");
+  const selector=$("preloadClient");
+  selector.replaceChildren();
+  const current=document.createElement("option");
+  current.value="";
+  current.textContent=active;
+  selector.appendChild(current);
+  for(const [id,label] of [["cn","国服 WeGame"],["riot","国际服 Riot"]]) {
+    if(m[id].current) continue;
+    const option=new Option(m[id].ready?label:label+" · 待就绪",id);
+    option.disabled=!m[id].ready;
+    selector.appendChild(option);
+  }
+  drawClientChoice();
+}
+function onReview(m) {
+  S.review = m;
+  const d = m.display;
+  setText($("dispLine"), d ? `${d[0]} × ${d[1]} · ${d[2]} Hz · 每帧预算 ${(1000 / d[2]).toFixed(2)} ms` : "Windows 未报告显示模式");
+  setText($("tDisp"), d ? `${d[0]}×${d[1]}` : "未知");
+  setText($("tDispS"), d ? `${d[2]} Hz · 每帧 ${(1000 / d[2]).toFixed(2)} ms` : "");
+  const last = m.matches[0];
+  setText($("tMatch"), last && last.avg ? `平均 ${last.avg.toFixed(2)} ms` : "暂无");
+  setText($("tMatchS"), last ? `${last.when.slice(5)}${last.max ? " · 最大 " + last.max.toFixed(0) + " ms" : ""} · 失焦 ${last.focus}` : "未读到对局日志");
+  const budget = d ? 1000 / d[2] : 16.7;
+  $("matches").innerHTML = m.matches.length ? m.matches.map((x, n) => {
+    const fps = x.avg ? Math.round(1000 / x.avg) : null;
+    const avgW = x.avg ? Math.min(100, (x.avg / budget) * 100) : 0, maxW = x.max ? Math.min(100, Math.log10(1 + x.max) / Math.log10(1 + 2000) * 100) : 0;
+    return `<div class="row rise match" style="--i:${3 + n}"><span class="ico">${icon("i-clock")}</span>
+      <div class="when"><b>${esc(x.when.slice(5))}</b><span>${esc(x.when.slice(0, 4))} · 失焦 ${x.focus} 次</span></div>
+      <div class="bars"><div class="b"><span>平均</span><div><i data-w="${avgW}"></i></div><em>${x.avg ? x.avg.toFixed(2) + " ms" : "—"}</em></div>
+      <div class="b"><span>最大</span><div><i class="hot" data-w="${maxW}"></i></div><em>${x.max ? x.max.toFixed(0) + " ms" : "—"}</em></div></div>
+      <div class="fps">${fps ? `<b class="num">${fps}</b><span>平均 FPS</span>` : '<span>无完整摘要</span>'}</div></div>`;
+  }).join("") : `<div class="row"><span class="ico">${icon("i-chart")}</span><div class="txt"><b>暂无对局日志</b><span>打完一局后回来点「重新读取」</span></div></div>`;
+  requestAnimationFrame(() => setTimeout(() => document.querySelectorAll("#matches i[data-w]").forEach((i) => (i.style.width = i.dataset.w + "%")), 120));
+}
+function resetResourceCheck() {
+  $("files").replaceChildren();
+  $("files").classList.remove("open");
+  $("btnFiles").style.display="none";
+  $("inspectMeter").style.width="0";
+  setText($("inspectLine"),"检查当前范围的资源包是否存在、可读");
+  $("btnInspect").disabled=!S.state.dirValid;
+}
+function onInspect(m) {
+  $("btnInspect").disabled = false;
+  setText($("inspectLine"), m.summary + (m.locale ? " · 语言包 " + m.locale : ""));
+  $("inspectMeter").style.width = (m.total ? (m.ok / m.total) * 100 : 0) + "%";
+  $("files").innerHTML = m.files.map((f) => `<div class="${f.ok ? "" : "bad"}"><span>${esc(f.name)}</span><span>${esc(f.info)}</span></div>`).join("");
+  $("btnFiles").style.display = m.files.length ? "" : "none";
+  $("files").classList.add("open");
+}
+function showProbeResult(){
+  const m=S.probeResult, same=m.core===S.state.core;
+  setText($("probeChoice"), same ? "与当前目标一致，无需更改。" : "采用只更换目标，不会开启自动绑定。");
+  $("btnProbe").hidden=!same;
+  $("btnAdopt").hidden=same;
+  setText($("btnAdopt"),"采用 CPU "+m.core);
+}
+function onProbe(m) {
+  const box=$("probe");
+  box.classList.add("show");
+  S.probing=m.state==="running";
+  S.probeResult=m.state==="done"?m:null;
+  $("probeSpin").style.display=S.probing?"":"none";
+  $("btnProbe").hidden=false;
+  $("btnAdopt").hidden=true;
+  $("probeTxt").innerHTML=S.probing?"正在轮流测试候选核心…":S.probeResult?
+    '<b>建议 CPU '+Number(m.core)+'</b> · '+esc(m.summary)+'<br><span id="probeChoice"></span>'+
+    '<details><summary>查看各核心耗时和推荐依据</summary><pre>'+esc(m.report)+'</pre>每核 144 次。P95 表示 95% 的任务在该时间内完成，越短越好。与最快核心相差 5% 以内时，优先按硬件排序。</details>':esc(m.summary);
+  onState(S.state);
+  if(S.page===2) box.scrollIntoView({block:"nearest"});
+}
+
+/* ---------- ui settings ---------- */
+function setUi(k, v) { S.ui[k] = v; applyUi(); send("ui", { key: k, value: v }); }
+function applyUi() {
+  const u = S.ui, root = document.documentElement;
+  const dark = u.theme === "dark" || (u.theme === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
+  root.dataset.theme = dark ? "dark" : "light"; root.dataset.accent = u.accent; root.dataset.motion = u.motion;
+  segSet($("segLang"), Math.max(0, ["zh","zh-Hant","ja","en"].indexOf(u.language)));
+  document.documentElement.lang = u.language || "zh";
+  translateTree(document.body);
+  segSet($("segTheme"), ["light", "dark", "system"].indexOf(u.theme));
+  segSet($("segZoom"), Math.max(0, ZOOMS.indexOf(+u.zoom || 100)));
+  setSw($("swAutoUpd"), u.autoUpdate);
+  document.querySelectorAll(".swatch").forEach((s) => s.classList.toggle("on", s.dataset.accent === u.accent));
+  setText($("accentName"), (ACCENTS.find((a) => a[0] === u.accent) || ACCENTS[0])[1]);
+  segSet($("segMotion"), u.motion === "reduced" ? 1 : 0);
+  segSet($("segClose"), u.closeToTray ? 0 : 1);
+  setSw($("swStartMin"), u.startMinimized);
+}
+
+/* ---------- updates ---------- */
+function onUpdate(m) {
+  S.update = m;
+  const title = { unconfigured: "当前版本", idle: "当前版本", checking: "正在检查更新…", latest: "已是最新版本", available: "发现新版本 " + m.version,
+    downloading: "正在下载 " + m.version, ready: "更新已就绪", error: "更新出错" }[m.state] || "当前版本";
+  setText($("updTitle"), title);
+  const line = { unconfigured: `版本 ${m.current} · 尚未配置发布仓库，上传到 GitHub 后启用`, idle: `版本 ${m.current}` + (m.lastCheck ? ` · 上次检查 ${m.lastCheck}` : ""),
+    checking: `版本 ${m.current}`, latest: `版本 ${m.current} · 上次检查 ${m.lastCheck || "刚刚"}`,
+    available: `版本 ${m.current} → ${m.version}` + (m.size ? ` · ${(m.size / 1048576).toFixed(1)} MB` : ""),
+    downloading: `已下载 ${m.pct || 0}% · 下载后校验 SHA-256`, ready: `已校验 ${m.version}，重启后替换程序文件`, error: m.error || "未知错误" }[m.state];
+  setText($("updLine"), line);
+  $("updBar").classList.toggle("show", m.state === "downloading");
+  $("updFill").style.width = (m.pct || 0) + "%";
+  const btn = $("btnUpd");
+  btn.textContent = { available: "下载更新", downloading: "下载中…", ready: "重启并更新", checking: "检查中…" }[m.state] || (m.state === "error" && m.version ? "重新下载" : "检查更新");
+  btn.className = "btn" + (m.state === "available" || m.state === "ready" ? " pri" : "");
+  btn.disabled = m.state === "unconfigured" || m.state === "checking" || m.state === "downloading";
+  $("btnUpdPage").style.display = m.version && m.state !== "latest" ? "" : "none";
+  $("navUpd") && $("navUpd").classList.toggle("show", m.state === "available" || m.state === "ready");
+}
+
+/* ---------- toasts ---------- */
+function toast(text, warn) {
+  const t = document.createElement("div"), life = Math.min(9000, 3500 + text.length * 60);
+  t.className = "toast" + (warn ? " warn" : ""); t.style.setProperty("--life", life + "ms");
+  t.innerHTML = icon(warn ? "i-warn" : "i-check") + `<span>${esc(text)}</span>`;
+  $("toasts").appendChild(t);
+  const kill = () => { t.classList.add("out"); setTimeout(() => t.remove(), 360); };
+  t.onclick = kill; setTimeout(kill, life);
+  const all = $("toasts").children; if (all.length > 4) all[0].remove();
+}
+
+/* ---------- message pump ---------- */
+function receive(m) {
+  switch (m.t) {
+    case "init":
+      S.init = m; S.ui = Object.assign(S.ui, m.ui || {}); applyUi();
+      $("logo").src = $("logo2").src = m.icon || "";
+      setText($("ver"), "版本 " + m.version); setText($("ver2"), "版本 " + m.version);
+      setText($("cfgPath"), m.configDir); setText($("exePath"), m.exePath);
+      if (typeof m.page === "number") S.page = m.page;
+      break;
+    case "state": {
+      onState(m);
+      const boot=$("boot");
+      if (!boot.classList.contains("gone")) {
+        boot.classList.add("gone");
+        send("uiRendered");
+      }
+      break;
+    }
+    case "system": onSystem(m); break;
+    case "graphicsPreset": drawGraphicsPreset(m); break;
+    case "advanced": drawAdvanced(m); break;
+    case "nvidiaLive": S.nvidiaLive=m; drawLiveNvidia(m); break;
+    case "nvidiaBusy": S.nvidiaBusy=m.busy; drawLiveNvidia(S.nvidiaLive||{}); break;
+    case "uiSaved": S.ui=Object.assign(S.ui,m.ui);applyUi();break;
+    case "startup":
+      S.startup=m.state;
+      setSw($("startupToggle"),m.state==="on",m.state!=="unknown");
+      setText($("startupState"),m.state==="old"?"旧安装位置需要重新登记。":m.state==="unknown"?"无法确认启动任务。":"登录 Windows 后在托盘启动。");
+      break;
+    case "selfCheck":
+      setText($("selfCheckStatus"), [m.game ? "游戏已定位" : "游戏目录未定位",
+        m.nvidia ? "NVIDIA 设置可打开" : "驱动入口未检测到", m.mouse || "鼠标品牌未识别"].join(" · "));
+      break;
+    case "clients": onClients(m); break;
+    case "tools": onTools(m); break;
+    case "review": onReview(m); break;
+    case "inspect": onInspect(m); break;
+    case "inspectUnavailable": resetResourceCheck(); break;
+    case "probe": onProbe(m); break;
+    case "toast": toast(m.text, m.warn); break;
+    case "nav": go(m.page, true); break;
+    case "update": onUpdate(m); break;
+  }
+}
+
+document.addEventListener("mousedown", (e) => { if (host && e.button === 0 && e.target.closest(".drag") && !e.target.closest("button")) send("drag"); });
+window.addEventListener("error", (e) => send("log", { text: String(e.message) + " @" + e.lineno }));
+document.addEventListener("contextmenu", (e) => e.preventDefault());
+
+/* ---------- demo data when opened in a plain browser ---------- */
+const Demo = {
+  handle(m) {
+    const s = Demo.state;
+    if (m.t === "ready") { setTimeout(() => { receive(Demo.init); receive(s); receive(Demo.review); receive({ t: "update", state: "available", current: "1.0.0", version: "1.0.1", size: 1520000, lastCheck: "2026-12-15 09:00" }); }, 300); return; }
+    if (m.t === "update" && m.action === "download") { let p = 0; const tick = () => { p += 20; receive({ t: "update", state: p >= 100 ? "ready" : "downloading", pct: p, current: "1.0.0", version: "1.0.1" }); if (p < 100) setTimeout(tick, 250); }; tick(); return; }
+    if (m.t === "set") { s[m.key] = m.value; }
+    if (m.t === "map") s.map = m.value;
+    if (m.t === "core") s.core = m.value;
+    if (m.t === "nav") {
+      if (m.page === 3) setTimeout(() => receive(Demo.system), 250);
+      if (m.page === 4) setTimeout(() => receive(Demo.tools), 300);
+      if (m.page === 5 || m.page === 0) receive(Demo.review);
+    }
+    if (m.t === "start") { s.running = true; s.canStart = false; s.canStop = true; s.tone = "busy"; s.pct = 0; s.locked = true;
+      const tick = () => { if (!s.running) return; s.pct = Math.min(100, s.pct + 7); s.status = `手动预读 · Map12.wad.client · ${s.pct}%`; s.badge = s.pct + "%";
+        if (s.pct >= 100) { s.running = false; s.canStart = true; s.canStop = false; s.locked = false; s.tone = "ok"; s.badge = "已完成 · 100%"; s.status = "请求完成 · 已请求 5116 MiB · 8 个文件；正在监测下一局。"; receive({ t: "toast", text: "预读完成：8 个资源包，5116 MiB。" }); }
+        receive(Object.assign({}, s)); if (s.running) setTimeout(tick, 180); };
+      setTimeout(tick, 200); }
+    if (m.t === "stop") { s.running = false; s.canStart = true; s.canStop = false; s.locked = false; s.tone = "idle"; s.badge = "已停止"; s.status = "已停止预读。"; }
+    if (m.t === "inspect") setTimeout(() => receive({ t: "inspect", summary: "当前选项可读 8/8 个资源包，共 5116.7 MiB", ok: 8, total: 8, files: [["Map12.wad.client", "1520.3 MiB"], ["Map11.wad.client", "2210.4 MiB"], ["Common.wad.client", "640.8 MiB"], ["Map22.wad.client", "312.0 MiB"], ["Shaders.wad.client", "210.6 MiB"], ["UI.wad.client", "98.3 MiB"], ["Map12.zh_CN.wad.client", "80.1 MiB"], ["Map11.zh_CN.wad.client", "44.2 MiB"]].map(([n, i]) => ({ name: n, info: i, ok: true })) }), 500);
+    if (m.t === "probe") { receive({ t: "probe", state: "running" }); setTimeout(() => receive({ t: "probe", state: "done", core: 12, summary: "P95 最低，比当前目标快 3.1%", report: "CPU 12  P95 1.82 ms\nCPU 14  P95 1.88 ms\nCPU 10  P95 1.90 ms" }), 2200); }
+    if (m.t === "win" || m.t === "open" || m.t === "act" || m.t === "undo") receive({ t: "toast", text: "演示模式：「" + (m.action || m.id) + "」在程序里才会执行。", warn: true });
+    if (m.t === "ui") return;
+    if (["set", "map", "core", "stop"].includes(m.t)) receive(Object.assign({}, s));
+  },
+  init: { t: "init", version: "1.0.0 · 演示", icon: "", recommended: 14, configDir: "%LOCALAPPDATA%\\LoLOptimize", exePath: "dist\\LoL-Optimize.exe",
+    cores: [...Array(8)].flatMap((_, p) => [{ cpu: p * 2, core: p, perf: true, hybrid: true }, { cpu: p * 2 + 1, core: p, perf: true, hybrid: true }]).concat([...Array(16)].map((_, e) => ({ cpu: 16 + e, core: 8 + e, perf: false, hybrid: true }))) },
+  state: { t: "state", status: "正在监测下一次对局启动。窗口可最小化。", tone: "ok", badge: "监测中", pct: 0, running: false, canStart: true, canStop: false, locked: false,
+    dir: "C:\\WeGameApps\\英雄联盟\\Game", dirValid: true, map: 2, shared: true, shaders: true, heroes: true, automatic: true, guard: true, bind: false, boost: false,
+    core: 14, affinity: "绑定已关闭。", affinityTone: "idle", autoEnabled: true, bindEnabled: true },
+  system: { t: "system", rows: [
+    { id: "fso", kind: "switch", icon: "i-window", title: "禁用全屏优化", detail: "已为 LOL 加标记，保留 DPI 等其他兼容性标记", on: true, enabled: true, saved: true },
+    { id: "windowed", kind: "switch", icon: "i-monitor", title: "窗口化游戏优化", detail: "DX11 无边框窗口使用新的翻转呈现模式", on: true, enabled: true },
+    { id: "gpu", kind: "switch", icon: "i-gpu", title: "高性能 GPU", detail: "LOL 固定使用高性能显卡", on: true, enabled: true },
+    { id: "dvr", kind: "switch", icon: "i-record", title: "Windows 后台录制", detail: "历史捕获关闭 · 不影响 NVIDIA 即时回放", on: false, enabled: true } ] },
+  tools: { t: "tools",
+    overlay: [
+      { id: "osd", kind: "switch", icon: "i-monitor", title: "RTSS 监控显示", detail: "显示中 · 全局生效，影响所有被 RTSS 挂钩的程序", on: true, enabled: true },
+      { id: "nvOpen", kind: "key", label: "Alt + Z", icon: "i-layers", title: "NVIDIA 游戏内覆盖", detail: "打开或收起面板；停用整个覆盖层请用 NVIDIA App", enabled: true },
+      { id: "nvStats", kind: "key", label: "Alt + R", icon: "i-chart", title: "NVIDIA 性能统计", detail: "切换统计浮窗，再按一次恢复；不影响滤镜", enabled: true },
+      { id: "nvFilters", kind: "key", label: "Alt + F3", icon: "i-filter", title: "NVIDIA 游戏滤镜", detail: "在受支持的游戏内打开滤镜面板，Esc 返回", enabled: true } ],
+    apps: [
+      { id: "nvApp", kind: "open", icon: "i-gpu", title: "NVIDIA App", detail: "覆盖层总开关与驱动低延迟模式", enabled: true },
+      { id: "rtss", kind: "open", icon: "i-monitor", title: "RTSS 程序设置", detail: "运行中 · 可按应用设置 OSD", enabled: true },
+      { id: "wegame", kind: "open", icon: "i-gamepad", title: "WeGame", detail: "Cross 目录存在 · CrossProxy 未运行", enabled: true },
+      { id: "capture", kind: "open", icon: "i-record", title: "Windows 游戏捕获设置", detail: "系统设置 → 游戏 → 捕获", enabled: true } ] },
+  review: { t: "review", display: [3840, 2160, 180], matches: [
+    { when: "2026-12-15 01:54", avg: 5.43, max: 1150.6, focus: 3 }, { when: "2026-12-14 01:00", avg: 4.23, max: 1124.5, focus: 0 } ] },
+};
+
+watchTranslations();
+const tooltip=$("globalTip");
+document.addEventListener("pointermove", e => {
+  const target=document.elementFromPoint(e.clientX,e.clientY);
+  const anchor=target && target.closest("[data-tip]");
+  const text=anchor && anchor.dataset.tip;
+  tooltip.hidden=!text;
+  if(!text)return;
+  setText(tooltip,text);
+  const bounds=anchor.getBoundingClientRect(), w=tooltip.offsetWidth, h=tooltip.offsetHeight;
+  tooltip.style.left=Math.max(8,Math.min(innerWidth-w-8,bounds.left+(bounds.width-w)/2))+"px";
+  tooltip.style.top=(bounds.top>=h+8?bounds.top-h-6:Math.min(innerHeight-h-8,bounds.bottom+6))+"px";
+});
+document.addEventListener("pointerleave",()=>{tooltip.hidden=true});
+document.addEventListener("scroll",()=>{tooltip.hidden=true},true);
+buildNav();
+buildStatic();
+applyUi();
+go(0, true);
+if (host) host.addEventListener("message", (e) => { try { receive(e.data); } catch (err) { send("log", { text: "receive " + (e.data && e.data.t) + ": " + err.message }); } });
+send("ready");
+</script>
+</body>
+</html>
+

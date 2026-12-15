@@ -7,6 +7,8 @@ internal sealed class AffinityPreferences
 {
     private readonly string path;
     internal bool Enabled;
+    internal int Map = 1;
+    internal bool Automatic = true, Shared = true, Shaders, Heroes, Guard = true;
     internal int Core = -1;
     internal bool BoostPriority;
     internal string GameDirectory = "";
@@ -23,6 +25,16 @@ internal sealed class AffinityPreferences
             string key = line.Substring(0, separator).Trim();
             string value = line.Substring(separator + 1).Trim();
             int n;
+            bool flag;
+            if (key == "map" && int.TryParse(value, out n) && n >= 0 && n <= 2) Map = n;
+            if (bool.TryParse(value, out flag))
+            {
+                if (key == "automatic") Automatic = flag;
+                if (key == "shared") Shared = flag;
+                if (key == "shaders") Shaders = flag;
+                if (key == "heroes") Heroes = flag;
+                if (key == "guard") Guard = flag;
+            }
             if (key == "core" && int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out n)) Core = n;
             if (key == "enabled") Enabled = string.Equals(value, "true", StringComparison.OrdinalIgnoreCase);
             if (key == "boostPriority") BoostPriority = string.Equals(value, "true", StringComparison.OrdinalIgnoreCase);
@@ -49,6 +61,8 @@ internal sealed class AffinityPreferences
         // Write to a temporary file first so an interrupted write does not erase a previous preference.
         string temp = path + ".tmp";
         string content =
+            "map=" + Map + "\r\nautomatic=" + Automatic + "\r\nshared=" + Shared +
+            "\r\nshaders=" + Shaders + "\r\nheroes=" + Heroes + "\r\nguard=" + Guard + "\r\n" +
             "enabled=" + (enabled ? "true" : "false") + "\r\n" +
             "core=" + core.ToString(CultureInfo.InvariantCulture) + "\r\n" +
             "boostPriority=" + (boostPriority ? "true" : "false") + "\r\n" +

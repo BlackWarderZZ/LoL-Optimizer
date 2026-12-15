@@ -9,7 +9,7 @@ using System.Threading;
 
 internal static class MatchResources
 {
-    internal sealed class Result { internal int Files, Heroes, Missing, Failed; internal bool HeroPermissionDenied; }
+    internal sealed class Result { internal long Bytes; internal int Files, Heroes, Missing, Failed; internal bool HeroPermissionDenied; }
     private static readonly Regex Champion = new Regex(@"Champion\(([A-Za-z0-9_]+)\)", RegexOptions.Compiled);
 
     internal static string[] BaseFiles(string game, MapSelection map, bool shared, bool shaders)
@@ -17,11 +17,52 @@ internal static class MatchResources
         var files = new List<string>(GameResources.Files(game, map, shared, shaders));
         string final = Path.Combine(game, @"DATA\FINAL");
         string maps = Path.Combine(final, @"Maps\Shipping");
-        if (map != MapSelection.Rift) files.Add(Path.Combine(maps, "Map12.zh_CN.wad.client"));
-        if (map != MapSelection.Aram) files.Add(Path.Combine(maps, "Map11.zh_CN.wad.client"));
+        string locale = ResourceLocale(game);
+        if (map != MapSelection.Rift) AddLocalized(files.Add, maps, "Map12", locale);
+        if (map != MapSelection.Aram) AddLocalized(files.Add, maps, "Map11", locale);
         files.Add(Path.Combine(final, "Global.wad.client"));
         if (shaders) files.Add(Path.Combine(final, "ShaderCache.dx11.wad.client"));
         return files.ToArray();
+    }
+
+    internal static string ResourceLocale(string game)
+    {
+        string root = Path.GetDirectoryName(Path.GetFullPath(game));
+        if (String.IsNullOrEmpty(root)) return null;
+        string maps = Path.Combine(game, @"DATA\FINAL\Maps\Shipping");
+        var candidates = new List<string>();
+        foreach (string config in new[] {
+            Path.Combine(root, @"Config\LeagueClientSettings.yaml"),
+            Path.Combine(root, @"LeagueClient\Config\LeagueClientSettings.yaml") })
+        {
+            try
+            {
+                if (!File.Exists(config)) continue;
+                foreach (string line in File.ReadLines(config))
+                {
+                    var locale = Regex.Match(line, @"^\s*locale:\s*[""']?([a-z]{2}_[A-Z]{2})\b");
+                    if (locale.Success) candidates.Add(locale.Groups[1].Value);
+                }
+            }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+        }
+        candidates.Add(Directory.Exists(Path.Combine(root,"TCLS")) ? "zh_CN" : "en_US");
+        candidates.Add("en_US");
+        candidates.Add("zh_CN");
+        foreach (string locale in candidates)
+        {
+            if (File.Exists(Path.Combine(maps,"Map11."+locale+".wad.client")) ||
+                File.Exists(Path.Combine(maps,"Map12."+locale+".wad.client"))) return locale;
+        }
+        return null;
+    }
+
+    private static void AddLocalized(Action<string> add, string directory, string name, string locale)
+    {
+        if (locale == null) return;
+        string path = Path.Combine(directory, name + "." + locale + ".wad.client");
+        if (File.Exists(path)) add(path);
     }
 
     internal static int FindCurrentProcess(string game)
@@ -66,7 +107,7 @@ internal static class MatchResources
         catch (Win32Exception ex) { if (ex.NativeErrorCode == 5) throw; return ""; }
     }
 
-    internal static Result Run(string game, string[] baseFiles, int pid, CancellationToken cancel, Action<string,int> progress)
+    internal static Result Run(string game, string[] baseFiles, int pid, CancellationToken cancel, bool protect, Action<string,int> progress)
     {
         var result = new Result();
         var processed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -74,6 +115,8 @@ internal static class MatchResources
         var pending = new Queue<string>();
         DateTime start = DateTime.MaxValue;
         string selectedLog = null;
+        var roster = new RosterReader();
+        string locale = pid == 0 ? null : ResourceLocale(game);
         var rosterClock = Stopwatch.StartNew();
         long lastCheck = -1000, lastNewHero = 0;
         if (pid != 0)
@@ -97,33 +140,51 @@ internal static class MatchResources
             lastCheck = rosterClock.ElapsedMilliseconds;
             if (selectedLog == null) selectedLog = FindLog(game, start);
             if (selectedLog == null) return;
-            foreach (string name in ReadRoster(selectedLog))
+            foreach (string name in roster.Read(selectedLog))
             {
                 if (!champions.Add(name)) continue;
                 lastNewHero = rosterClock.ElapsedMilliseconds;
                 string folder = Path.Combine(game, @"DATA\FINAL\Champions");
                 pending.Enqueue(Path.Combine(folder, name + ".wad.client"));
-                pending.Enqueue(Path.Combine(folder, name + ".zh_CN.wad.client"));
+                AddLocalized(pending.Enqueue, folder, name, locale);
             }
             result.Heroes = champions.Count;
         };
+        Action drain = null;
         Action<string, bool> prefetch = delegate(string path, bool hero)
         {
             cancel.ThrowIfCancellationRequested();
             if (!processed.Add(path)) return;
             if (!File.Exists(path)) { result.Missing++; return; }
-            try
+            long submitted = 0;
+            for (int attempt = 0; attempt < 2; attempt++)
             {
-                CachePreloader.Run(new[] { path }, cancel, (name, done, total) =>
-                    progress((hero ? "英雄资源 · " : "地图及共用 · ") + name, total == 0 ? 100 : (int)(done * 100 / total)));
-                result.Files++;
+                try
+                {
+                    CachePreloader.Run(new[] { path }, cancel, protect, (name, done, total) =>
+                    {
+                        result.Bytes += done - submitted;
+                        submitted = done;
+                        if (!hero) { poll(); drain(); }
+                        progress((hero ? "英雄资源 · " : "地图及共用 · ") + name,
+                            total == 0 ? 100 : (int)(done * 100 / total));
+                    });
+                    result.Files++;
+                    return;
+                }
+                catch (IOException ex)
+                {
+                    // Retry a temporary sharing/lock violation once, never replay completed chunks.
+                    int code = ex.HResult & 65535;
+                    if (attempt != 0 || submitted != 0 || (code != 32 && code != 33)) break;
+                    if (cancel.WaitHandle.WaitOne(300)) cancel.ThrowIfCancellationRequested();
+                }
+                catch (UnauthorizedAccessException) { break; }
+                catch (Win32Exception) { break; }
             }
-            catch (OperationCanceledException) { throw; }
-            catch (IOException) { result.Failed++; }
-            catch (UnauthorizedAccessException) { result.Failed++; }
-            catch (Win32Exception) { result.Failed++; }
+            result.Failed++;
         };
-        Action drain = delegate
+        drain = delegate
         {
             while (pending.Count != 0) prefetch(pending.Dequeue(), true);
         };
@@ -131,21 +192,7 @@ internal static class MatchResources
         {
             cancel.ThrowIfCancellationRequested();
             poll(); drain();
-            if (!processed.Add(path)) continue;
-            if (!File.Exists(path)) { result.Missing++; continue; }
-            try
-            {
-                CachePreloader.Run(new[] { path }, cancel, (name, done, total) =>
-                {
-                    poll(); drain();
-                    progress("地图及共用 · " + name, total == 0 ? 100 : (int)(done * 100 / total));
-                });
-                result.Files++;
-            }
-            catch (OperationCanceledException) { throw; }
-            catch (IOException) { result.Failed++; }
-            catch (UnauthorizedAccessException) { result.Failed++; }
-            catch (Win32Exception) { result.Failed++; }
+            prefetch(path, false);
         }
         if (pid != 0)
         {
@@ -183,24 +230,37 @@ internal static class MatchResources
         return chosen;
     }
 
-    internal static IEnumerable<string> ReadRoster(string path)
+    internal sealed class RosterReader
     {
-        var names = new List<string>();
-        try
+        private long offset;
+        private string remainder = "";
+        internal IEnumerable<string> Read(string path)
         {
-            using (var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
-            using (var reader = new StreamReader(file))
+            var names = new List<string>();
+            try
             {
-                string line;
-                while ((line = reader.ReadLine()) != null)
+                using (var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
                 {
-                    if (line.IndexOf("ROST| CONNECTION READY", StringComparison.OrdinalIgnoreCase) < 0) continue;
-                    Match match = Champion.Match(line);
-                    if (match.Success) names.Add(match.Groups[1].Value);
+                    if (file.Length < offset) { offset = 0; remainder = ""; }
+                    file.Position = offset;
+                    if (file.Length == offset) return names;
+                    using (var reader = new StreamReader(file))
+                    {
+                        string text = remainder + reader.ReadToEnd();
+                        offset = file.Position;
+                        int end = text.LastIndexOf('\n') + 1;
+                        remainder = text.Substring(end);
+                        foreach (string line in text.Substring(0, end).Split('\n'))
+                        {
+                            if (line.IndexOf("ROST| CONNECTION READY", StringComparison.OrdinalIgnoreCase) < 0) continue;
+                            foreach (Match match in Champion.Matches(line)) names.Add(match.Groups[1].Value);
+                        }
+                    }
                 }
             }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+            return names;
         }
-        catch (IOException) { }
-        return names;
     }
 }

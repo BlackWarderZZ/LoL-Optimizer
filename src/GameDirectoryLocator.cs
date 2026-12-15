@@ -38,13 +38,14 @@ internal static class GameDirectoryLocator
         return "";
     }
 
-    private static string NormalizeCandidate(string candidate)
+    internal static string NormalizeCandidate(string candidate)
     {
         if (string.IsNullOrEmpty(candidate)) return "";
         try
         {
             string trimmed = candidate.Trim().Trim('"');
-            if (trimmed.Length == 0) return "";
+            if (trimmed.Length == 0 || !Path.IsPathRooted(trimmed)) return "";
+            trimmed = Path.GetFullPath(trimmed).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
             if (GameResources.IsGameDirectory(trimmed)) return trimmed;
             string child = Path.Combine(trimmed, "Game");
             if (GameResources.IsGameDirectory(child)) return child;

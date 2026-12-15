@@ -81,7 +81,7 @@ internal sealed class VerifiedBuildStore
 #if TEST
         return Path.Combine(Environment.CurrentDirectory, @"work\affinity-preferences-test\verified-builds.ini");
 #else
-        return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"LoLResourcePreloader\verified-builds.ini");
+        return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"LoLOptimize\verified-builds.ini");
 #endif
     }
 

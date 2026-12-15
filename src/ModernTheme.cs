@@ -7,33 +7,33 @@ using System.Windows.Forms;
 
 internal static class ThemePalette
 {
-    internal static readonly Color CanvasBg = Color.FromArgb(10, 15, 28);
-    internal static readonly Color WindowBorder = Color.FromArgb(31, 46, 71);
-    internal static readonly Color HeaderLeft = Color.FromArgb(11, 18, 33);
-    internal static readonly Color HeaderMid = Color.FromArgb(18, 29, 52);
-    internal static readonly Color HeaderRight = Color.FromArgb(11, 18, 33);
-    internal static readonly Color HeaderDivider = Color.FromArgb(28, 42, 66);
+    internal static readonly Color CanvasBg = Color.FromArgb(13, 16, 23);
+    internal static readonly Color WindowBorder = Color.FromArgb(36, 43, 57);
+    internal static readonly Color HeaderLeft = Color.FromArgb(13, 16, 23);
+    internal static readonly Color HeaderMid = Color.FromArgb(13, 16, 23);
+    internal static readonly Color HeaderRight = Color.FromArgb(13, 16, 23);
+    internal static readonly Color HeaderDivider = Color.FromArgb(28, 34, 46);
 
-    internal static readonly Color CardBg = Color.FromArgb(17, 24, 39);
-    internal static readonly Color CardBorder = Color.FromArgb(31, 45, 70);
+    internal static readonly Color CardBg = Color.FromArgb(21, 25, 34);
+    internal static readonly Color CardBorder = Color.FromArgb(33, 39, 52);
     internal static readonly Color CardTopHighlight = Color.FromArgb(16, 255, 255, 255);
-    internal static readonly Color CardDivider = Color.FromArgb(27, 40, 62);
+    internal static readonly Color CardDivider = Color.FromArgb(31, 37, 49);
 
-    internal static readonly Color InputBg = Color.FromArgb(12, 19, 34);
-    internal static readonly Color InputBorder = Color.FromArgb(36, 50, 75);
-    internal static readonly Color InputHoverBorder = Color.FromArgb(56, 189, 248);
+    internal static readonly Color InputBg = Color.FromArgb(13, 16, 22);
+    internal static readonly Color InputBorder = Color.FromArgb(44, 52, 68);
+    internal static readonly Color InputHoverBorder = Color.FromArgb(77, 145, 255);
 
-    internal static readonly Color PrimaryLeft = Color.FromArgb(37, 99, 235);
-    internal static readonly Color PrimaryRight = Color.FromArgb(14, 165, 233);
-    internal static readonly Color PrimaryHoverLeft = Color.FromArgb(59, 130, 246);
-    internal static readonly Color PrimaryHoverRight = Color.FromArgb(56, 189, 248);
-    internal static readonly Color PrimaryPressLeft = Color.FromArgb(29, 78, 216);
-    internal static readonly Color PrimaryPressRight = Color.FromArgb(2, 132, 199);
+    internal static readonly Color PrimaryLeft = Color.FromArgb(59, 113, 246);
+    internal static readonly Color PrimaryRight = Color.FromArgb(34, 184, 236);
+    internal static readonly Color PrimaryHoverLeft = Color.FromArgb(86, 136, 255);
+    internal static readonly Color PrimaryHoverRight = Color.FromArgb(64, 205, 247);
+    internal static readonly Color PrimaryPressLeft = Color.FromArgb(45, 92, 214);
+    internal static readonly Color PrimaryPressRight = Color.FromArgb(20, 150, 205);
 
-    internal static readonly Color SecondaryBg = Color.FromArgb(24, 34, 53);
-    internal static readonly Color SecondaryHoverBg = Color.FromArgb(34, 48, 74);
-    internal static readonly Color SecondaryPressBg = Color.FromArgb(19, 28, 44);
-    internal static readonly Color SecondaryBorder = Color.FromArgb(43, 59, 88);
+    internal static readonly Color SecondaryBg = Color.FromArgb(30, 35, 47);
+    internal static readonly Color SecondaryHoverBg = Color.FromArgb(39, 46, 61);
+    internal static readonly Color SecondaryPressBg = Color.FromArgb(24, 28, 38);
+    internal static readonly Color SecondaryBorder = Color.FromArgb(48, 56, 74);
 
     internal static readonly Color DangerBg = Color.FromArgb(44, 21, 32);
     internal static readonly Color DangerBorder = Color.FromArgb(225, 29, 72);
@@ -41,24 +41,27 @@ internal static class ThemePalette
     internal static readonly Color DangerHoverBg = Color.FromArgb(190, 18, 60);
     internal static readonly Color DangerPressBg = Color.FromArgb(159, 18, 57);
 
-    internal static readonly Color DisabledBg = Color.FromArgb(20, 28, 43);
-    internal static readonly Color DisabledBorder = Color.FromArgb(30, 41, 59);
-    internal static readonly Color DisabledText = Color.FromArgb(75, 92, 120);
+    internal static readonly Color DisabledBg = Color.FromArgb(24, 28, 37);
+    internal static readonly Color DisabledBorder = Color.FromArgb(35, 41, 54);
+    internal static readonly Color DisabledText = Color.FromArgb(84, 94, 112);
 
-    internal static readonly Color TextPrimary = Color.FromArgb(241, 245, 249);
-    internal static readonly Color TextSecondary = Color.FromArgb(148, 163, 184);
-    internal static readonly Color TextMuted = Color.FromArgb(100, 116, 139);
+    internal static readonly Color TextPrimary = Color.FromArgb(236, 239, 245);
+    internal static readonly Color TextSecondary = Color.FromArgb(156, 165, 182);
+    internal static readonly Color TextMuted = Color.FromArgb(105, 115, 133);
     internal static readonly Color AccentCyan = Color.FromArgb(56, 189, 248);
-    internal static readonly Color BadgeBg = Color.FromArgb(19, 32, 56);
-    internal static readonly Color BadgeBorder = Color.FromArgb(36, 59, 97);
+    internal static readonly Color BadgeBg = Color.FromArgb(24, 31, 46);
+    internal static readonly Color BadgeBorder = Color.FromArgb(42, 54, 78);
     internal static readonly Color BadgeText = Color.FromArgb(125, 211, 252);
 
-    internal static readonly Color WellBg = Color.FromArgb(11, 18, 32);
-    internal static readonly Color WellBorder = Color.FromArgb(27, 40, 64);
+    internal static readonly Color WellBg = Color.FromArgb(16, 20, 28);
+    internal static readonly Color WellBorder = Color.FromArgb(33, 39, 52);
 
     internal static readonly Color StatusGreen = Color.FromArgb(52, 211, 153);
     internal static readonly Color StatusAmber = Color.FromArgb(251, 191, 36);
     internal static readonly Color StatusRed = Color.FromArgb(244, 63, 94);
+    internal static readonly Color SidebarBg = Color.FromArgb(10, 12, 18);
+    internal static readonly Color RowHover = Color.FromArgb(26, 31, 42);
+    internal static readonly Color NavSelected = Color.FromArgb(27, 33, 46);
     internal static readonly Color StatusSlate = Color.FromArgb(100, 116, 139);
 
     internal static GraphicsPath CreateRoundedRect(RectangleF bounds, float radius)
@@ -89,7 +92,6 @@ internal static class ThemePalette
 internal static class DarkDwmHelper
 {
     private const int WM_NCLBUTTONDOWN = 0x00A1;
-    private static readonly IntPtr HTCAPTION = new IntPtr(2);
 
     [DllImport("user32.dll")]
     private static extern bool SetProcessDPIAware();
@@ -137,17 +139,21 @@ internal static class DarkDwmHelper
             // DWMWA_WINDOW_CORNER_PREFERENCE = 33, DWMWCP_ROUND = 2
             int round = 2;
             DwmSetWindowAttribute(hwnd, 33, ref round, 4);
+            int noBorder = unchecked((int)0xfffffffe); // DWMWA_COLOR_NONE
+            DwmSetWindowAttribute(hwnd, 34, ref noBorder, 4);
         }
         catch (Exception) { }
     }
 
-    internal static void BeginWindowDrag(IntPtr hwnd)
+    internal static void BeginWindowDrag(IntPtr hwnd, int hit = 2)
     {
         if (hwnd == IntPtr.Zero) return;
         try
         {
             ReleaseCapture();
-            SendMessage(hwnd, WM_NCLBUTTONDOWN, HTCAPTION, IntPtr.Zero);
+            Point pointer = Cursor.Position;
+            int coordinates = (pointer.X & 0xffff) | ((pointer.Y & 0xffff) << 16);
+            SendMessage(hwnd, WM_NCLBUTTONDOWN, new IntPtr(hit), new IntPtr(coordinates));
         }
         catch (Exception) { }
     }
@@ -411,8 +417,8 @@ internal sealed class ToggleSwitch : CheckBox
             }
             else
             {
-                Color trackFill = Color.FromArgb(26, 36, 56);
-                Color trackBorder = hovered ? Color.FromArgb(75, 101, 142) : Color.FromArgb(51, 69, 99);
+                Color trackFill = Color.FromArgb(34, 40, 53);
+                Color trackBorder = hovered ? Color.FromArgb(88, 100, 124) : Color.FromArgb(58, 67, 86);
                 using (var fillBrush = new SolidBrush(trackFill))
                 using (var pen = new Pen(trackBorder, 1f))
                 {
