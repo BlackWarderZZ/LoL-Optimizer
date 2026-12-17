@@ -9,7 +9,7 @@ using System.Windows.Forms;
 // What the tray menu shows; read from the main window each time the menu opens.
 internal sealed class TrayState
 {
-    internal string Status = "", Accent = "", Language = "zh";
+    internal string Status = "", Accent = "", Language = "zh", Update = "";
     internal bool Running, CanStart, CanStop, Automatic, AutomaticEnabled, Bind, BindEnabled, MapEnabled, CloseToTray, Dark;
     internal int Map, Theme;
     // "on" or "off"; anything else means it cannot be switched from here. Null while it is still being read.
@@ -33,7 +33,7 @@ internal sealed class TrayMenu : ContextMenuStrip
     private sealed class Entry : ToolStripMenuItem
     {
         internal string Label, Glyph, Detail = "";
-        internal bool Header, Danger, IsSwitch, On;
+        internal bool Header, Danger, IsSwitch, On, Mark;
         internal float Knob, Glow;
         // A row of choices: their names, the chosen one, and the place of the moving highlight.
         internal string[] Options;
@@ -74,6 +74,8 @@ internal sealed class TrayMenu : ContextMenuStrip
         Add("reload", "\uE72C", RowHeight);
         Items.Add(new ToolStripSeparator());
         Add("exit", "\uE711", RowHeight).Danger = true;
+        // Windows Forms picks the place of the menu before Opening runs, so the size has to be right before the first click.
+        Arrange();
         Opening += delegate { command("menu"); Fill(true); Opacity = 0; ticks = 0; clock.Start(); };
         Closing += delegate(object sender, ToolStripDropDownClosingEventArgs e)
         {
@@ -112,14 +114,19 @@ internal sealed class TrayMenu : ContextMenuStrip
         return language == "en" ? en : language == "ja" ? ja : language == "zh-Hant" ? hant : zh;
     }
 
+    private void Arrange()
+    {
+        float scale = Scale();
+        // The base class measures item texts only and would cut the switches off.
+        MinimumSize = new Size((int)(MenuWidth * scale), 0);
+        foreach (var e in entries) e.Size = new Size((int)(MenuWidth * scale), (int)((int)e.Tag * scale));
+    }
+
     private void Fill(bool opening)
     {
         state = read();
         string l = state.Language;
-        float scale = Scale();
         BackColor = Panel;
-        // The base class measures item texts only and would cut the switches off.
-        MinimumSize = new Size((int)(MenuWidth * scale), 0);
         foreach (var e in entries)
         {
             switch (e.Name)
@@ -145,7 +152,10 @@ internal sealed class TrayMenu : ContextMenuStrip
                     e.Choice = state.Theme;
                     break;
                 case "settings": e.Label = Word(l, "打开设置", "開啟設定", "設定を開く", "Settings"); break;
-                case "update": e.Label = Word(l, "检查更新", "檢查更新", "更新を確認", "Check for updates"); break;
+                case "update":
+                    e.Mark = state.Update.Length != 0;
+                    e.Label = e.Mark ? Word(l, "更新到 ", "更新到 ", "更新：", "Update to ") + state.Update : Word(l, "检查更新", "檢查更新", "更新を確認", "Check for updates");
+                    break;
                 case "reload": e.Label = Word(l, "重新加载界面", "重新載入介面", "画面を再読み込み", "Reload the window"); break;
                 case "taskbar": e.Label = Word(l, "任务栏图标设置", "工作列圖示設定", "タスクバーの設定", "Taskbar icon settings"); break;
                 case "exit": e.Label = Word(l, "退出", "結束", "終了", "Exit"); break;
@@ -153,8 +163,8 @@ internal sealed class TrayMenu : ContextMenuStrip
             // Text is what screen readers announce; the painter draws Label itself.
             e.Text = e.Options == null ? e.Label : e.Label + ": " + e.Options[e.Choice];
             if (opening) { e.Knob = e.On ? 1 : 0; e.Glow = 0; e.Slide = e.Choice; e.PressedAt = -1; }
-            e.Size = new Size((int)(MenuWidth * scale), (int)((int)e.Tag * scale));
         }
+        Arrange();
         Invalidate();
     }
 
@@ -278,6 +288,8 @@ internal sealed class TrayMenu : ContextMenuStrip
             using (var brush = new SolidBrush(ink))
                 g.DrawString(e.Label, text, brush, new RectangleF(46 * k, 0, e.Width - (e.Options != null ? 66 + OptionWidth * e.Options.Length : e.IsSwitch ? 102 : 60) * k, e.Height), left);
         }
+        if (e.Mark)
+            using (var dot = new SolidBrush(Color.FromArgb(235, 68, 56))) g.FillEllipse(dot, e.Width - 29 * k, (e.Height - 8 * k) / 2, 8 * k, 8 * k);
         if (e.Options != null)
         {
             float x = OptionsLeft(e), w = OptionWidth * k, h = 24 * k, y = (e.Height - h) / 2;

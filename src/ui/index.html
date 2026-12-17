@@ -106,6 +106,12 @@ svg.i { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-widt
 .brand b { display: block; font-size: 14px; font-weight: 600; line-height: 1.3; white-space: nowrap; }
 .brand span { display: block; font-size: 11px; color: var(--text-3); line-height: 1.4; }
 
+.brand .new-ver { display: flex; align-items: center; gap: 5px; font-size: 11px; line-height: 1.4; color: var(--a-fg); white-space: nowrap; }
+.brand .new-ver[hidden], .brand:has(.new-ver:not([hidden])) #ver { display: none; }
+.brand .new-ver::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #eb4438; animation: newVer 2.6s ease-in-out 3; }
+.brand .new-ver:hover { text-decoration: underline; text-underline-offset: 3px; }
+@keyframes newVer { 50% { box-shadow: 0 0 0 4px rgba(235, 68, 56, .22); } }
+#navUpd { background: #eb4438; }
 .nav { position: relative; display: flex; flex-direction: column; gap: 1px; }
 .nav-cap { font-size: 11px; color: var(--text-3); padding: 14px 12px 5px; }
 .nav-ind { position: absolute; left: 0; right: 0; top: 0; height: 36px; border-radius: 9px; background: var(--panel); box-shadow: var(--shadow); transition: transform .5s var(--spring), opacity .15s; }
@@ -125,7 +131,7 @@ svg.i { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-widt
 .live .bar { position: absolute; left: 12px; bottom: 0; height: 2px; width: 0; max-width: calc(100% - 24px); border-radius: 2px; background: var(--a-fg); transition: width .4s var(--ease); }
 
 main { display: flex; flex-direction: column; min-width: 0; min-height: 0; margin: 6px 6px 6px 0; border-radius: 12px; background: var(--sheet); border: 1px solid var(--line); overflow: hidden; }
-.top { display: flex; align-items: center; height: 60px; padding: 0 6px 0 32px; flex: none; }
+.top { display: flex; align-items: center; height: 60px; padding: 0 6px 0 var(--gutter); flex: none; }
 .crumb h1 { font-size: 19px; font-weight: 600; letter-spacing: .2px; }
 .crumb p { display: none; }
 .win { margin-left: auto; display: flex; gap: 2px; align-self: flex-start; margin-top: 6px; }
@@ -137,7 +143,9 @@ main { display: flex; flex-direction: column; min-width: 0; min-height: 0; margi
 
 /* Pages that are not open are not laid out at all, so they cost no rendering memory. */
 .pages { position: relative; flex: 1; min-height: 0; }
-.page { position: absolute; inset: 0; display: none; overflow-y: auto; overflow-x: hidden; padding: 2px 32px 32px; }
+/* On a wide window the content stays one readable column, with the title above its left edge. */
+:root { --gutter: max(32px, calc((100% - 1080px) / 2)); }
+.page { position: absolute; inset: 0; display: none; overflow-y: auto; overflow-x: hidden; padding: 2px var(--gutter) 32px; }
 .page.on { display: block; }
 @keyframes fadeIn { from { opacity: 0; } }
 .page::-webkit-scrollbar, .news-body::-webkit-scrollbar { width: 10px; }
@@ -245,7 +253,7 @@ input[type="number"] { width: 76px; padding: 0 8px; text-align: right; font-vari
 
 /* ---------- home: the map that will be preloaded, and what happens when a match starts ---------- */
 .page[data-page="0"] { scrollbar-gutter: stable; top: -60px; padding: 0 0 16px; }
-.home { display: flex; flex-direction: column; min-height: 100%; }
+.home { display: flex; flex-direction: column; min-height: 100%; max-width: 1320px; margin: 0 auto; }
 html[data-page="0"] .crumb { display: none; }
 html[data-page="0"] .news-pill { margin-left: 8px; }
 .top { position: relative; z-index: 2; }
@@ -253,6 +261,10 @@ html[data-page="0"] .news-pill { margin-left: 8px; }
 .scene canvas { position: absolute; right: 0; top: 0; cursor: grab; touch-action: pan-y; mask-image: linear-gradient(#000 calc(100% - 14px), transparent); }
 .scene.flat canvas, .scene.flat .sidetag { display: none; }
 .sidetag { position: absolute; z-index: 1; min-width: 92px; justify-content: center; right: calc(var(--scene-w, 620px) / 2); bottom: 0; translate: 50% 0; display: inline-flex; align-items: center; gap: 7px; height: 26px; padding: 0 10px; border-radius: 13px; font-size: 12px; color: var(--text-2); background: color-mix(in srgb, var(--panel) 80%, transparent); border: 1px solid var(--line); transition: color .15s, border-color .15s; white-space: nowrap; }
+.hero-name { position: absolute; z-index: 2; translate: 50% calc(-100% - 2px); padding: 3px 9px; border-radius: 7px; font-size: 12px; font-weight: 500; white-space: nowrap; color: var(--text); background: var(--pop); border: 1px solid var(--line-2); box-shadow: var(--shadow); opacity: 0; pointer-events: none; transition: opacity .15s; }
+.hero-name.on { opacity: 1; }
+.sidetag em img { width: 20px; height: 20px; margin: -4px 6px -4px 0; border-radius: 50%; vertical-align: middle; box-shadow: 0 0 0 1.5px #e5b84a; }
+.sidetag em { font-style: normal; margin-left: 8px; padding-left: 8px; border-left: 1px solid var(--line-2); }
 .sidetag span b { margin-right: 8px; font-weight: 600; color: var(--text); }
 .sidetag:hover { color: var(--text); border-color: var(--line-3); }
 .sidetag i { width: 8px; height: 8px; border-radius: 2px; rotate: 45deg; background: var(--team); transition: background .4s; }
@@ -307,6 +319,9 @@ html[data-page="0"] .news-pill { margin-left: 8px; }
 .home-foot span { display: block; font-size: 12.5px; line-height: 1.5; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .home-foot .warn span { color: var(--warn); }
 .home-gap { flex: none; height: 14px; }
+@media (min-width: 1400px) and (min-height: 800px) { .scene-copy { width: 290px; } .scene-copy h2 { font-size: 46px; } .scene-copy p { font-size: 14px; margin-top: 10px; } .scene-copy .go { margin-top: 18px; } }
+/* Spare height goes around the list, not all of it above the bottom row. */
+@media (min-height: 760px) and (min-width: 1101px) { .scene { margin-top: auto; } .home-grid { margin-top: auto; } }
 
 .hero, #affState { border-radius: 14px; background: var(--panel); border: 1px solid var(--line); box-shadow: var(--card-shadow); }
 .hero { padding: 22px 24px 20px; }
@@ -571,7 +586,7 @@ html[data-motion="reduced"] *, html[data-motion="reduced"] *::before, html[data-
   <aside class="side">
     <div class="brand drag">
       <div class="logo"><img id="logo" alt="" onerror="this.style.visibility='hidden'"></div>
-      <div><b>LoL Optimizer</b><span id="ver">—</span></div>
+      <div><b>LoL Optimizer</b><span id="ver">—</span><button class="new-ver nodrag" id="newVer" hidden></button></div>
     </div>
     <nav class="nav" id="nav">
       <div class="nav-ind" id="navInd"></div>
@@ -606,6 +621,7 @@ html[data-motion="reduced"] *, html[data-motion="reduced"] *::before, html[data-
             </div>
             <div class="seg" id="segMapHome"></div>
           </div>
+          <span class="hero-name" id="heroName"></span>
           <button class="sidetag" id="sideTag" data-help="side"><i></i><span></span><svg class="i"><use href="#i-swap"/></svg></button>
         </div>
         <div class="home-grid">
@@ -743,7 +759,8 @@ html[data-motion="reduced"] *, html[data-motion="reduced"] *::before, html[data-
         <div class="rows">
           <div class="row"><span class="ico"><svg class="i"><use href="#i-sun"/></svg></span><div class="txt"><b>主题</b><span>跟随系统时随 Windows 的浅色 / 深色设置切换。</span></div><div class="seg" id="segTheme"></div></div>
           <div class="row"><span class="ico"><svg class="i"><use href="#i-palette"/></svg></span><div class="txt"><b>强调色</b><span id="accentName">海蓝</span></div><div class="swatches" id="swatches"></div></div>
-          <div class="row"><span class="ico"><svg class="i"><use href="#i-zoom"/></svg></span><div class="txt"><b>界面缩放<i class="help" data-help="zoom"><svg class="i"><use href="#i-info"/></svg></i></b><span>高分屏上觉得字小可以调大，窗口大小不变。</span></div><div class="seg" id="segZoom"></div></div>
+          <div class="row"><span class="ico"><svg class="i"><use href="#i-monitor"/></svg></span><div class="txt"><b>窗口大小<i class="help" data-help="window"><svg class="i"><use href="#i-info"/></svg></i></b><span>选好后点「设置分辨率」，以后每次打开都用它。</span></div><div class="tail"><select id="windowSize" aria-label="窗口大小"></select><button class="btn" id="windowApply">设置分辨率</button><button class="btn ghost" id="windowReset"><svg class="i"><use href="#i-refresh"/></svg>恢复原始大小</button></div></div>
+          <div class="row"><span class="ico"><svg class="i"><use href="#i-zoom"/></svg></span><div class="txt"><b>界面缩放<i class="help" data-help="zoom"><svg class="i"><use href="#i-info"/></svg></i></b><span>觉得字小可以调大，窗口大小不变。</span></div><div class="seg" id="segZoom"></div></div>
           <div class="row"><span class="ico"><svg class="i"><use href="#i-wave"/></svg></span><div class="txt"><b>动效</b><span>减弱后只保留必要的淡入淡出，适合远程桌面或低配电脑。</span></div><div class="seg" id="segMotion"></div></div>
         </div>
         <div class="label">客户端</div>
@@ -760,7 +777,7 @@ html[data-motion="reduced"] *, html[data-motion="reduced"] *::before, html[data-
             <div class="txt"><b><span id="updTitle">当前版本</span><i class="help" data-help="update"><svg class="i"><use href="#i-info"/></svg></i></b><span id="updLine">—</span><div class="upd-bar" id="updBar"><i id="updFill"></i></div></div>
             <div class="tail"><button class="btn ghost" id="btnUpdPage" style="display:none">新版说明</button><button class="btn" id="btnUpd">检查更新</button></div></div>
           <div class="row"><span class="ico"><svg class="i"><use href="#i-doc"/></svg></span><div class="txt"><b>更新说明</b><span>最近几个版本改了什么</span></div><div class="tail"><button class="btn" id="newsOpen"><svg class="i"><use href="#i-open"/></svg>打开</button></div></div>
-          <div class="row"><span class="ico"><svg class="i"><use href="#i-refresh"/></svg></span><div class="txt"><b>自动检查更新<i class="help" data-help="autoUpdate"><svg class="i"><use href="#i-info"/></svg></i></b><span>启动时检查 GitHub 发布页。有新版本只提示，下载和安装都需要你确认。</span></div><button class="sw" role="switch" id="swAutoUpd"></button></div>
+          <div class="row"><span class="ico"><svg class="i"><use href="#i-refresh"/></svg></span><div class="txt"><b>自动检查更新<i class="help" data-help="autoUpdate"><svg class="i"><use href="#i-info"/></svg></i></b><span>挂在托盘时也会定期检查。有新版本只提示，下载和安装都需要你确认。</span></div><button class="sw" role="switch" id="swAutoUpd"></button></div>
         </div>
         <div class="label">数据与支持</div>
         <div class="rows">
@@ -1511,13 +1528,10 @@ const HELP_TEXT = {
   close: ["选「最小化到托盘」时，点右上角 × 只隐藏窗口，后台监测继续。\n彻底退出请用托盘菜单或「设置 → 退出程序」。",
     "With Minimize to tray, the × button only hides the window and monitoring continues.\nTo quit, use the tray menu or Settings → Exit.",
     "「トレイに最小化」では × でウィンドウを隠すだけで監視は続きます。\n終了はトレイメニューか設定から行います。"],
-  zoom: ["整体放大或缩小界面文字和控件。高分屏或觉得字小时可调大。", "Scales text and controls. Increase it on high-resolution screens.", "文字とコントロールを拡大・縮小します。"],
-  update: ["从 GitHub 发布页下载新版本，校验 SHA-256 通过后，在重启时替换程序文件，配置保留。",
-    "Downloads the new version from GitHub, verifies its SHA-256, and replaces the program files on restart. Settings are kept.",
-    "GitHub から新バージョンをダウンロードし、SHA-256 を確認して再起動時に置き換えます。設定は保持されます。"],
-  autoUpdate: ["启动时检查 GitHub 发布页，最多每 20 小时一次。发现新版本只在这里和侧栏提示，下载和安装都需要你确认。",
-    "Checks GitHub releases at startup, at most every 20 hours. New versions are only announced here and in the sidebar; you confirm the download and install.",
-    "起動時に GitHub を確認します（最大 20 時間に 1 回）。新しいバージョンは通知のみで、更新は確認後に行います。"],
+  window: ["常用的几种大小，最高到 4K，只列出这台显示器放得下的。原始大小最紧凑，多数人够用；窗口越大，文字和地图也会跟着放大。拖动边缘或点最大化只影响这一次，拖乱了点「恢复原始大小」就能回来。", "Common sizes up to 4K; only those that fit this display are listed. The original size is compact and enough for most. Text and the map grow with the window. Dragging an edge or maximizing only affects the current session; Original size brings the window back.", "4K までの一般的な大きさのうち、この画面に収まるものを表示します。標準が最もコンパクトです。ウィンドウに合わせて文字とマップも大きくなります。端のドラッグや最大化はその回だけ有効で、「元のサイズに戻す」で戻せます。"],
+  zoom: ["整体放大或缩小界面文字和控件。窗口拉大或最大化时界面会自动跟着放大一些，这里的比例在此基础上再乘。", "Scales text and controls. The interface already grows with a large or maximized window; this is applied on top.", "文字とコントロールを拡大・縮小します。ウィンドウを大きくすると自動でも拡大され、ここの倍率はその上に掛かります。"],
+  update: ["从 GitHub 下载新版本；连不上或太慢时自动换到备用线路，不需要代理。SHA-256 校验通过后，在重启时替换程序文件，配置保留。", "Downloads new versions from GitHub and switches to alternative sources when it is unreachable or slow. After the SHA-256 check passes, files are replaced on restart and your settings stay.", "GitHub から新版をダウンロードし、つながらない・遅い場合は別のダウンロード元に切り替えます。SHA-256 の確認後、再起動時にファイルを置き換え、設定は残ります。"],
+  autoUpdate: ["每 12 小时最多检查一次，挂在托盘时也会，对局中不检查。发现新版本时，托盘图标、任务栏和左上角会出现红点，Windows 通知每个版本只弹一次。下载和安装都需要你确认。", "Checks at most every 12 hours, also in the tray, and never during a match. A red dot appears on the tray icon, the taskbar button and in the window; Windows announces each version once. You confirm the download and install.", "最大 12 時間に 1 回、トレイでも確認します（試合中は除く）。新版があるとトレイ、タスクバー、画面左上に赤い点が付き、Windows の通知は版ごとに 1 回だけです。ダウンロードとインストールは確認後に行います。"],
   diag: ["把版本、Windows 版本、CPU、显卡、客户端路径和自检结果复制到剪贴板。不包含账号或个人信息。",
     "Copies the version, Windows build, CPU, GPU, client paths and self-check result to the clipboard. No account or personal data.",
     "バージョン、Windows、CPU、GPU、クライアントの場所、自己診断結果をコピーします。アカウント情報は含みません。"],
@@ -1574,11 +1588,17 @@ for (const [zh, en, ja] of [
   ["缩到托盘时后台监测继续，自动预读与绑核照常工作。", "In the tray, monitoring continues and automatic preloading and pinning keep working.", "トレイでも監視は続き、自動先読みとコア固定は動作します。"],
   ["跟随系统时随 Windows 的浅色 / 深色设置切换。", "System follows the Windows light or dark setting.", "システムに合わせると Windows のライト／ダーク設定に従います。"],
   ["界面缩放", "Interface scale", "表示倍率"],
-  ["高分屏上觉得字小可以调大，窗口大小不变。", "Enlarge text on high-resolution screens; the window size stays the same.", "高解像度で文字が小さい時に拡大します。"],
+  ["觉得字小可以调大，窗口大小不变。", "Enlarge text if it looks small; the window size stays the same.", "文字が小さい時に拡大します。ウィンドウの大きさは変わりません。"],
+  ["窗口大小", "Window size", "ウィンドウの大きさ"],
+  ["选好后点「设置分辨率」，以后每次打开都用它。", "Pick one and press Set size; it is used every time the window opens.", "選んで「サイズを設定」を押すと、次回からもその大きさで開きます。"],
+  ["设置分辨率", "Set size", "サイズを設定"],
+  ["恢复原始大小", "Original size", "元のサイズに戻す"],
+  ["原始大小（推荐）", "Original (recommended)", "元のサイズ（推奨）"],
+  ["最大化", "Maximized", "最大化"],
   ["减弱后只保留必要的淡入淡出，适合远程桌面或低配电脑。", "Reduced keeps only essential fades, good for remote desktop or slower PCs.", "必要なフェードのみ残します。"],
   ["本机自检", "Self-check", "自己診断"],
   ["重新自检", "Run again", "再診断"],
-  ["启动时检查 GitHub 发布页。有新版本只提示，下载和安装都需要你确认。", "Checks GitHub releases at startup. New versions are announced; you confirm the download and install.", "起動時に GitHub を確認します。更新は確認後に行います。"],
+  ["挂在托盘时也会定期检查。有新版本只提示，下载和安装都需要你确认。", "Also checks while in the tray. New versions are announced; you confirm the download and install.", "トレイに置いたままでも定期的に確認します。更新は確認後に行います。"],
   ["数据与支持", "Data and support", "データとサポート"],
   ["复制诊断信息", "Copy diagnostics", "診断情報をコピー"],
   ["版本、系统、CPU、显卡和客户端路径。反馈问题时粘贴给开发者。", "Version, system, CPU, GPU and client paths, for bug reports.", "バージョン、システム、CPU、GPU、クライアントの場所。不具合報告用です。"],
@@ -1748,6 +1768,13 @@ for (const [zh, en, ja] of [
   ["进局时自动完成", "Done for you at match start", "試合開始時に自動で実行"],
   ["未开启绑定", "Binding is off", "固定はオフ"],
   ["显示器", "Display", "ディスプレイ"],
+  ["可更新到 ", "Update to ", "更新："],
+  ["上一局 ", "Last match: ", "前の試合："],
+  ["上路", "Top", "トップ"],
+  ["打野", "Jungle", "ジャングル"],
+  ["中路", "Mid", "ミッド"],
+  ["下路", "Bot", "ボット"],
+  ["辅助", "Support", "サポート"],
   ["已绑定 CPU ", "Pinned to CPU ", "固定済み CPU "],
   ["进局后绑定 CPU ", "Will use CPU ", "試合中に固定 CPU "],
   ["还没找到，点这里选择", "Not found. Click to choose", "見つかりません。クリックして選択"],
@@ -1795,6 +1822,13 @@ const textSources = new WeakMap();
 const attrSources = new WeakMap();
 // Newest first. Add an entry for every release: release.ps1 stops when the current version is missing.
 const CHANGES = [
+  { v: "1.1.1", items: [
+    ["地图换成从自己基地看向对面的视角，红蓝两方都一样，比例也重新调过。", "The map is now seen from behind your own base, on either side, with better proportions.", "マップを自陣の後ろから眺める視点に変更し、比率も調整しました。"],
+    ["地图上显示英雄头像：进局后显示双方十人，平时显示自己上一局的英雄。头像取自本机客户端，不联网。", "Champion portraits on the map: all ten players during a match, your last champion otherwise. They are read from the installed client, not downloaded.", "マップにチャンピオンの肖像を表示します。試合中は両チーム 10 人、それ以外は前回使ったチャンピオンです。画像はインストール済みのクライアントから読み込みます。"],
+    ["适配全屏和大窗口，文字和地图跟着放大。设置里可以选常用分辨率（最高 4K），也能一键恢复原始大小。", "Full screen and large windows are supported: text and the map grow with the window. Settings offers common sizes up to 4K and a button for the original size.", "全画面と大きなウィンドウに対応し、文字とマップも拡大します。設定で一般的なサイズ（最大 4K）を選べ、元のサイズにも戻せます。"],
+    ["有新版本时，托盘图标、任务栏和软件左上角会出现红点；一直挂在托盘也会定期检查。", "A red dot on the tray icon, the taskbar button and in the window shows that an update is waiting. The app now also checks while it sits in the tray.", "更新があるとトレイ、タスクバー、画面左上に赤い点を表示します。トレイに置いたままでも定期的に確認します。"],
+    ["更新增加备用下载线路，GitHub 连不上或太慢时自动切换，不需要代理。", "Updates switch to alternative download sources when GitHub is unreachable or slow.", "GitHub に接続できない、または遅い場合は、別のダウンロード元に自動で切り替えます。"],
+    ["修复第一次右键托盘图标时菜单位置不对。", "Fixed the tray menu opening in the wrong place the first time.", "トレイメニューが初回だけずれた位置に開く問題を修正しました。"] ] },
   { v: "1.1.0", items: [
     ["主页换成 Q 版 3D 地图沙盘：峡谷和大乱斗各一套模型，进局自动识别地图和红蓝方，没开局且选了「都预读」时两张图轮流出现。预读时迷雾随进度散开，可以拖着转，也藏了几个彩蛋。", "The home page is now a toy-like 3D model of the map. Summoner's Rift and Howling Abyss each have their own; your map and side are detected when a match starts, and with both maps chosen they take turns until then. Fog clears as files are preloaded. Drag to turn it; a few surprises are hidden inside.", "ホームがミニチュア風の 3D マップになりました。サモナーズリフトとハウリングアビスをそれぞれ用意し、試合が始まるとマップと陣営を自動で判別します。両方を選んでいるときは、試合前に交互に表示します。先読みの進み具合に合わせて霧が晴れ、ドラッグで回せます。隠し要素もあります。"],
     ["NVIDIA 低延迟模式可以直接在软件里切换和还原，不用再打开 NVIDIA App。", "NVIDIA Low Latency Mode can be switched and restored right here, without opening NVIDIA App.", "NVIDIA 低遅延モードをアプリ内で直接切り替え・復元できます。NVIDIA App を開く必要はありません。"],
@@ -1999,6 +2033,9 @@ function Forge() {
     for (const [y, z, r] of [[.75, -.06, .04], [.64, -.13, .04], [.42, -.18, .045], [.26, -.22, .04]]) { m.at(0, y, z); m.turn([[r, -.02, soft], [r * .5, r, soft], [0, r * 1.9, soft]], 8); } m.at(); return m;
   }
   function wing() { const m = new Mesh(), a = [0, 0, .07], tips = [[.62, .2, .04], [.66, .02, -.16], [.5, -.06, -.3], [.24, -.06, -.3], [0, 0, -.12]], c = shade(WHITE, .9); for (let i = 0; i < 4; i++) { const p = tips[i], q = tips[i + 1], mid = [(p[0] + q[0]) * .44, (p[1] + q[1]) * .5 + .02, (p[2] + q[2]) * .44]; m.tri(a, p, mid, c, TEAM); m.tri(a, mid, q, shade(c, .9), TEAM); } for (let i = 0; i < 9; i++) { const t = i / 8; m.ball(t * .62, t * .2 + Math.sin(t * PI) * .03, .07 - t * .03, .034 - t * .016, .03 - t * .014, .034 - t * .016, WHITE, TEAM, 8); } return m; }
+  function pin() { const m = new Mesh(), y = .62; m.at(0, y, 0, PI / 2, 1, 1, 1, PI / 2); m.turn([[0, -.07, WHITE, TEAM], [.3, -.07, WHITE, TEAM], [.36, -.05, WHITE, TEAM], [.385, 0, WHITE, TEAM], [.37, .05, WHITE, TEAM], [.34, .07, WHITE, TEAM], [.315, .055, WHITE, TEAM], [.31, .03, shade(WHITE, .7), TEAM], [0, .03, shade(WHITE, .7), TEAM]], 40); m.at(); m.turn([[0, 0, WHITE, TEAM], [.03, .05, WHITE, TEAM], [.1, .19, WHITE, TEAM], [.15, .29, WHITE, TEAM]], 16); m.turn([[.16, .004, shade(WHITE, .8), TEAM], [.15, .02, shade(WHITE, .8), TEAM], [.1, .02, shade(WHITE, .8), TEAM]], 24); return m; }
+  // The picture itself. Red and green hold the place in the picture.
+  function face() { const m = new Mesh(), n = 40, at = i => { const a = i / n * PI * 2; return [[Math.cos(a) * .312, .62 + Math.sin(a) * .312, .042], [127.5 + Math.cos(a) * 127.5, 127.5 - Math.sin(a) * 127.5, 0]]; }, up = [0, 0, 1]; for (let i = 0; i < n; i++) { const [a, ca] = at(i), [b, cb] = at(i + 1); m.tri([0, .62, .042], a, b, [[127.5, 127.5, 0], ca, cb], 0, up, up, up); } return m; }
   function cloud() { const m = new Mesh(); for (const [x, y, z, r] of [[0, 0, 0, .34], [.36, -.06, .04, .25], [-.36, -.07, .03, .27], [.14, .16, -.02, .24], [-.16, .12, .03, .22], [.6, -.12, 0, .15]]) m.ball(x, y, z, r, r * .8, r * .85, WHITE, 0, 14); return m; }
 
   /* ----- Summoner's Rift ----- */
@@ -2064,7 +2101,7 @@ function Forge() {
     for (const e of [-1, 1]) plinth(m, e * (END + .12), 0, .68);
     // Posts with snow caps; the near side stays low so that the bridge can be seen.
     for (let i = -2; i <= 2; i++) for (const e of [-1, 1]) { const x = i * .68, z = e * HALF * .98; m.block(x, -.02, z, .22, .3, .22, .05, "#9fb6d4"); m.ball(x, .29, z, .145, .085, .145, WHITE, 0, 12); m.ball(x, .37, z, .05, .05, .05, "#ffd98a", GLOW, 9); }
-    for (const e of [-1, 1]) { for (let i = 0; i < 8; i++) { const a = mix(-1.28, 1.28, i / 7) + (e < 0 ? PI : 0), q = i % 2 ? 1.36 : 1.5, x = e * END + Math.cos(a) * q, z = Math.sin(a) * q; if (i === 2 || i === 5) { for (const [dx, dz, h, w] of [[0, 0, .34, .1], [.13, .06, .2, .07], [-.1, .09, .24, .075]]) m.gem(x + dx, h * .55, z + dz, w, h, "#9fdcff", PLAIN, 6); } else pine(m, x, .02, z, 1.25 + rnd() * .45, "#5fb9a6", true, rnd); } }
+    for (const e of [-1, 1]) { for (let i = 0; i < 8; i++) { const a = mix(-1.28, 1.28, i / 7) + (e < 0 ? PI : 0), q = i % 2 ? 1.36 : 1.5, x = e * END + Math.cos(a) * q, z = Math.sin(a) * q; if (i === 2 || i === 5) { for (const [dx, dz, h, w] of [[0, 0, .34, .1], [.13, .06, .2, .07], [-.1, .09, .24, .075]]) m.gem(x + dx, h * .55, z + dz, w, h, "#9fdcff", PLAIN, 6); } else pine(m, x, .02, z, i === 3 || i === 4 ? .62 : 1.25 + rnd() * .45, "#5fb9a6", true, rnd); } }
     // A snowman keeps watch at one end.
     m.at(2.02, .02, 1.02, -.5, 1.15); m.ball(0, .13, 0, .165, .145, .16, WHITE, 0, 16); m.ball(0, .34, 0, .12, .112, .118, WHITE, 0, 16); m.turn([[.115, .235, "#ff5f6d"], [.13, .25, "#ff5f6d"], [.112, .27, "#ff5f6d"]], 16); m.ball(.08, .2, .12, .03, .07, .02, "#ff5f6d", 0, 8); eyes(m, 0, .365, .105, .016, .042); m.ball(0, .335, .15, .015, .015, .05, "#ff9a3d", 0, 8); m.turn([[.13, .425, "#3e4a66"], [.132, .44, "#3e4a66"], [.085, .445, "#3e4a66"], [.08, .54, "#3e4a66"], [.07, .555, "#3e4a66"], [0, .555, "#3e4a66"]], 16); m.at();
     for (const x of [-.7, .7]) { m.at(x, .04, -.72); m.turn([[.15, 0, "#8fa9cb"], [.155, .03, "#c9dbee"], [.12, .05, "#e7f1fb"], [0, .05, "#e7f1fb"]], 16); m.at(); m.gem(x, .2, -.72, .065, .11, "#5fe596", GLOW, 6); }
@@ -2073,7 +2110,7 @@ function Forge() {
   }
 
   const pack = m => ({ data: m.b.buffer.slice(0, m.n * 20), n: m.n }), gem = () => new Mesh().gem(0, 0, 0, .11, .22, WHITE, TEAMGLOW);
-  const make = name => { if (name === "parts") return Object.fromEntries(Object.entries({ turret, rubble, heart, melee: () => minion(false), mage: () => minion(true), poro, crown, nashor, dragon, wing, cloud, gem }).map(([k, f]) => [k, pack(f())])); const d = name === "rift" ? rift() : abyss(), m = d.mesh; delete d.mesh; return Object.assign(d, pack(m)); };
+  const make = name => { if (name === "parts") return Object.fromEntries(Object.entries({ turret, rubble, heart, melee: () => minion(false), mage: () => minion(true), poro, crown, nashor, dragon, wing, cloud, pin, face, gem }).map(([k, f]) => [k, pack(f())])); const d = name === "rift" ? rift() : abyss(), m = d.mesh; delete d.mesh; return Object.assign(d, pack(m)); };
   return { make, BLUE, RED, PURPLE, GOLD, PI, END, clamp, mix, step, rgb, shade, mul, put, X, Z, along, near, LANES, RIVER, PITS, CAMPS };
 }
 const Scene = (() => {
@@ -2095,7 +2132,7 @@ uniform mat4 uVP, uBoard, uObj, uSunVP; uniform vec4 uTint; out vec3 vB, vN, vW;
 void main() { vec4 b = uObj * vec4(p, 1.), w = uBoard * b; vB = b.xyz; vW = w.xyz; vN = mat3(uBoard) * mat3(uObj) * n; vC = c; float team = floor(c.a * 255. / 64. + .5);
   if (team == 1. || team == 3.) vC.rgb *= uTint.rgb; vS = uSunVP * vec4(w.xyz + normalize(vN) * .035, 1.); vS.xyz = vS.xyz * .5 + .5; gl_Position = uVP * w; }`;
   const FS = HEAD + `precision highp sampler2DShadow; in vec3 vB, vN, vW; in vec4 vC, vS; out vec4 o;
-uniform sampler2D uTex; uniform sampler2DShadow uShadow; uniform vec3 uSun, uSunCol, uSky, uGround, uEye, uFogCol, uWater; uniform vec4 uFog, uTint; uniform float uTime, uTerrain, uGlow, uFlash;
+uniform sampler2D uTex; uniform sampler2DShadow uShadow; uniform vec3 uSun, uSunCol, uSky, uGround, uEye, uFogCol, uWater; uniform vec4 uFog, uTint; uniform float uTime, uTerrain, uGlow, uFlash, uFace, uFar;
 float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float ns(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
 float lit() { float s = 0.; for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) s += texture(uShadow, vec3(vS.xy + vec2(x, y) * 1.7 / 2048., vS.z - .0012)); return s / 9.; }
@@ -2109,12 +2146,15 @@ void main() { float mat = floor(vC.a * 255. / 64. + .5); vec3 N = normalize(vN),
   if (mat == 2. || mat == 3.) { float f = max(dot(N, V), 0.); col = mix(a * uGlow * (.62 + .5 * f), vec3(1.), pow(f, 6.) * .22) + col * .18; }
   col += uTint.rgb * uTint.a + uFlash;
   if (uFog.w > 0.) { float s = dot(vB.xz, uFog.xy) + .5, n = ns(vB.xz * 1.1 + uTime * .12) * .16 + ns(vB.xz * 3. - uTime * .1) * .06, f = smoothstep(uFog.z - .06, uFog.z + .1, s - n + .11); float g = dot(col, vec3(.3, .6, .1)); col = mix(col, mix(vec3(g), uFogCol, .78 - n), f * .93); }
+  // Far things take on a little of the air between.
+  col = mix(col, uFogCol, smoothstep(uFar, uFar * 1.9, length(uEye - vW)) * .42);
+  if (uFace >= 0.) { vec2 q = (vec2(mod(uFace, 5.), floor(uFace / 5.)) + clamp(vC.rg, .01, .99)) / vec2(5., 2.); col = pow(texture(uTex, q).rgb, vec3(2.2)) * 1.04; o = vec4(pow(min(col, 1.), vec3(1. / 2.2)), 1.); return; }
   // Bright parts roll off instead of clipping to white.
   col = mix(col, 1. - exp(-col * 1.35), smoothstep(.45, 1.1, max(col.r, max(col.g, col.b)))); o = vec4(pow(clamp(col, 0., 1.), vec3(1. / 2.2)), 1.); }`;
   // Full-screen passes: darkening where surfaces meet (from the depth of the picture), then everything together.
   const QVS = HEAD + "out vec2 uv; void main() { uv = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2.; gl_Position = vec4(uv * 2. - 1., 0., 1.); }";
   const AFS = HEAD + `in vec2 uv; out vec4 o; uniform sampler2D uDepth; uniform vec2 uTan, uTexel;
-vec3 at(vec2 q) { float d = texture(uDepth, q).r * 2. - 1., z = 600. / (65. - d * 55.); return vec3((q * 2. - 1.) * uTan * z, -z); }
+vec3 at(vec2 q) { float d = texture(uDepth, q).r * 2. - 1., z = 360. / (63. - d * 57.); return vec3((q * 2. - 1.) * uTan * z, -z); }
 void main() { if (texture(uDepth, uv).r >= 1.) { o = vec4(1.); return; } vec3 P = at(uv), a = at(uv + vec2(uTexel.x, 0.)) - P, b = P - at(uv - vec2(uTexel.x, 0.)), c = at(uv + vec2(0., uTexel.y)) - P, e = P - at(uv - vec2(0., uTexel.y)), n = normalize(cross(abs(a.z) < abs(b.z) ? a : b, abs(c.z) < abs(e.z) ? c : e));
   vec2 g = mod(floor(gl_FragCoord.xy), 4.); float turn = fract((g.x * 4. + g.y) * .618) * 6.283, R = .62, sum = 0.;
   for (int i = 0; i < 14; i++) { float k = (float(i) + .5) / 14., t = float(i) * 2.4 + turn; vec3 v = at(uv + vec2(cos(t), sin(t)) * k * R / (-P.z * uTan) * .5) - P; float q = dot(v, v), f = max(R * R - q, 0.); sum += f * f * f * max((dot(v, n) - .018) / (q + .004), 0.); }
@@ -2181,7 +2221,7 @@ void main() { vec4 c = texture(uCol, uv); float a = 0.; vec2 mid = (floor(uv / u
     if (need.length) { if (!loading) { loading = true; load(need, () => { loading = false; rebuild(); }); } return; }
     // The map on show shrinks away while the next one drops in.
     const old = now.calm ? [] : boards.filter(b => b.kind !== kind); old.forEach(b => b.gone = b.gone || t);
-    boards = old.concat({ kind, x: 0, y: kind === "rift" ? .56 : .5, z: 0, k: (kind === "rift" ? 1.06 : 1.56) * box.fit, born: t + (old.length ? 240 : 0) });
+    boards = old.concat({ kind, x: 0, y: 0, z: 0, k: VIEW[kind].k, born: t + (old.length ? 240 : 0) });
     bits = []; over = null; game.drake = null; turnAt = 0; wake();
   }
   // With both maps chosen and no match running they take turns, but never under the pointer or in the middle of something.
@@ -2191,16 +2231,20 @@ void main() { vec4 c = texture(uCol, uv); float a = 0.; vec2 mid = (floor(uv / u
     if (stamp > turnAt) { turn = 1 - turn; rebuild(); renderSide(); }
   }
   function layout() {
-    if (!canvas || !gl) return; const w = canvas.parentElement.clientWidth, d = Math.min(2, window.devicePixelRatio || 1); if (!w || box && box.from === w && dpr === d) return;
-    const narrow = w < 600, cw = narrow ? Math.min(w, 600) : clamp(w - 262, 340, 900), h = Math.max(narrow ? 0 : 306, cw * .59), pixels = Math.max(d, Math.min(2, 1500 / cw)); dpr = d; box = { w: cw, h, from: w, fit: Math.min(1, cw / h / 1.6) };
-    canvas.width = Math.round(cw * pixels); canvas.height = Math.round(h * pixels); boards.forEach(b => b.k = (b.kind === "rift" ? 1.06 : 1.56) * box.fit); canvas.style.width = cw + "px"; canvas.style.height = h + "px";
-    canvas.parentElement.style.setProperty("--scene", Math.round(h) + "px"); canvas.parentElement.style.setProperty("--scene-w", cw + "px"); canvas.parentElement.classList.toggle("stack", narrow); if (!boards.length) rebuild();
+    if (!canvas || !gl) return; const home = canvas.parentElement.parentElement, w = canvas.parentElement.clientWidth, d = Math.min(2, window.devicePixelRatio || 1); if (!w) return;
+    // Height left over by the rest of the page. None of these parts depends on the size of the map.
+    const rest = 64 + [...home.children].reduce((sum, part) => sum + (part === canvas.parentElement ? 0 : part.offsetHeight), 0), room = home.parentElement.clientHeight - rest, from = w + "x" + room; if (box && box.from === from && dpr === d) return;
+    const narrow = w < 600; canvas.parentElement.classList.toggle("stack", narrow); const copy = canvas.parentElement.querySelector(".scene-copy"), full = narrow ? Math.min(w, 600) : clamp(w - copy.offsetLeft - copy.offsetWidth - 4, 340, 1000), h = narrow ? full * .6 : clamp(room, 306, Math.max(306, full * .68)), cw = narrow ? full : Math.min(full, Math.max(h * 1.66, 340)), pixels = Math.max(d, Math.min(2, 1500 / cw)); dpr = d; box = { w: cw, h, from };
+    canvas.width = Math.round(cw * pixels); canvas.height = Math.round(h * pixels);  canvas.style.width = cw + "px"; canvas.style.height = h + "px";
+    canvas.parentElement.style.setProperty("--scene", Math.round(h) + "px"); canvas.parentElement.style.setProperty("--scene-w", cw + "px"); if (!boards.length) rebuild();
     // Resizing empties the canvas, so fill it again before it is shown.
     last = 0; if (frame) cancelAnimationFrame(frame); tick(performance.now());
   }
 
   const ease = x => x >= 1 ? 1 : x <= 0 ? 0 : 1 - Math.exp(-6 * x) * Math.cos(7.5 * x);
-  const HOME = { rift: -PI / 4 + .14, abyss: .2 };
+  const HOME = { rift: PI / 4 + .03, abyss: PI / 2 - .42 }, FOV = .46, TAN = Math.tan(FOV / 2);
+  // How far back and how high the camera stands, the point of the board it looks at, and the shape of picture (width / height) it needs.
+  const VIEW = { rift: { dist: 20.4, pitch: .6, y: 0, z: .85, k: 1, wide: 1.6 }, abyss: { dist: 22.8, pitch: .6, y: 0, z: .42, k: 1.5, wide: 1.2 } }, cam = { dist: 20.4, pitch: .6, y: 0, z: .85 };
   function matrixOf(b, stamp) { const p = now.calm ? 1 : ease((stamp - b.born) / 1000), q = b.gone ? clamp((stamp - b.gone) / 380, 0, 1) : 0, k = Math.max(.001, b.k * p * (1 - q * q * q)); return place(b.x, b.y - (1 - p) * 1.2 + q * .5, b.z, HOME[b.kind] + yaw + (1 - p) * -1.1 + q * q * 1.2, k); }
   // Height and fog position of a point, for lights and picking.
   const seen = (b, x, z) => { if (fog >= 1) return 1; const f = fogOf(b); return 1 - step(f[2] - .06, f[2] + .1, x * f[0] + z * f[1] + .5 + .02); };
@@ -2212,7 +2256,7 @@ void main() { vec4 c = texture(uCol, uv); float a = 0.; vec2 mid = (floor(uv / u
     m.towers.forEach(([x, y, z, team], i) => { const k = b.kind === "rift" ? i % 9 : -1, down = k >= 0 && team === f && game.hits[k] >= 3, q = b.kind === "rift" ? 1.16 : 1.02; if (!down) { const hurt = k >= 0 && team === f ? Math.max(0, 1 - (t - game.fell[k]) * 4) : 0; draw("turret", place(x, y, z, x * 3, q * (1 + hurt * .06), q * (1 - hurt * .1), q * (1 + hurt * .06), hurt ? Math.sin(t * 60) * .04 * hurt : 0), tint(team), hurt * .25); } else { const p = clamp((t - game.fell[k]) / .7, 0, 1); if (p < 1) draw("turret", place(x, y - p * p * .9, z, x * 3, q, q, q, p * p * .9), tint(team)); draw("rubble", place(x, y, z, x * 3), tint(team)); } });
     m.guards.forEach(([x, y, z, team]) => draw("turret", place(x, y, z, 0, b.kind === "rift" ? .92 : .78), tint(team)));
     m.inhibs.forEach(([x, y, z, team], i) => draw("gem", place(x, y + .02 + (still ? 0 : Math.sin(t * 1.8 + i) * .02), z, still ? 0 : t * .7), tint(team)));
-    m.hearts.forEach(([x, y, z], team) => { if (game.won && b.kind === "rift" && team === f) return; draw("heart", place(x, y + (still ? 0 : Math.sin(t * 1.4 + team * 2) * .045), z, still ? 0 : t * .5), tint(team)); });
+    m.hearts.forEach(([x, y, z], team) => { if (game.won && b.kind === "rift" && team === f) return; draw("heart", place(x, y + (still ? 0 : Math.sin(t * 1.4 + team * 2) * .045) - (b.kind === "abyss" ? .22 : .1), z, still ? 0 : t * .5, b.kind === "abyss" ? .66 : .85), tint(team)); });
     if (now.watching && !still) (b.kind === "rift" ? LANES : [null]).forEach((lane, l) => {
       const p = (t / 17 + [.1, .42, .7][l]) % 1; for (const side of [0, 1]) for (let k = 0; k < 6; k++) {
         const q = Math.min(p * .74 - k * .02, .487 - k * .0125); if (q < .035) continue; const fight = q >= .486 - k * .0125, s = p > .86 ? 1 - (p - .86) / .14 : Math.min(1, (q - .035) * 28); if (s <= .02) continue;
@@ -2221,6 +2265,7 @@ void main() { vec4 c = texture(uCol, uv); float a = 0.; vec2 mid = (floor(uv / u
         if (fight && k > 2 && seen(b, a[0], a[2]) > .5) { const g = (t * 1.6 + k * .37 + side * .2) % 1, e = laneAt(b, lane, side ? .49 : .51); spark(b, mix(a[0], e[0], g), .16 + Math.sin(g * PI) * .16, mix(a[2], e[2], g), .16, big > 1 ? PURPLE : side ? "#ff9aa0" : "#9cc6ff", .9); }
       } });
     const toward = -HOME[b.kind] - yaw;
+    for (const h of heroes) { const s = seatOf(b, h); if (!s) continue; const age = t - h.born, e = still ? 1 : clamp(age * 1.5, 0, 1), fall = e >= 1 ? 0 : e < .6 ? (1 - (e / .6) ** 2) * 1.7 : Math.sin((e - .6) / .4 * PI) * .14, q = (still ? 1 : clamp(age * 6, 0, 1)) * (seen(b, s[0], s[2]) > .5 ? 1 : 0), hop = h.hop && t - h.hop < .5 ? Math.sin((t - h.hop) / .5 * PI) * .35 : 0; if (q <= .01) continue; const m = stand(s[0], s[1] + (still ? 0 : Math.sin(t * 1.7 + h.n) * .025) + hop + fall, s[2], toward, s[3] * q, .34); draw("pin", m, h.own ? GOLD : tint(h.side === "red" ? 1 : 0), h === (over && over.hero) ? .12 : 0); draw("face", m, BLUE, 0, h.n); }
     if (b.kind === "rift" && game.baron > t) { const left = game.baron - t, e = ease(Math.min(1, left * 1.6, (25 - left) * 1.1)), q = Math.sin(t * 2.4) * .03, x = X(PITS.baron[0]), z = Z(PITS.baron[1]); draw("nashor", place(x, -1.5 * (1 - e) - .1, z, toward + Math.sin(t * .9) * .3, 1.3 * (1 - q), 1.3 * (1 + q), 1.3 * (1 - q), Math.sin(t * 1.5) * .06), PURPLE); }
     if (b.kind === "rift" && game.drake) { const d = game.drake, p = (t - d.at) / 5.5; if (p >= 1) game.drake = null; else { const a = p * PI * 3.2 + .6, r = Math.sin(p * PI) * 3 + .3, beat = Math.sin(t * 12), x = X(PITS.dragon[0]) * (1 - p) + Math.cos(a) * r, z = Z(PITS.dragon[1]) * (1 - p) + Math.sin(a) * r, y = .1 + Math.sin(Math.min(1, p * 1.3) * PI / 2) * 1.7 + p * p * 1.6 - beat * .05, k = Math.min(1, p * 8, (1 - p) * 6) * 1.15, c = Math.cos(a), s = Math.sin(a); draw("dragon", place(x, y, z, -a, k, k, k, .16), d.color); for (const w of [-1, 1]) draw("wing", place(x + c * w * .13 * k + s * .1 * k, y + .34 * k, z + s * w * .13 * k - c * .1 * k, -a, k * w * 1.2, k * 1.2, k * 1.2, w * (beat * .6 + .12)), d.color); if (Math.random() < .5) bits.push({ b, x, y: y + .2, z, vx: 0, vy: 0, vz: 0, g: 0, life: .9, color: d.color, r: .2, soft: true }); } }
     if (b.kind === "rift") game.drakes.forEach((d, k) => draw("gem", place(X(PITS.dragon[0]) + Math.cos(t * .8 + k * PI / 2) * .42, .42 + Math.sin(t * 2 + k) * .03, Z(PITS.dragon[1]) + Math.sin(t * .8 + k * PI / 2) * .42, t, .55), d[1]));
@@ -2228,6 +2273,30 @@ void main() { vec4 c = texture(uCol, uv); float a = 0.; vec2 mid = (floor(uv / u
     for (const [r, h, w, k, o] of [[1, .2, .05, .5, 2.4], [1.04, -.75, -.038, .66, 5.3]]) { const a = (still ? 0 : t * w) + o + toward, R = b.kind === "rift" ? 6.3 : 5.6, q = b.kind === "rift" ? 1 : .42; draw("cloud", place(Math.cos(a) * R * r, h + (still ? 0 : Math.sin(t * .6 + o) * .08), Math.sin(a) * R * q * r, toward, k), BLUE); }
     if (b.kind === "abyss") { const king = game.king > t, g = game.hop && t - game.hop < .55 ? Math.sin((t - game.hop) / .55 * PI) : 0, idle = !still && Math.sin(t * .9) > .97 ? Math.abs(Math.sin(t * 12)) * .07 : 0, s = (king ? 2.6 : 1.12 + game.fed * .08), face = toward + (still ? 0 : Math.sin(t * .7) * .35), sq = 1 - g * .12 + Math.sin(t * 3) * .015; draw("poro", place(...PORO, face, s / sq, s * sq, s / sq), BLUE); if (king) draw("crown", place(PORO[0], PORO[1] + .41 * s * sq, PORO[2], face, s), GOLD); else [[-.95, .62, .62], [1.1, .66, .72]].forEach(([x, z, k], i) => { const w = still ? 0 : Math.sin(t * .35 + i * 3) * .4; draw("poro", place(x + w, .03 + Math.abs(Math.sin(t * 5 + i)) * .05 * (still ? 0 : 1), z, Math.cos(t * .35 + i * 3) > 0 ? PI / 2 : -PI / 2, k), BLUE); }); PORO.y = g * .5 + idle; }
   }
+  /* ----- champions of the match, as pins ----- */
+  // Where each one stands: in their own lane on the Rift, in two rows on the Abyss. The user's own pin is larger and stands before their base.
+  // The log only says who plays what, so these are fixed places, not live positions.
+  function seatOf(b, h) {
+    const red = h.side === "red"; if (b.kind === "rift") {
+      let p; if (h.own) p = OWN.rift; else if (h.role === "JUNGLE") p = [.255, .42]; else { const lane = { TOP: 0, MIDDLE: 1, BOTTOM: 2, UTILITY: 2 }[h.role]; if (lane === undefined) return null; p = along(LANES[lane], (mine(h) ? { TOP: .36, MIDDLE: .39, BOTTOM: .38, UTILITY: .28 } : { TOP: .37, MIDDLE: .36, BOTTOM: .38, UTILITY: .27 })[h.role]); }
+      const [u, v] = red ? [1 - p[0], 1 - p[1]] : p; return [X(u), h.own ? OWN.riftY : mine(h) ? h.role === "JUNGLE" ? .2 : .5 : .55, Z(v), h.own ? OWN.riftK : .88];
+    }
+    const s = red ? 1 : -1; return h.own ? [s * OWN.abyss, OWN.abyssY, 0, OWN.abyssK] : mine(h) ? [s * (OWN.abyss - .1 - (h.row % 2) * .5), .42, (h.row < h.rows / 2 ? -1 : 1) * (.6 + (h.row % 2) * .36), .62] : [s * (.85 + (h.row % 2) * .75), .12 + (h.row % 2) * .3, (h.row - (h.rows - 1) / 2) * Math.min(.5, 2 / h.rows), .68];
+  }
+  const mine = h => heroes.some(x => x.own && x.side === h.side);
+  const OWN = { rift: [.2, .2], riftY: .42, riftK: 1.4, abyss: 1.7, abyssY: .1, abyssK: 1.05 };
+  // Like place, but leaning back so that the picture looks up at the camera.
+  const stand = (x, y, z, ry, s, a) => { const o = place(x, y, z, ry, s), c = Math.cos(ry), d = Math.sin(ry), p = Math.cos(a), q = Math.sin(a); o[4] = -q * d * s; o[5] = p * s; o[6] = -q * c * s; o[8] = p * d * s; o[9] = q * s; o[10] = p * c * s; return o; };
+  let heroes = [], atlas = null, heroKey = "", sheet = null;
+  async function seat(list) {
+    const key = JSON.stringify(list.map(h => [h.id, h.side, h.role, h.own, (h.art || "").length])); if (key === heroKey || !gl) return; heroKey = key;
+    const drawn = await Promise.all(list.slice(0, 10).map(h => h.art ? new Promise(done => { const i = new Image(); i.onload = () => done(i); i.onerror = () => done(null); i.src = h.art; }) : null)); if (key !== heroKey) return;
+    sheet = new OffscreenCanvas(960, 384); const g = sheet.getContext("2d"), rows = {}; g.fillStyle = "#33424d"; g.fillRect(0, 0, 960, 384); g.textAlign = "center"; g.textBaseline = "middle"; g.font = "600 92px Segoe UI, sans-serif";
+    // Without a picture the pin shows the first letter.
+    drawn.forEach((image, i) => { const x = i % 5 * 192, y = (i / 5 | 0) * 192; if (image) g.drawImage(image, x, y, 192, 192); else { g.fillStyle = "#e6f0ee"; g.fillText((list[i].id || "?")[0].toUpperCase(), x + 96, y + 100); } });
+    if (list.length > 1 && heroes.length < 2 && !now.calm) { cam.dist += 5; cam.pitch += .3; } picture(); const t = performance.now() / 1000; heroes = list.slice(0, 10).map((h, n) => { const row = h.own ? 0 : rows[h.side] = (rows[h.side] || 0) + 1; return Object.assign({ n, born: t + (h.own ? .2 : .35 + n * .07), row: row - 1 }, h); }); heroes.forEach(h => h.rows = rows[h.side]); wake();
+  }
+  function picture() { if (!sheet || !gl) return; if (!atlas) atlas = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, atlas); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, sheet); gl.generateMipmap(gl.TEXTURE_2D); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); }
   const PORO = [.1, .03, .45];
 
   function spark(b, x, y, z, size, color, a, hard) { const m = b.m, c = color3(color), d = points.data, i = points.n; if (i + 8 > d.length) return; points.n = i + 8; for (let k = 0; k < 3; k++) { d[i + k] = m[k] * x + m[4 + k] * y + m[8 + k] * z + m[12 + k]; d[i + 4 + k] = c[k]; } d[i + 3] = size * b.k; d[i + 7] = hard ? 2 + a : a; }
@@ -2238,15 +2307,15 @@ void main() { vec4 c = texture(uCol, uv); float a = 0.; vec2 mid = (floor(uv / u
     if (b.kind === "rift") { CAMPS.forEach(([u, v], i) => { if (i % 6 === 0 || i % 6 === 4) spark(b, X(u), .27, Z(v), .55, i % 6 ? "#ff7a3d" : "#4aa8ff", L.halo * .8 * seen(b, X(u), Z(v))); }); if (now.dark) for (let i = 0; i < 26; i++) { const u = .12 + (i * .379 % .76), v = .12 + (i * .617 % .76); spark(b, X(u) + Math.sin(t * .5 + i) * .25, .5 + Math.sin(t * .8 + i * 2) * .2, Z(v) + Math.cos(t * .4 + i) * .25, .1, "#d9ff9a", (.5 + .5 * Math.sin(t * 2 + i * 1.7)) * .8 * seen(b, X(u), Z(v))); } }
     else if (!now.calm) for (let i = 0; i < 64; i++) { const p = (t * (.045 + i % 5 * .012) + i * .137) % 1, x = (i * 1.37 % 9) - 4.5 + Math.sin(t * .6 + i) * .3, z = (i * .73 % 2.6) - 1.3; spark(b, x, 1.7 - p * 1.7, z, .04 + i % 3 * .014, "#ffffff", Math.sin(p * PI) * hard, true); }
     for (const p of bits) if (p.b === b) spark(b, p.x, p.y, p.z, p.r, p.color, Math.max(0, p.life) * (p.soft ? .8 : 1), !p.soft);
-    if (over && over.b === b) for (let i = 0; i < 18; i++) { const a = i / 18 * PI * 2 + t * .8; spark(b, over.at[0] + Math.cos(a) * over.r, over.at[1] + .05, over.at[2] + Math.sin(a) * over.r, .09, over.color, .95, true); }
+    if (over && over.b === b && over.id !== "hero") for (let i = 0; i < 18; i++) { const a = i / 18 * PI * 2 + t * .8; spark(b, over.at[0] + Math.cos(a) * over.r, over.at[1] + .05, over.at[2] + Math.sin(a) * over.r, .09, over.color, .95, true); }
   }
   function burst(b, at, color, n = 14, power = 1) { if (now.calm) return; for (let i = 0; i < n; i++) { const a = Math.random() * 6.3, v = power * (.4 + Math.random()) * .035; bits.push({ b, x: at[0], y: at[1] + .15, z: at[2], vx: Math.cos(a) * v, vy: (.5 + Math.random()) * power * .04, vz: Math.sin(a) * v, g: .0022, life: 1, color, r: .05 + Math.random() * .07 }); } }
 
   function render(stamp) {
-    const t = stamp / 1000, L = now.dark ? NIGHT : DAY, n = Math.hypot(...L.sun), sun = L.sun.map(v => v / n), pitch = .66 + lean[1], dist = 24.6;
-    eye = [0, Math.sin(pitch) * dist, Math.cos(pitch) * dist]; vp = mul(persp(.46, box.w / box.h, 5, 60), look(eye, [0, -.35, 0])); const sv = mul(ortho(10, 5, 45), look(sun.map(v => v * 25), [0, 0, 0]));
+    const t = stamp / 1000, L = now.dark ? NIGHT : DAY, n = Math.hypot(...L.sun), sun = L.sun.map(v => v / n), pitch = cam.pitch + lean[1], dist = cam.dist;
+    eye = [0, cam.y + Math.sin(pitch) * dist, cam.z + Math.cos(pitch) * dist]; vp = mul(persp(FOV, box.w / box.h, 3, 60), look(eye, [0, cam.y, cam.z])); const sv = mul(ortho(10, 5, 45), look(sun.map(v => v * 25), [0, 0, 0]));
     points.n = used = 0; const I = place(0, 0, 0); gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
-    const jobs = boards.map(b => { b.m = matrixOf(b, stamp); const list = []; objects(b, t, (k, m, color, add = 0) => list.push([parts[k], m, color, add])); return { b, m: model(b.kind), list }; });
+    const jobs = boards.map(b => { b.m = matrixOf(b, stamp); const list = []; objects(b, t, (k, m, color, add = 0, face = -1) => list.push([parts[k], m, color, add, face])); return { b, m: model(b.kind), list }; });
     // 1: depth from the sun
     gl.bindFramebuffer(gl.FRAMEBUFFER, shadow.fb); gl.viewport(0, 0, 2048, 2048); gl.clear(gl.DEPTH_BUFFER_BIT); gl.useProgram(prog.depth.p); gl.uniformMatrix4fv(prog.depth.u.uVP, false, sv); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 2);
     for (const j of jobs) { gl.uniformMatrix4fv(prog.depth.u.uBoard, false, j.b.m); gl.uniformMatrix4fv(prog.depth.u.uObj, false, I); gl.bindVertexArray(j.m.vao); gl.drawArrays(gl.TRIANGLES, 0, j.m.n); for (const [p, m] of j.list) { gl.uniformMatrix4fv(prog.depth.u.uObj, false, m); gl.bindVertexArray(p.vao); gl.drawArrays(gl.TRIANGLES, 0, p.n); } }
@@ -2256,20 +2325,20 @@ void main() { vec4 c = texture(uCol, uv); float a = 0.; vec2 mid = (floor(uv / u
     for (const { b } of jobs) { const r = b.kind === "rift"; gl.uniformMatrix4fv(prog.floor.u.uBoard, false, mul(b.m, place(0, r ? -1.06 : -2.7, 0))); gl.uniform4f(prog.floor.u.uBox, r ? 5 : 4.6, r ? 5 : 1.1, r ? .6 : 1, r ? .75 : 1.7); gl.uniform1f(prog.floor.u.uDark, L.dark * (r ? 1 : .55)); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
     gl.depthMask(true); gl.disable(gl.BLEND);
     // 3: the boards
-    const u = prog.main.u; gl.useProgram(prog.main.p); gl.uniformMatrix4fv(u.uVP, false, vp); gl.uniformMatrix4fv(u.uSunVP, false, sv); gl.uniform3fv(u.uSun, sun); gl.uniform3fv(u.uSunCol, L.col); gl.uniform3fv(u.uSky, L.sky); gl.uniform3fv(u.uGround, L.ground); gl.uniform3fv(u.uEye, eye); gl.uniform3fv(u.uFogCol, L.fog); gl.uniform1f(u.uTime, now.calm ? 0 : t % 600); gl.uniform1f(u.uGlow, L.glow);
+    const u = prog.main.u; gl.useProgram(prog.main.p); gl.uniformMatrix4fv(u.uVP, false, vp); gl.uniformMatrix4fv(u.uSunVP, false, sv); gl.uniform3fv(u.uSun, sun); gl.uniform3fv(u.uSunCol, L.col); gl.uniform3fv(u.uSky, L.sky); gl.uniform3fv(u.uGround, L.ground); gl.uniform3fv(u.uEye, eye); gl.uniform3fv(u.uFogCol, L.fog); gl.uniform1f(u.uTime, now.calm ? 0 : t % 600); gl.uniform1f(u.uGlow, L.glow); gl.uniform1f(u.uFar, dist); gl.uniform1f(u.uFace, -1);
     gl.uniform3fv(u.uWater, game.soul ? rgb(game.soul).map((v, i) => mix(L.water[i], Math.pow(v / 255, 2.2) * (now.dark ? .5 : 1), .72)) : L.water); gl.activeTexture(gl.TEXTURE0); gl.uniform1i(u.uTex, 0); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, shadow.t); gl.uniform1i(u.uShadow, 1); gl.activeTexture(gl.TEXTURE0);
     for (const { b, m, list } of jobs) {
       gl.uniformMatrix4fv(u.uBoard, false, b.m); gl.uniform4fv(u.uFog, fogOf(b)); gl.uniformMatrix4fv(u.uObj, false, I); gl.uniform4f(u.uTint, 1, 1, 1, 0); gl.uniform1f(u.uFlash, 0); gl.bindTexture(gl.TEXTURE_2D, m.tex || null); gl.bindVertexArray(m.vao);
       if (m.terrain) { gl.uniform1f(u.uTerrain, 1); gl.drawArrays(gl.TRIANGLES, 0, m.terrain); } gl.uniform1f(u.uTerrain, 0); gl.drawArrays(gl.TRIANGLES, m.terrain, m.n - m.terrain);
-      for (const [p, o, color, add] of list) { const c = color3(color); gl.uniformMatrix4fv(u.uObj, false, o); gl.uniform4f(u.uTint, c[0], c[1], c[2], add); gl.bindVertexArray(p.vao); gl.drawArrays(gl.TRIANGLES, 0, p.n); }
-      lights(b, t, L);
+      let pictured = -1; for (const [p, o, color, add, face] of list) { const c = color3(color); if (face !== pictured) { if (face >= 0) gl.bindTexture(gl.TEXTURE_2D, atlas); gl.uniform1f(u.uFace, pictured = face); } gl.uniformMatrix4fv(u.uObj, false, o); gl.uniform4f(u.uTint, c[0], c[1], c[2], add); gl.bindVertexArray(p.vao); gl.drawArrays(gl.TRIANGLES, 0, p.n); }
+      gl.uniform1f(u.uFace, -1); lights(b, t, L);
     }
     // 4: lights, sparks and snow
-    gl.enable(gl.BLEND); gl.depthMask(false); gl.useProgram(prog.point.p); gl.uniformMatrix4fv(prog.point.u.uVP, false, vp); gl.uniform1f(prog.point.u.uPx, canvas.height / Math.tan(.23) / 2); gl.bindVertexArray(points.vao); gl.bindBuffer(gl.ARRAY_BUFFER, points.vbo); gl.bufferSubData(gl.ARRAY_BUFFER, 0, points.data, 0, points.n); gl.drawArrays(gl.POINTS, 0, points.n / 8); gl.depthMask(true);
+    gl.enable(gl.BLEND); gl.depthMask(false); gl.useProgram(prog.point.p); gl.uniformMatrix4fv(prog.point.u.uVP, false, vp); gl.uniform1f(prog.point.u.uPx, canvas.height / TAN / 2); gl.bindVertexArray(points.vao); gl.bindBuffer(gl.ARRAY_BUFFER, points.vbo); gl.bufferSubData(gl.ARRAY_BUFFER, 0, points.data, 0, points.n); gl.drawArrays(gl.POINTS, 0, points.n / 8); gl.depthMask(true);
     // 5: contact shade from the depth of the picture, then onto the page
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER, f.fb[0]); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, f.fb[1]); gl.blitFramebuffer(0, 0, f.w, f.h, 0, 0, f.w, f.h, gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT, gl.NEAREST); gl.bindFramebuffer(gl.READ_FRAMEBUFFER, f.fb[0]); gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, [gl.COLOR_ATTACHMENT0, gl.DEPTH_ATTACHMENT]);
     gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST); gl.bindVertexArray(floor); gl.activeTexture(gl.TEXTURE0);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, f.fb[2]); gl.viewport(0, 0, f.hw, f.hh); gl.useProgram(prog.ao.p); gl.bindTexture(gl.TEXTURE_2D, f.tex[1]); gl.uniform1i(prog.ao.u.uDepth, 0); gl.uniform2f(prog.ao.u.uTan, Math.tan(.23) * box.w / box.h, Math.tan(.23)); gl.uniform2f(prog.ao.u.uTexel, 1 / f.w, 1 / f.h); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, f.fb[2]); gl.viewport(0, 0, f.hw, f.hh); gl.useProgram(prog.ao.p); gl.bindTexture(gl.TEXTURE_2D, f.tex[1]); gl.uniform1i(prog.ao.u.uDepth, 0); gl.uniform2f(prog.ao.u.uTan, TAN * box.w / box.h, TAN); gl.uniform2f(prog.ao.u.uTexel, 1 / f.w, 1 / f.h); gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, f.w, f.h); gl.useProgram(prog.mix.p); gl.bindTexture(gl.TEXTURE_2D, f.tex[0]); gl.uniform1i(prog.mix.u.uCol, 0); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, f.tex[2]); gl.uniform1i(prog.mix.u.uAo, 1); gl.activeTexture(gl.TEXTURE0); gl.uniform2f(prog.mix.u.uTexel, 1 / f.hw, 1 / f.hh); gl.uniform1f(prog.mix.u.uDeep, L.deep); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.bindVertexArray(null);
   }
 
@@ -2284,6 +2353,7 @@ void main() { vec4 c = texture(uCol, uv); float a = 0.; vec2 mid = (floor(uv / u
     else if (stamp < freeUntil) { yaw += spin * k; spin *= Math.pow(.95, k); }
     else { let d = home - yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); if (Math.abs(d) > PI - .001) d = PI; spin += (d * .012 - spin * .16) * k; yaw += spin * k; if (Math.abs(d) < .0005 && Math.abs(spin) < .0005) { yaw = home; spin = 0; } }
     if (boards.some(b => b.gone && stamp - b.gone > 400)) boards = boards.filter(b => !b.gone); takeTurns(stamp);
+    const want = VIEW[(boards[boards.length - 1] || {}).kind]; if (want) for (const q of ["dist", "pitch", "y", "z"]) cam[q] += ((q === "dist" ? want.dist / Math.min(1, box.w / box.h / want.wide) : want[q]) - cam[q]) * (now.calm ? 1 : Math.min(1, .07 * k));
     lean = lean.map((v, i) => v + (aim[i] - v) * Math.min(1, .07 * k));
     const goal = now.running ? now.pct / 100 : 1; fog = now.running && !wasRunning ? 0 : fog + (goal - fog) * Math.min(1, .06 * k); if (Math.abs(goal - fog) < .002 || now.calm) fog = goal;
     if (wasRunning && !now.running && now.pct >= 100) boards.forEach(b => model(b.kind).towers.forEach(([x, y, z, team]) => burst(b, [x, .7, z], tint(team), 7, .8))); wasRunning = now.running;
@@ -2296,18 +2366,25 @@ void main() { vec4 c = texture(uCol, uv); float a = 0.; vec2 mid = (floor(uv / u
   /* ----- things on the map that answer a click ----- */
   function spots(b) {
     const s = (id, at, r, color, extra) => Object.assign({ id, at, r, color, b }, extra);
-    if (b.kind === "abyss") return [s("poro", PORO, .55, "#ff9ab0")];
+    const pins = heroes.map(h => { const p = seatOf(b, h); return p && seen(b, p[0], p[2]) > .5 ? s("hero", p, .42 * p[3], h.own ? GOLD : tint(h.side === "red" ? 1 : 0), { hero: h, big: p[3] }) : null; }).filter(Boolean);
+    if (b.kind === "abyss") return pins.concat(s("poro", PORO, .55, "#ff9ab0"));
     const m = model("rift"), f = foe(), p = k => [X(PITS[k][0]), 0, Z(PITS[k][1])];
-    return [s("baron", p("baron"), .56, PURPLE), s("dragon", p("dragon"), .56, game.soul || "#ff8a50"), s("nexus", [m.hearts[f][0], .1, m.hearts[f][2]], .62, tint(f))].concat(m.towers.filter(x => x[3] === f).map((x, i) => s("tower", [x[0], .02, x[2]], .3, tint(f), { i })).filter(x => game.hits[x.i] < 3));
+    return pins.concat([s("baron", p("baron"), .56, PURPLE), s("dragon", p("dragon"), .56, game.soul || "#ff8a50"), s("nexus", [m.hearts[f][0], .1, m.hearts[f][2]], .62, tint(f))].concat(m.towers.filter(x => x[3] === f).map((x, i) => s("tower", [x[0], .02, x[2]], .3, tint(f), { i })).filter(x => game.hits[x.i] < 3)));
   }
   function find(e) {
     if (!vp) return null; const r = canvas.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top; let best = null, m = 1;
-    for (const b of boards) if (b.m && !b.gone) for (const s of spots(b)) { const q = apply(vp, apply(b.m, [s.at[0], s.at[1] + (s.id === "tower" ? .35 : s.id === "poro" ? .2 : .1), s.at[2]])), x = (q[0] * .5 + .5) * r.width, y = (.5 - q[1] * .5) * r.height, w = Math.max(13, s.r * b.k * r.height / 11), d = Math.hypot((px - x) / w, (py - y) / w); if (d < m) { m = d; best = s; } }
+    for (const b of boards) if (b.m && !b.gone) for (const s of spots(b)) { const P = apply(b.m, [s.at[0], s.at[1] + (s.id === "tower" ? .35 : s.id === "hero" ? .62 * s.big : s.id === "poro" ? .2 : .1), s.at[2]]), q = apply(vp, P), deep = vp[3] * P[0] + vp[7] * P[1] + vp[11] * P[2] + vp[15], x = (q[0] * .5 + .5) * r.width, y = (.5 - q[1] * .5) * r.height, w = Math.max(13, s.r * b.k * r.height / (2 * TAN * deep)), d = Math.hypot((px - x) / w, (py - y) / w); if (d < m) { m = d; best = s; } }
     return best;
+  }
+  // The name of the champion under the pointer, above their pin.
+  function name() {
+    const tag = $("heroName"), h = over && over.hero; tag.classList.toggle("on", !!h); if (!h) return;
+    const b = over.b, top = apply(vp, apply(b.m, [over.at[0], over.at[1] + 1.02 * over.big, over.at[2]])); setText(tag, nameOf(h) + (ROLES[h.role] ? " · " + localize(ROLES[h.role]) : "")); tag.style.right = box.w * (.5 - top[0] * .5) + "px"; tag.style.top = box.h * (.5 - top[1] * .5) + canvas.offsetTop + "px";
   }
   function press(s) {
     const t = performance.now() / 1000, b = s.b, hit = (c, n, p) => burst(b, s.at, c, n, p);
-    if (s.id === "poro") {
+    if (s.id === "hero") { s.hero.hop = t; hit(s.color, 12, .9); }
+    else if (s.id === "poro") {
       game.hop = t; if (game.king > t) { hit("#ffffff", 14); wake(); return; } game.fed++; hit("#ff8fa3", 8, .7);
       if (game.fed >= 7) { game.fed = 0; game.king = t + 20; hit("#9fd0ff", 44, 1.8); toast("魄罗吃饱了，变成了魄罗之王。"); }
     } else if (s.id === "baron") { if (game.baron > t) return; game.baron = t + 25; hit(PURPLE, 34, 1.5); toast("纳什男爵出现了，你方小兵获得强化。"); }
@@ -2326,19 +2403,19 @@ void main() { vec4 c = texture(uCol, uv); float a = 0.; vec2 mid = (floor(uv / u
 
   function start() {
     canvas = $("scene"); let ok = false; try { ok = setup(); } catch (e) { gl = null; console.error(e); } if (!ok) { gl = null; canvas.parentElement.classList.add("flat"); return; }
-    new ResizeObserver(layout).observe(canvas.parentElement);
+    const sizes = new ResizeObserver(layout); sizes.observe(canvas.parentElement); sizes.observe(canvas.parentElement.parentElement.parentElement);
     canvas.addEventListener("pointerdown", e => { if (e.button) return; drag = { x: e.clientX, y: e.clientY, yaw, moved: false, last: e.clientX, v: 0 }; canvas.setPointerCapture(e.pointerId); });
     canvas.addEventListener("pointermove", e => {
       pointerAt = performance.now(); if (drag) { const dx = e.clientX - drag.x; if (Math.abs(dx) > 4) drag.moved = true; if (drag.moved && !now.calm) { yaw = drag.yaw + dx * .0085; drag.v = (e.clientX - drag.last) * .0085; drag.last = e.clientX; over = null; canvas.style.cursor = "grabbing"; } }
-      else { over = find(e); canvas.style.cursor = over ? "pointer" : "grab"; } wake(); });
+      else { over = find(e); canvas.style.cursor = over ? "pointer" : "grab"; } name(); wake(); });
     const drop = e => { if (!drag) return; const d = drag; drag = null; if (d.moved) { spin = clamp(d.v, -.12, .12); freeUntil = performance.now() + 4000; } else if (e.type === "pointerup") { const s = find(e); if (s) press(s); } canvas.style.cursor = "grab"; wake(); };
-    canvas.addEventListener("pointerup", drop); canvas.addEventListener("pointercancel", drop); canvas.addEventListener("pointerleave", () => { over = null; wake(); });
+    canvas.addEventListener("pointerup", drop); canvas.addEventListener("pointercancel", drop); canvas.addEventListener("pointerleave", () => { over = null; name(); wake(); });
     canvas.parentElement.addEventListener("pointermove", e => { const r = canvas.parentElement.getBoundingClientRect(); pointerAt = performance.now(); aim = [0, ((e.clientY - r.top) / r.height - .5) * -.09]; wake(); });
-    canvas.addEventListener("webglcontextlost", e => e.preventDefault()); canvas.addEventListener("webglcontextrestored", () => { loading = false; if (setup()) { boards = []; rebuild(); } });
+    canvas.addEventListener("webglcontextlost", e => e.preventDefault()); canvas.addEventListener("webglcontextrestored", () => { loading = false; if (setup()) { boards = []; atlas = null; picture(); rebuild(); } });
     addEventListener("focus", wake); document.addEventListener("visibilitychange", wake);
   }
-  function update(next) { const a = shown(), side = now.side; Object.assign(now, next); if (a !== shown()) rebuild(); else if (side !== now.side) { game.hits.fill(0); game.nexus = 0; freeUntil = 0; wake(); } else wake(); }
-  return { start, update, shown, next: () => { turn = 1 - turn; rebuild(); }, wake, game, now, frame: () => { const a = performance.now(); render(a); return performance.now() - a; }, press: id => { for (const b of boards.filter(x => !x.gone)) { const s = spots(b).find(x => x.id === id); if (s) { press(s); return true; } } return false; } };
+  function update(next) { if (next.heroes) { seat(next.heroes); delete next.heroes; } const a = shown(), side = now.side; Object.assign(now, next); if (a !== shown()) rebuild(); else if (side !== now.side) { game.hits.fill(0); game.nexus = 0; freeUntil = 0; wake(); } else wake(); }
+  return { VIEW, OWN, HOME, start, update, shown, next: () => { turn = 1 - turn; rebuild(); }, wake, game, now, frame: () => { const a = performance.now(); render(a); return performance.now() - a; }, press: id => { for (const b of boards.filter(x => !x.gone)) { const s = spots(b).find(x => x.id === id); if (s) { press(s); return true; } } return false; } };
 })();
 
 /* ---------- motion ----------
@@ -2497,6 +2574,8 @@ function buildStatic() {
   $("swatches").innerHTML = ACCENTS.map(([id, name, c]) => `<button class="swatch" data-accent="${id}" data-tip="${name}" style="background:${c}"></button>`).join("");
   segment($("segLang"), ["简体中文","繁體中文","日本語","English"], (i) => setUi("language", ["zh","zh-Hant","ja","en"][i]));
   segment($("segTheme"), ["浅色", "深色", "跟随系统"], (i) => setUi("theme", ["light", "dark", "system"][i]));
+  $("windowApply").onclick = () => setUi("window", $("windowSize").value);
+  $("windowReset").onclick = () => setUi("window", "");
   segment($("segZoom"), ZOOMS.map((z) => z + "%"), (i) => setUi("zoom", ZOOMS[i]));
   $("diagCopy").onclick = () => send("diag");
   fillHelp();
@@ -2506,6 +2585,7 @@ function buildStatic() {
   $("newsOk").onclick = closeNews;
   $("news").onclick = e => { if (e.target === $("news")) closeNews(); };
   $("news").oncancel = e => { e.preventDefault(); closeNews(); };
+  $("newVer").onclick = () => { go(6); requestAnimationFrame(() => $("btnUpd").scrollIntoView({ block: "center" })); };
   $("btnUpdPage").onclick = () => send("update", { action: "page" });
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", applyUi);
   $("swatches").onclick = (e) => { const s = e.target.closest(".swatch"); if (s) setUi("accent", s.dataset.accent); };
@@ -2908,7 +2988,7 @@ function onReview(m) {
   setText($("tDispS"), d ? `${d[0]}×${d[1]} · ${d[2]} Hz` : "未知显示器");
   const latest = m.matches.find(x => x.side), live = m.live && m.matches[0];
   if (live ? live.side : latest && latest.when !== S.sideFrom) { S.sideFrom = (live || latest).when; S.side = (live || latest).side; }
-  S.liveSide = !!(live && live.side); Scene.update({ side: S.side || "blue", live: live && live.map || "" }); renderSide();
+  S.live = !!live; S.hero = (m.heroes || []).find(h => h.own) || null; S.liveSide = !!(live && live.side); Scene.update({ side: S.side || "blue", live: live && live.map || "", heroes: m.heroes || [] }); renderSide();
   renderTrend(m.matches.filter(x => x.avg).slice(0, 5).reverse(), d && d[2]);
   const budget = d ? 1000 / d[2] : 16.7;
   $("matches").innerHTML = m.matches.length ? m.matches.map((x, n) => {
@@ -2922,23 +3002,30 @@ function onReview(m) {
   }).join("") : `<div class="row"><span class="ico">${icon("i-chart")}</span><div class="txt"><b>暂无对局日志</b><span>打完一局后回来点「重新读取」</span></div></div>`;
   requestAnimationFrame(() => setTimeout(() => document.querySelectorAll("#matches i[data-w]").forEach((i) => (i.style.width = i.dataset.w + "%")), 120));
 }
+// Champion names come with the match, in Chinese, English and Japanese.
+const ROLES = { TOP: "上路", JUNGLE: "打野", MIDDLE: "中路", BOTTOM: "下路", UTILITY: "辅助" };
+const nameOf = h => h.names[S.ui.language === "en" ? 1 : S.ui.language === "ja" ? 2 : 0];
 function renderSide() {
   const red = S.side === "red"; $("sideTag").style.setProperty("--team", red ? "#f0525a" : "#3f8cff");
-  const tag = $("sideTag").querySelector("span"), text = `<b>${esc(localize(Scene.shown() ? "峡谷" : "大乱斗"))}</b>${esc(localize((S.liveSide ? "本局你在" : "") + (red ? "红色方" : "蓝色方")))}`;
+  const tag = $("sideTag").querySelector("span"), text = `<b>${esc(localize(Scene.shown() ? "峡谷" : "大乱斗"))}</b>${esc(localize((S.liveSide ? "本局你在" : "") + (red ? "红色方" : "蓝色方")))}${S.hero ? `<em>${S.hero.art ? `<img src="${S.hero.art}" alt="">` : ""}${S.live ? "" : esc(localize("上一局 "))}${esc(nameOf(S.hero))}</em>` : ""}`;
   if (tag.dataset.k !== text) { tag.dataset.k = text; tag.innerHTML = text; if (S.ui.motion !== "reduced") tag.animate([{ opacity: 0, transform: "translateY(5px)" }, { opacity: 1, transform: "none" }], { duration: 320, easing: "cubic-bezier(.2,.8,.2,1)" }); }
 }
 // Average frame rate of the last matches against the display's refresh rate. Stems start at zero.
+let trendArgs = null;
 function renderTrend(list, hz) {
-  const box = $("trend"), key = JSON.stringify([list, hz]); if (box.dataset.k === key) return; box.dataset.k = key;
+  trendArgs = [list, hz];
+  // Drawn at its real width, up to a point: five values spread over a whole screen are hard to compare.
+  const box = $("trend"), wide = Math.round(Math.min(620, box.getBoundingClientRect().width)) || 360, data = JSON.stringify([list, hz]), key = wide + data, again = box.dataset.data === data; if (box.dataset.k === key) return; box.dataset.k = key; box.dataset.data = data;
   if (!list.length) { setText($("trendTitle"), "最近对局"); box.innerHTML = '<text x="0" y="40" style="text-anchor:start">打完一局后，这里会显示平均帧率</text>'; return; }
-  const W = 360, base = 148, fps = list.map(x => 1000 / x.avg), top = Math.max(...fps, hz || 0) * 1.04, y = v => base - v / top * 112, step = (W - 60) / Math.max(list.length, 3), mean = Math.round(fps.reduce((a, b) => a + b) / fps.length);
+  const W = wide, base = 148, fps = list.map(x => 1000 / x.avg), top = Math.max(...fps, hz || 0) * 1.04, y = v => base - v / top * 112, step = (W - 60) / Math.max(list.length, 3), mean = Math.round(fps.reduce((a, b) => a + b) / fps.length);
   $("trendTitle").innerHTML = `最近 ${list.length} 局<small>平均 ${mean} FPS</small>`;
   box.setAttribute("viewBox", `0 0 ${W} 172`); box.setAttribute("preserveAspectRatio", "xMinYMid meet");
   box.innerHTML = (hz ? `<line class="hz" x1="0" x2="${W - 44}" y1="${y(hz)}" y2="${y(hz)}"/><text x="${W - 40}" y="${y(hz) + 4}" style="text-anchor:start">${hz} Hz</text>` : "") + list.map((x, i) => {
     const px = 24 + step * i, py = y(fps[i]);
     return `<g class="${i === list.length - 1 ? "last" : ""}" data-tip="${esc(`${x.when.slice(5)} · 平均 ${x.avg.toFixed(2)} ms · 最大 ${(x.max || 0).toFixed(0)} ms`)}"><rect class="hit" x="${px - step / 2}" y="0" width="${step}" height="172"/><line class="stem" x1="${px}" x2="${px}" y1="${base}" y2="${py}"/><circle class="pt" cx="${px}" cy="${py}" r="4.5"/><text class="v" x="${px}" y="${py - 12}">${Math.round(fps[i])}</text><text x="${px}" y="${base + 18}">${esc(x.when.slice(11))}</text></g>`; }).join("");
-  if (S.ui.motion !== "reduced") box.querySelectorAll("g").forEach((g, i) => { const o = { duration: 620, delay: 60 + i * 55, easing: "cubic-bezier(.2,.8,.2,1)", fill: "backwards" }, stem = g.querySelector(".stem"); stem.style.transformOrigin = `0 ${base}px`; stem.animate([{ transform: "scaleY(0)" }, { transform: "none" }], o); g.querySelectorAll(".pt,.v").forEach(n => n.animate([{ opacity: 0, transform: "translateY(14px)" }, { opacity: 1, transform: "none" }], o)); });
+  if (S.ui.motion !== "reduced" && !again) box.querySelectorAll("g").forEach((g, i) => { const o = { duration: 620, delay: 60 + i * 55, easing: "cubic-bezier(.2,.8,.2,1)", fill: "backwards" }, stem = g.querySelector(".stem"); stem.style.transformOrigin = `0 ${base}px`; stem.animate([{ transform: "scaleY(0)" }, { transform: "none" }], o); g.querySelectorAll(".pt,.v").forEach(n => n.animate([{ opacity: 0, transform: "translateY(14px)" }, { opacity: 1, transform: "none" }], o)); });
 }
+new ResizeObserver(() => { if (trendArgs) renderTrend(...trendArgs); }).observe($("trend"));
 function resetResourceCheck() {
   $("files").replaceChildren();
   $("files").classList.remove("open");
@@ -2982,6 +3069,12 @@ function setUi(k, v) {
   S.ui[k] = v; send("ui", { key: k, value: v });
   if ((k === "theme" || k === "accent") && S.ui.motion !== "reduced" && document.startViewTransition && lastPress) spread(applyUi); else applyUi();
 }
+function fillWindowSizes(now) {
+  const sizes = S.init && S.init.windowSizes || [], known = now === "" || now === "max" || sizes.includes(now), key = sizes.join() + S.ui.language, box = $("windowSize");
+  if (box.dataset.k !== key) { box.dataset.k = key; box.replaceChildren(...[["", "原始大小（推荐）"], ...sizes.map(s => [s, s.replace("x", " × ")]), ["max", "最大化"]].map(([v, t]) => new Option(localize(t), v))); }
+  // A size saved for a larger display falls back to the default, as the window does.
+  box.value = known ? now : "";
+}
 function applyUi() {
   const u = S.ui, root = document.documentElement;
   const dark = u.theme === "dark" || (u.theme === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
@@ -2991,6 +3084,7 @@ function applyUi() {
   document.documentElement.lang = u.language || "zh";
   translateTree(document.body);
   segSet($("segTheme"), ["light", "dark", "system"].indexOf(u.theme));
+  fillWindowSizes(u.window || "");
   segSet($("segZoom"), Math.max(0, ZOOMS.indexOf(+u.zoom || 100)));
   setSw($("swAutoUpd"), u.autoUpdate);
   document.querySelectorAll(".swatch").forEach((s) => s.classList.toggle("on", s.dataset.accent === u.accent));
@@ -3074,7 +3168,9 @@ function onUpdate(m) {
   btn.className = "btn" + (m.state === "available" || m.state === "ready" ? " pri" : "");
   btn.disabled = m.state === "unconfigured" || m.state === "checking" || m.state === "downloading";
   $("btnUpdPage").style.display = m.version && m.state !== "latest" ? "" : "none";
-  $("navUpd") && $("navUpd").classList.toggle("show", m.state === "available" || m.state === "ready");
+  // The dot stays as long as an update is waiting, also while it downloads or after a failed try.
+  const waiting = !!m.version && m.state !== "latest";
+  $("navUpd").classList.toggle("show", waiting); $("newVer").hidden = !waiting; if (waiting) setText($("newVer"), "可更新到 " + m.version);
 }
 
 /* ---------- toasts ---------- */

@@ -241,6 +241,29 @@ class Checks
             Feed(dir, "v9.0.1", evil, Sha(evil), false);
             Check(Throws(() => Updater.Download(Updater.Check(), data, null), "非法路径") && !File.Exists(Path.Combine(data, "escaped.txt")), "update zip slip refused");
 
+            // Copies of the release: used when GitHub does not answer, and for the file when it is missing or damaged there.
+            Func<string, string, string> copy = (name, content) => { string at = Path.Combine(dir, name); Directory.CreateDirectory(at); File.Copy(Path.Combine(dir, "feed.json"), Path.Combine(at, "latest.json"), true); if (content == null) File.Copy(zip, Path.Combine(at, Path.GetFileName(zip)), true); else File.WriteAllText(Path.Combine(at, Path.GetFileName(zip)), content); return new Uri(at + "\\").AbsoluteUri; };
+            Feed(dir, "v9.0.0", zip, Sha(zip), false);
+            string good = copy("good", null), damaged = copy("damaged", "not a zip"), nowhere = new Uri(Path.Combine(dir, "nowhere") + "\\").AbsoluteUri;
+            string gone = Path.Combine(dir, "gone.zip");
+            Environment.SetEnvironmentVariable("LOLOPTIMIZE_UPDATE_FEED", nowhere + "feed.json");
+            Check(Throws(() => Updater.Check(), "备用线路"), "update: nothing reachable is reported");
+            Environment.SetEnvironmentVariable("LOLOPTIMIZE_UPDATE_MIRRORS", nowhere + ";" + good);
+            var other = Updater.Check();
+            Check(other != null && other.Version == new Version(9, 0, 0, 0), "update: found through a copy");
+            File.Move(zip, gone);
+            Check(File.Exists(Path.Combine(Updater.Download(other, data, null), "LoL-Optimize.exe")), "update: file from a copy when GitHub has none");
+            Environment.SetEnvironmentVariable("LOLOPTIMIZE_UPDATE_MIRRORS", damaged + ";" + good);
+            Check(File.Exists(Path.Combine(Updater.Download(other, data, null), "LoL-Optimize.exe")), "update: damaged copy is skipped");
+            Environment.SetEnvironmentVariable("LOLOPTIMIZE_UPDATE_MIRRORS", damaged);
+            Check(Throws(() => Updater.Download(other, data, null), "SHA-256") && !File.Exists(Path.Combine(data, @"update\package.zip")), "update: only damaged copies are refused");
+            other.Hash = new string('1', 64);
+            Environment.SetEnvironmentVariable("LOLOPTIMIZE_UPDATE_MIRRORS", good);
+            Check(Throws(() => Updater.Download(other, data, null), "SHA-256"), "update: hash listed by GitHub wins");
+            Environment.SetEnvironmentVariable("LOLOPTIMIZE_UPDATE_MIRRORS", null);
+            File.Move(gone, zip);
+            staged = Path.Combine(data, @"update\files");
+
             string script = Updater.WriteApplyScript(staged, Path.Combine(dir, "app"), 4242);
             string text = File.ReadAllText(script);
             File.Delete(script);
@@ -249,6 +272,7 @@ class Checks
         finally
         {
             Environment.SetEnvironmentVariable("LOLOPTIMIZE_UPDATE_FEED", null);
+            Environment.SetEnvironmentVariable("LOLOPTIMIZE_UPDATE_MIRRORS", null);
             Directory.Delete(dir, true);
         }
     }

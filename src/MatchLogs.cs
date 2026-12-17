@@ -17,7 +17,16 @@ internal static class MatchLogs
         // "blue" or "red", "rift" or "aram"; null when the log does not say.
         internal string Side, Map;
         internal bool Replay;
-        internal readonly List<KeyValuePair<string, string>> Roster = new List<KeyValuePair<string, string>>();
+        internal readonly List<Seat> Roster = new List<Seat>();
+        internal Seat Own { get { return Roster.FirstOrDefault(s => s.Own); } }
+    }
+
+    // One player of a match. Names stay in memory; the page only gets champion, skin, side and role.
+    internal sealed class Seat
+    {
+        internal string Name, Side, Champion, Role;
+        internal int Skin;
+        internal bool Own;
     }
 
     // DEVMODEW display fields (Windows x64).
@@ -81,7 +90,7 @@ internal static class MatchLogs
         return list;
     }
 
-    private static readonly Regex Player = new Regex(@"CONNECTION READY \| Team(Order|Chaos) \d+\) '([^']*)'( \*\*LOCAL\*\*)?.*?(?:TeamBuilderRole\((\w+)\)|$)", RegexOptions.Compiled);
+    private static readonly Regex Player = new Regex(@"CONNECTION READY \| Team(Order|Chaos) \d+\) '([^']*)'( \*\*LOCAL\*\*)?(?: - Champion\((\w+)\) SkinID\((\d+)\))?.*?(?:TeamBuilderRole\((\w+)\)|$)", RegexOptions.Compiled);
     // The user's own name, seen in a match they played. Replays do not mark it. Kept in memory only.
     private static string ownName;
 
@@ -100,9 +109,11 @@ internal static class MatchLogs
         var player = Player.Match(line);
         if (!player.Success) return;
         string side = player.Groups[1].Value == "Order" ? "blue" : "red";
-        match.Roster.Add(new KeyValuePair<string, string>(player.Groups[2].Value, side));
         // Lanes are only assigned on the Rift.
-        string role = player.Groups[4].Value;
+        string role = player.Groups[6].Value;
+        int worn;
+        Int32.TryParse(player.Groups[5].Value, out worn);
+        match.Roster.Add(new Seat { Name = player.Groups[2].Value, Side = side, Champion = player.Groups[4].Value, Skin = worn, Role = role, Own = player.Groups[3].Success });
         if (role.Length != 0 && role != "NONE") match.Map = "rift";
         if (player.Groups[3].Success) { match.Side = side; ownName = player.Groups[2].Value; }
     }
@@ -133,7 +144,12 @@ internal static class MatchLogs
             }
         if (ownName == null) return;
         foreach (var match in matches.Where(m => m.Side == null))
-            match.Side = match.Roster.Where(p => p.Key == ownName).Select(p => p.Value).FirstOrDefault();
+        {
+            var seat = match.Roster.FirstOrDefault(p => p.Name == ownName);
+            if (seat == null) continue;
+            seat.Own = true;
+            match.Side = seat.Side;
+        }
     }
 
     private static double? Number(string line)

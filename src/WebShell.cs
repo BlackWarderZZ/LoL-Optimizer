@@ -20,7 +20,7 @@ using Microsoft.Web.WebView2.WinForms;
 // and changes them through the handlers below, so preload and binding logic are untouched.
 internal sealed partial class PreloadWindow
 {
-    internal const string Version = "1.1.0";
+    internal const string Version = "1.1.1";
     internal static readonly string DataDir = ResolveDataDir();
     internal static readonly List<string> WebLog = new List<string>();
 
@@ -54,7 +54,6 @@ internal sealed partial class PreloadWindow
     private void BuildShell()
     {
         MinimumSize = new Size(S(620), S(435));
-        ClientSize = new Size(S(1040), S(700));
 
         // The model controls stay "visible" (Button.PerformClick needs that) but sit in a 1-pixel panel under the page.
         model = new Panel { Bounds = new Rectangle(0, 0, 1, 1), TabStop = false };
@@ -68,13 +67,15 @@ internal sealed partial class PreloadWindow
         ui = UiSettings.Load(uiFile);
         // A new install has nothing to compare with; only an update shows what changed.
         if (firstRun) ui.SeenVersion = Version;
+        ClientSize = new Size(S(1040), S(700));
         Color canvas = ui.IsDark ? Color.FromArgb(12, 18, 17) : Color.FromArgb(234, 239, 237);
         BackColor = canvas;
         BuildWebStatus();
 
         startHidden = ui.TrayOnStartup && Environment.GetCommandLineArgs().Contains("--startup");
         // A start in the tray needs no page at all; it is built when the window is first opened.
-        Load += async delegate { if (!startHidden) await StartWeb(); };
+        // The frame changes the size when the window is created, so the chosen size is set after that and before it is shown.
+        Load += async delegate { ApplyWindowSize(); if (!startHidden) await StartWeb(); };
         VisibleChanged += delegate { PageFollowsWindow(); };
         releaseTimer.Tick += delegate { ReleasePage(); };
         idleTimer.Tick += delegate { idleTimer.Stop(); SetPageMemory(true); };
@@ -94,7 +95,7 @@ internal sealed partial class PreloadWindow
         revealTimer.Tick += delegate { Reveal(); };
         Shown += delegate { if (!revealed) revealTimer.Start(); };
         Activated += delegate { if (page == 3 || page == 4 || page == 8) RefreshPage(page); };
-        liveTimer.Tick += delegate { TrackActiveClient(); WatchFilterChannel(); WatchSide(); if (page == 8 && Visible) RefreshLiveNvidia(); };
+        liveTimer.Tick += delegate { WatchUpdate(); TrackActiveClient(); WatchFilterChannel(); WatchSide(); if (page == 8 && Visible) RefreshLiveNvidia(); };
         Shown += delegate { TrackActiveClient(); liveTimer.Start(); };
     }
 
@@ -232,6 +233,7 @@ internal sealed partial class PreloadWindow
             if (IsDisposed || !ReferenceEquals(web, view)) return;
             CoreWebView2 core = view.CoreWebView2;
             ApplyZoom(view);
+            view.SizeChanged += delegate { if (WindowState != FormWindowState.Minimized) ApplyZoom(view); };
             core.Settings.AreDefaultContextMenusEnabled = false;
             core.Settings.AreDevToolsEnabled = Environment.GetEnvironmentVariable("LOLOPTIMIZE_DEVTOOLS") == "1";
             core.Settings.IsStatusBarEnabled = false;
@@ -410,7 +412,7 @@ internal sealed partial class PreloadWindow
             Running = running != null, CanStart = start.Enabled, CanStop = stop.Enabled,
             Automatic = automatic.Checked, AutomaticEnabled = automatic.Enabled, Bind = bindThread.Checked, BindEnabled = bindThread.Enabled,
             Map = maps.SelectedIndex, MapEnabled = maps.Enabled, CloseToTray = ui.CloseToTray, Theme = ui.Theme == "dark" ? 1 : ui.Theme == "system" ? 2 : 0, Startup = startupState,
-            Dark = ui.IsDark, Accent = ui.Accent, Language = ui.Language
+            Dark = ui.IsDark, Accent = ui.Accent, Language = ui.Language, Update = release == null ? "" : release.Version.ToString(3)
         };
     }
 
@@ -481,7 +483,7 @@ internal sealed partial class PreloadWindow
             case "theme:1": SetUi("theme", "dark"); break;
             case "theme:2": SetUi("theme", "system"); break;
             case "settings": tray.Restore(); ShowPage(6); break;
-            case "update": tray.Restore(); ShowPage(6); CheckUpdate(true); break;
+            case "update": tray.Restore(); ShowPage(6); if (release == null) CheckUpdate(true); break;
             case "reload": tray.Restore(); RetryWebInterface(); break;
             case "taskbar": System.Diagnostics.Process.Start("ms-settings:taskbar"); break;
             case "exit": Close(); break;
@@ -542,6 +544,8 @@ internal sealed partial class PreloadWindow
         m["exePath"] = Application.ExecutablePath;
         m["page"] = page;
         m["ui"] = ui.ToDictionary();
+        var screen = Screen.FromControl(this);
+        m["windowSizes"] = WindowSizes(screen.WorkingArea);
         m["updateRepo"] = Updater.Feed == null ? "" : (Updater.Repo.Length > 0 ? Updater.Repo : "测试源");
         return m;
     }
@@ -696,7 +700,7 @@ internal sealed partial class PreloadWindow
                 RefreshPage(page);
                 if (page != 0 && page != 5) RefreshReview();
                 PostSelfCheck(false);
-                if (ui.AutoUpdate && Updater.Feed != null && ui.DueForCheck()) CheckUpdate(false);
+                if (ui.AutoUpdate && Updater.Feed != null && release == null && ui.DueForCheck()) CheckUpdate(false);
                 else if (lastUpdate != null) Post(lastUpdate);
                 else PostUpdate(Updater.Feed == null ? "unconfigured" : "idle", null);
                 break;
@@ -830,6 +834,7 @@ internal sealed partial class PreloadWindow
                 if (Str(m, "key") == "filterGuard") break;
                 ui.Set(Str(m, "key"), value);
                 if (Str(m, "key") == "zoom") ApplyZoom(web);
+                if (Str(m, "key") == "window") ApplyWindowSize();
                 try { ui.Save(); if (Str(m, "key") != "seenVersion") Notify("已保存。",false); }
                 catch (Exception ex) { Notify("无法保存界面设置：" + ex.Message, true); }
                 break;
@@ -858,10 +863,46 @@ internal sealed partial class PreloadWindow
         }
     }
 
+    // Window sizes to choose from, in screen pixels. Only those between the default size and the screen are offered.
+    private static readonly Size[] Sizes = { new Size(1280, 800), new Size(1600, 900), new Size(1920, 1080), new Size(2560, 1440), new Size(3840, 2160) };
+
+    private List<string> WindowSizes(Rectangle area)
+    {
+        return Sizes.Where(s => s.Width > S(1040) && s.Height > S(700) && s.Width <= area.Width && s.Height <= area.Height).Select(s => s.Width + "x" + s.Height).ToList();
+    }
+
+    private void ApplyWindowSize()
+    {
+        var area = Screen.FromControl(this).WorkingArea;
+        bool maximize = ui.Window == "max";
+        var size = new Size(S(1040), S(700));
+        if (!maximize && WindowSizes(area).Contains(ui.Window))
+        {
+            string[] parts = ui.Window.Split('x');
+            size = new Size(Int32.Parse(parts[0]), Int32.Parse(parts[1]));
+        }
+        size = new Size(Math.Min(size.Width, area.Width), Math.Min(size.Height, area.Height));
+        if (WindowState != FormWindowState.Normal) WindowState = FormWindowState.Normal;
+        Bounds = new Rectangle(area.X + (area.Width - size.Width) / 2, area.Y + (area.Height - size.Height) / 2, size.Width, size.Height);
+        // The size above is what the window goes back to.
+        if (maximize) WindowState = FormWindowState.Maximized;
+    }
+
+    // A large window shows a larger interface, at about half the rate the window grows, in steps of 5 %.
+    internal static double Fit(double width, double height)
+    {
+        double room = Math.Min(width / 1120, height / 760);
+        return room <= 1 ? 1 : Math.Min(2.5, 1 + Math.Floor((room - 1) * .6 * 20) / 20);
+    }
+
     private void ApplyZoom(WebView2 view)
     {
         if (view == null) return;
-        try { view.ZoomFactor = ui.Zoom / 100.0; }
+        try
+        {
+            double zoom = ui.Zoom / 100.0 * Fit(view.Width * 96.0 / DeviceDpi, view.Height * 96.0 / DeviceDpi);
+            if (Math.Abs(view.ZoomFactor - zoom) > .001) view.ZoomFactor = zoom;
+        }
         catch (Exception ex) { WebLog.Add("zoom: " + ex.Message); }
     }
 
@@ -911,9 +952,10 @@ internal sealed partial class PreloadWindow
     {
         if (section=="appearance")
         {
-            ui.Theme="light"; ui.Accent="aurora"; ui.Motion="full"; ui.Zoom=100; ui.CloseToTray=true; ui.TrayOnStartup=true;
+            ui.Theme="light"; ui.Accent="aurora"; ui.Motion="full"; ui.Zoom=100; ui.Window=""; ui.CloseToTray=true; ui.TrayOnStartup=true;
             ui.Save();
             ApplyZoom(web);
+            ApplyWindowSize();
             var preferences=Msg("uiSaved");
             preferences["ui"]=ui.ToDictionary();
             Post(preferences);
@@ -1346,14 +1388,40 @@ internal sealed partial class PreloadWindow
         if (extra != null) foreach (var kv in extra) m[kv.Key] = kv.Value;
         lastUpdate = m;
         Post(m);
+        ShowUpdateBadge();
     }
 
     // A rebuilt page picks up where the last one was, for example a finished download.
     private Dictionary<string, object> lastUpdate;
 
+    // The page checks when it opens, but the program may sit in the tray for days without one.
+    private DateTime nextUpdateTry = DateTime.Now.AddSeconds(30);
+    private void WatchUpdate()
+    {
+        if (DateTime.Now < nextUpdateTry) return;
+        nextUpdateTry = DateTime.Now.AddMinutes(30);
+        if (!ui.AutoUpdate || Updater.Feed == null || updateBusy || release != null || running != null || !ui.DueForCheck()) return;
+        // Not during a match.
+        try { if (MatchResources.FindCurrentProcess(directory.Text) != 0) return; }
+        catch (System.ComponentModel.Win32Exception) { }
+        catch (InvalidOperationException) { }
+        CheckUpdate(false);
+    }
+
+    // A dot on the tray icon and the taskbar button for as long as an update is waiting, and one Windows message per version.
+    private void ShowUpdateBadge()
+    {
+        string version = release == null ? "" : release.Version.ToString(3);
+        tray.ShowUpdate(version.Length == 0 ? null : Updater.BadgeText(ui.Language, version));
+        if (version.Length == 0 || ui.ToldVersion == version || (Visible && WindowState != FormWindowState.Minimized)) return;
+        ui.ToldVersion = version;
+        try { ui.Save(); } catch (Exception) { }
+        tray.Tell(Updater.BadgeText(ui.Language, version), Updater.BadgeHint(ui.Language), delegate { TrayCommand("update"); });
+    }
+
     private async void CheckUpdate(bool manual)
     {
-        if (updateBusy) return;
+        if (updateBusy || staged != null) return;
         if (Updater.Feed == null) { PostUpdate("unconfigured", null); return; }
         updateBusy = true;
         PostUpdate("checking", null);
@@ -1361,8 +1429,9 @@ internal sealed partial class PreloadWindow
         {
             release = await Task.Run(() => Updater.Check());
             ui.LastCheck = DateTime.Now.ToString("yyyy-MM-dd HH:mm");
+            ui.FoundVersion = Updater.IsNewer(release) ? release.Version.ToString(3) : "";
             try { ui.Save(); } catch (Exception) { }
-            if (Updater.IsNewer(release))
+            if (ui.FoundVersion.Length != 0)
             {
                 PostUpdate("available", null);
                 Notify("发现新版本 " + release.Version.ToString(3) + "，可在「设置 → 更新」中下载。", false);
@@ -1472,6 +1541,19 @@ internal sealed partial class PreloadWindow
         }).ToList();
         // The folder of the running match is created right after its process starts.
         m["live"] = matches.Count != 0 && liveSince != DateTime.MaxValue && matches[0].Start >= liveSince.AddSeconds(-2);
+        // Everyone in the running match, otherwise only the champion of the last match the user played.
+        bool running = (bool)m["live"];
+        var shown = running ? matches[0] : matches.FirstOrDefault(x => x.Own != null);
+        if (shown != null)
+            m["heroes"] = shown.Roster.Where(s => s.Champion.Length != 0 && (running || s.Own)).Select(s =>
+            {
+                var c = ChampionArt.Find(s.Champion);
+                return new Dictionary<string, object>
+                {
+                    { "id", s.Champion }, { "names", new[] { c.Chinese, c.English, c.Japanese } }, { "side", s.Side }, { "role", s.Role }, { "own", s.Own },
+                    { "art", ChampionArt.Portrait(game, s.Champion, s.Own ? s.Skin : -1) }
+                };
+            }).ToList();
         return m;
     }
 }
@@ -1482,6 +1564,10 @@ internal sealed class UiSettings
     private static readonly string[] Accents = { "aurora", "sea", "violet", "emerald", "ember", "rose", "ice" };
     private string path;
     internal string Accent = "aurora", Motion = "full", Theme = "light", LastCheck = "", SeenVersion = "";
+    // Empty for the default size, "max", or "1600x900" in screen pixels.
+    internal string Window = "";
+    // The newer version seen last, and the one Windows has already announced.
+    internal string FoundVersion = "", ToldVersion = "";
     internal string Language = "zh";
     internal int FpsCn = 240, FpsRiot = 240, Zoom = 100;
     internal bool CloseToTray = true, TrayOnStartup = true, AutoUpdate = true;
@@ -1502,11 +1588,13 @@ internal sealed class UiSettings
         }
     }
 
-    // Automatic checks run at most every 20 hours.
+    // Automatic checks run at most every 12 hours, except that an update already found is looked up again after a restart.
     internal bool DueForCheck()
     {
         DateTime last;
-        return !DateTime.TryParse(LastCheck, out last) || (DateTime.Now - last).TotalHours >= 20;
+        Version found;
+        if (Version.TryParse(FoundVersion, out found) && new Version(found.Major, found.Minor, Math.Max(0, found.Build), 0) > Updater.Current) return true;
+        return !DateTime.TryParse(LastCheck, out last) || (DateTime.Now - last).TotalHours >= 12;
     }
 
     internal static UiSettings Load(string file)
@@ -1548,8 +1636,11 @@ internal sealed class UiSettings
                 int zoom;
                 if (Int32.TryParse(text, out zoom) && (zoom == 90 || zoom == 100 || zoom == 110 || zoom == 125)) Zoom = zoom;
                 break;
+            case "window": if (text == "" || text == "max" || System.Text.RegularExpressions.Regex.IsMatch(text, "^[1-9][0-9]{2,3}x[1-9][0-9]{2,3}$")) Window = text; break;
             case "autoUpdate": AutoUpdate = flag; break;
             case "lastCheck": LastCheck = text; break;
+            case "foundVersion": FoundVersion = text; break;
+            case "toldVersion": ToldVersion = text; break;
             case "seenVersion":
                 System.Version seen;
                 if (System.Version.TryParse(text, out seen)) SeenVersion = text;
@@ -1565,8 +1656,8 @@ internal sealed class UiSettings
         Directory.CreateDirectory(Path.GetDirectoryName(path));
         File.WriteAllLines(path, new[]
         {
-            "language=" + Language, "fpsCn=" + FpsCn, "fpsRiot=" + FpsRiot, "theme=" + Theme, "zoom=" + Zoom, "accent=" + Accent, "motion=" + Motion, "closeToTray=" + CloseToTray, "trayOnStartup=" + TrayOnStartup,
-            "autoUpdate=" + AutoUpdate, "lastCheck=" + LastCheck, "filterGuard=" + FilterGuard, "seenVersion=" + SeenVersion
+            "language=" + Language, "fpsCn=" + FpsCn, "fpsRiot=" + FpsRiot, "theme=" + Theme, "zoom=" + Zoom, "window=" + Window, "accent=" + Accent, "motion=" + Motion, "closeToTray=" + CloseToTray, "trayOnStartup=" + TrayOnStartup,
+            "autoUpdate=" + AutoUpdate, "lastCheck=" + LastCheck, "filterGuard=" + FilterGuard, "seenVersion=" + SeenVersion, "foundVersion=" + FoundVersion, "toldVersion=" + ToldVersion
         });
     }
 
@@ -1574,7 +1665,7 @@ internal sealed class UiSettings
     {
         return new Dictionary<string, object>
         {
-            { "language", Language }, { "theme", Theme }, { "zoom", Zoom }, { "accent", Accent }, { "motion", Motion }, { "closeToTray", CloseToTray }, { "trayOnStartup", TrayOnStartup },
+            { "language", Language }, { "theme", Theme }, { "zoom", Zoom }, { "window", Window }, { "accent", Accent }, { "motion", Motion }, { "closeToTray", CloseToTray }, { "trayOnStartup", TrayOnStartup },
             { "autoUpdate", AutoUpdate }, { "seenVersion", SeenVersion }
         };
     }
