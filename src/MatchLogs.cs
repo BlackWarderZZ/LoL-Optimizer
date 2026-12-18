@@ -12,8 +12,16 @@ internal static class MatchLogs
     internal sealed class Match
     {
         internal DateTime Start;
-        internal double? Average, Max;
+        // The folder of the match, and its name, which identifies the match.
+        internal string Folder;
+        internal string Id { get { return Path.GetFileName(Folder); } }
+        internal double? Average, Max, Gpu;
         internal int FocusLost;
+        internal string Version;
+        // When the log began, and the play between the loading screen and the exit, in seconds after that. Away: times in another window.
+        internal DateTime? LogStart;
+        internal double? PlayFrom, PlayTo;
+        internal readonly List<double[]> Away = new List<double[]>();
         // "blue" or "red", "rift" or "aram"; null when the log does not say.
         internal string Side, Map;
         internal bool Replay;
@@ -54,40 +62,96 @@ internal static class MatchLogs
     {
         var list = new List<Match>();
         if (String.IsNullOrWhiteSpace(game)) return list;
-        string dir = Path.Combine(game, @"Logs\GameLogs");
-        if (!Directory.Exists(dir)) return list;
-        DateTime stamp;
-        List<string> folders = Directory.GetDirectories(dir)
-            .Where(d => DateTime.TryParseExact(Path.GetFileName(d), "yyyy-MM-dd'T'HH-mm-ss", CultureInfo.InvariantCulture, DateTimeStyles.None, out stamp))
-            .OrderByDescending(d => d, StringComparer.Ordinal).ToList();
+        List<string> folders = Folders(game);
         // Keep looking past folders without a log (crashed or replay sessions) until `take` matches are found.
         foreach (string folder in folders)
         {
             if (list.Count >= take) break;
-            string log = Directory.GetFiles(folder, "*_r3dlog.txt").FirstOrDefault();
-            if (log == null) continue;
-            var match = new Match { Start = DateTime.ParseExact(Path.GetFileName(folder), "yyyy-MM-dd'T'HH-mm-ss", CultureInfo.InvariantCulture) };
-            try
-            {
-                using (var file = new FileStream(log, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
-                using (var reader = new StreamReader(file))
-                {
-                    string line;
-                    while ((line = reader.ReadLine()) != null)
-                    {
-                        ReadIdentity(line, match);
-                        if (line.Contains("X3D: Focus Lost")) match.FocusLost++;
-                        if (line.Contains("Average Frame Time:")) match.Average = Number(line);
-                        if (line.Contains("Max Frame Time:")) match.Max = Number(line);
-                    }
-                }
-            }
-            catch (IOException) { continue; }
-            catch (UnauthorizedAccessException) { continue; }
-            list.Add(match);
+            var match = Read(folder);
+            if (match != null) list.Add(match);
         }
         FindOwnSide(list, folders);
         return list;
+    }
+
+    // Newest first.
+    private static List<string> Folders(string game)
+    {
+        string dir = Path.Combine(game, @"Logs\GameLogs");
+        DateTime stamp;
+        return !Directory.Exists(dir) ? new List<string>() : Directory.GetDirectories(dir)
+            .Where(d => DateTime.TryParseExact(Path.GetFileName(d), "yyyy-MM-dd'T'HH-mm-ss", CultureInfo.InvariantCulture, DateTimeStyles.None, out stamp))
+            .OrderByDescending(d => d, StringComparer.Ordinal).ToList();
+    }
+
+    // One match by its folder, or null without a readable log.
+    internal static Match Of(string game, string folder)
+    {
+        var match = Directory.Exists(folder) ? Read(folder) : null;
+        if (match != null) FindOwnSide(new List<Match> { match }, Folders(game));
+        return match;
+    }
+
+    // Logs of finished matches do not change, and the list is read again and again while a match loads.
+    private static readonly Dictionary<string, Tuple<DateTime, long, Match>> Parsed = new Dictionary<string, Tuple<DateTime, long, Match>>(StringComparer.OrdinalIgnoreCase);
+
+    private static Match Read(string folder)
+    {
+        string log = Directory.GetFiles(folder, "*_r3dlog.txt").FirstOrDefault();
+        if (log == null) return null;
+        var info = new FileInfo(log);
+        Tuple<DateTime, long, Match> kept;
+        lock (Parsed) if (Parsed.TryGetValue(log, out kept) && kept.Item1 == info.LastWriteTimeUtc && kept.Item2 == info.Length) return kept.Item3;
+        var match = ReadFresh(folder, log);
+        if (match != null) lock (Parsed) { if (Parsed.Count > 80) Parsed.Clear(); Parsed[log] = Tuple.Create(info.LastWriteTimeUtc, info.Length, match); }
+        return match;
+    }
+
+    private static Match ReadFresh(string folder, string log)
+    {
+        var match = new Match { Folder = folder, Start = DateTime.ParseExact(Path.GetFileName(folder), "yyyy-MM-dd'T'HH-mm-ss", CultureInfo.InvariantCulture) };
+        try
+        {
+            using (var file = new FileStream(log, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+            using (var reader = new StreamReader(file))
+            {
+                string line;
+                while ((line = reader.ReadLine()) != null)
+                {
+                    ReadIdentity(line, match);
+                    ReadCourse(line, match);
+                }
+            }
+        }
+        catch (IOException) { return null; }
+        catch (UnauthorizedAccessException) { return null; }
+        return match;
+    }
+
+    // Lines start with the seconds since the log began: "000012.191| ALWAYS| ...".
+    private static void ReadCourse(string line, Match match)
+    {
+        double at;
+        int bar = line.IndexOf('|');
+        if (bar < 1 || !Double.TryParse(line.Substring(0, bar), NumberStyles.Float, CultureInfo.InvariantCulture, out at)) return;
+        if (line.Contains("X3D: Focus Lost"))
+        {
+            match.FocusLost++;
+            if (match.Away.Count == 0 || !Double.IsInfinity(match.Away.Last()[1])) match.Away.Add(new[] { at, Double.PositiveInfinity });
+        }
+        else if (line.Contains("X3D: Focus Gained")) { if (match.Away.Count != 0) match.Away.Last()[1] = at; }
+        else if (line.Contains("Max GPU Frame Time:") || line.Contains("StdDev")) return;
+        else if (line.Contains("Ave GPU Frame Time:")) match.Gpu = Number(line);
+        else if (line.Contains("Average Frame Time:")) match.Average = Number(line);
+        else if (line.Contains("Max Frame Time:")) match.Max = Number(line);
+        else if (line.Contains("GAMESTATE_GAMELOOP EndRender")) match.PlayFrom = match.PlayFrom ?? at;
+        else if (line.Contains("to GAMESTATE_PRE_EXIT") || line.Contains("to GAMESTATE_EXIT")) match.PlayTo = match.PlayTo ?? at;
+        else if (line.Contains("Build Version: Version ")) match.Version = line.Substring(line.IndexOf("Version: Version ", StringComparison.Ordinal) + 17).Split(' ')[0];
+        else if (line.Contains("Logging started at "))
+        {
+            DateTime began;
+            if (DateTime.TryParse(line.Substring(line.IndexOf(" at ", StringComparison.Ordinal) + 4).Trim(), CultureInfo.InvariantCulture, DateTimeStyles.None, out began)) match.LogStart = began;
+        }
     }
 
     private static readonly Regex Player = new Regex(@"CONNECTION READY \| Team(Order|Chaos) \d+\) '([^']*)'( \*\*LOCAL\*\*)?(?: - Champion\((\w+)\) SkinID\((\d+)\))?.*?(?:TeamBuilderRole\((\w+)\)|$)", RegexOptions.Compiled);

@@ -20,7 +20,7 @@ using Microsoft.Web.WebView2.WinForms;
 // and changes them through the handlers below, so preload and binding logic are untouched.
 internal sealed partial class PreloadWindow
 {
-    internal const string Version = "1.1.1";
+    internal const string Version = "1.1.2";
     internal static readonly string DataDir = ResolveDataDir();
     internal static readonly List<string> WebLog = new List<string>();
 
@@ -95,7 +95,7 @@ internal sealed partial class PreloadWindow
         revealTimer.Tick += delegate { Reveal(); };
         Shown += delegate { if (!revealed) revealTimer.Start(); };
         Activated += delegate { if (page == 3 || page == 4 || page == 8) RefreshPage(page); };
-        liveTimer.Tick += delegate { WatchUpdate(); TrackActiveClient(); WatchFilterChannel(); WatchSide(); if (page == 8 && Visible) RefreshLiveNvidia(); };
+        liveTimer.Tick += delegate { WatchUpdate(); TrackActiveClient(); WatchFrames(); WatchFilterChannel(); WatchSide(); if (page == 8 && Visible) RefreshLiveNvidia(); };
         Shown += delegate { TrackActiveClient(); liveTimer.Start(); };
     }
 
@@ -483,7 +483,12 @@ internal sealed partial class PreloadWindow
             case "theme:1": SetUi("theme", "dark"); break;
             case "theme:2": SetUi("theme", "system"); break;
             case "settings": tray.Restore(); ShowPage(6); break;
-            case "update": tray.Restore(); ShowPage(6); if (release == null) CheckUpdate(true); break;
+            case "update":
+                tray.Restore();
+                // With a version waiting the update window opens over the current page; otherwise Settings checks again.
+                if (release != null) { if (webReady) Post(Msg("updateOpen")); else openUpdate = true; }
+                else { ShowPage(6); CheckUpdate(true); }
+                break;
             case "reload": tray.Restore(); RetryWebInterface(); break;
             case "taskbar": System.Diagnostics.Process.Start("ms-settings:taskbar"); break;
             case "exit": Close(); break;
@@ -703,6 +708,8 @@ internal sealed partial class PreloadWindow
                 if (ui.AutoUpdate && Updater.Feed != null && release == null && ui.DueForCheck()) CheckUpdate(false);
                 else if (lastUpdate != null) Post(lastUpdate);
                 else PostUpdate(Updater.Feed == null ? "unconfigured" : "idle", null);
+                if (openUpdate && release != null) Post(Msg("updateOpen"));
+                openUpdate = false;
                 break;
             case "uiRendered":
                 if (!webReady) break;
@@ -824,6 +831,9 @@ internal sealed partial class PreloadWindow
                     url == "https://github.com/BlackWarderZZ/LoL-Optimizer/issues")
                     Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
                 break;
+            case "report": PostReport(Str(m, "id")); break;
+            // The manual lists the rows of these pages, which come with their data.
+            case "manual": PostSystem(); RefreshTools(); break;
             case "reload":
                 RefreshReview();
                 Notify("已重新读取对局日志。", false);
@@ -835,7 +845,8 @@ internal sealed partial class PreloadWindow
                 ui.Set(Str(m, "key"), value);
                 if (Str(m, "key") == "zoom") ApplyZoom(web);
                 if (Str(m, "key") == "window") ApplyWindowSize();
-                try { ui.Save(); if (Str(m, "key") != "seenVersion") Notify("已保存。",false); }
+                if (!ui.RecordFrames) StopFollowing();
+                try { ui.Save(); if (Str(m, "key") != "seenVersion" && Str(m, "key") != "tourSeen") Notify("已保存。",false); }
                 catch (Exception ex) { Notify("无法保存界面设置：" + ex.Message, true); }
                 break;
             case "reset":
@@ -1214,6 +1225,7 @@ internal sealed partial class PreloadWindow
             case "synapse": InstalledApps.OpenSynapse(); break;
             case "powerPage": Process.Start("control.exe", "/name Microsoft.PowerOptions"); break;
             case "oemPower": OemPower.Open(); break;
+            case "cpuSpeed": MeasureCpu(); break;
             case "powerModePage": Process.Start("ms-settings:powersleep"); break;
             case "nvBattery":
             case "nvLatency": InstalledApps.OpenNvidiaSettings(); break;
@@ -1393,6 +1405,7 @@ internal sealed partial class PreloadWindow
 
     // A rebuilt page picks up where the last one was, for example a finished download.
     private Dictionary<string, object> lastUpdate;
+    private bool openUpdate;
 
     // The page checks when it opens, but the program may sit in the tray for days without one.
     private DateTime nextUpdateTry = DateTime.Now.AddSeconds(30);
@@ -1434,7 +1447,7 @@ internal sealed partial class PreloadWindow
             if (ui.FoundVersion.Length != 0)
             {
                 PostUpdate("available", null);
-                Notify("发现新版本 " + release.Version.ToString(3) + "，可在「设置 → 更新」中下载。", false);
+                Notify("发现新版本 " + release.Version.ToString(3) + "，点右上角的「新版本」查看。", false);
             }
             else
             {
@@ -1482,8 +1495,27 @@ internal sealed partial class PreloadWindow
     {
         if (staged == null || !Directory.Exists(staged)) return;
         if (running != null) { Notify("正在预读，结束后再重启更新。", true); return; }
+        if (RunningMatch() != "") { Notify("对局进行中，打完再重启更新。", true); return; }
         Updater.ApplyAndRestart(staged);
         Close();
+    }
+
+    private bool measuring;
+    private async void MeasureCpu()
+    {
+        if (measuring) return;
+        var m = Msg("cpuSpeed");
+        int core = SelectedCoreIndex();
+        m["core"] = core;
+        measuring = true;
+        try
+        {
+            if (RunningMatch() != "") Notify("对局进行中，打完再测。", true);
+            else await Task.Run(() => { int states; m["ghz"] = CpuSpeed.Measure(core); m["rated"] = CpuSpeed.Rated(core, out states); m["states"] = states; });
+        }
+        catch (Exception ex) { WebLog.Add("speed: " + ex.Message); }
+        finally { measuring = false; }
+        Post(m);
     }
 
     // ---------- review page ----------
@@ -1494,25 +1526,30 @@ internal sealed partial class PreloadWindow
     private void WatchSide()
     {
         if (!webReady || page != 0 || !Visible) return;
-        string game = "";
+        string game = RunningMatch();
+        if (game != sceneMatch) { sceneMatch = game; sceneReads = game == "" ? 1 : 12; }
+        if (sceneReads > 0 && !reviewLoading) { sceneReads--; RefreshReview(); }
+    }
+
+    // Process key of the running game, or "".
+    private string RunningMatch()
+    {
         try
         {
             int pid = MatchResources.FindCurrentProcess(directory.Text);
-            if (pid != 0) game = MatchResources.ProcessKey(pid, directory.Text);
+            if (pid != 0) return MatchResources.ProcessKey(pid, directory.Text);
         }
         catch (System.ComponentModel.Win32Exception) { }
         catch (InvalidOperationException) { }
-        if (game != sceneMatch) { sceneMatch = game; sceneReads = game == "" ? 1 : 12; }
-        if (sceneReads > 0 && !reviewLoading) { sceneReads--; RefreshReview(); }
+        return "";
     }
 
     private async void RefreshReview()
     {
         if (!webReady || reviewLoading) return;
         reviewLoading = true;
-        string game = directory.Text;
-        bool live = sceneMatch != "";
-        DateTime started = live ? MatchStart(sceneMatch) : DateTime.MaxValue;
+        string game = directory.Text, match = RunningMatch();
+        DateTime started = match != "" ? MatchStart(match) : DateTime.MaxValue;
         try { Post(await Task.Run(() => ReviewSince(game, started))); }
         catch (Exception ex) { WebLog.Add("review: " + ex.Message); }
         finally { reviewLoading = false; }
@@ -1532,15 +1569,23 @@ internal sealed partial class PreloadWindow
         var m = Msg("review");
         m["display"] = MatchLogs.Display();
         List<MatchLogs.Match> matches;
-        try { matches = MatchLogs.Recent(game, 5); }
+        try { matches = MatchLogs.Recent(game, 12); }
         catch (Exception) { matches = new List<MatchLogs.Match>(); }
-        m["matches"] = matches.Select(x => new Dictionary<string, object>
-        {
-            { "when", x.Start.ToString("yyyy-MM-dd HH:mm") }, { "avg", x.Average }, { "max", x.Max }, { "focus", x.FocusLost },
-            { "side", x.Side }, { "map", x.Map }
-        }).ToList();
         // The folder of the running match is created right after its process starts.
         m["live"] = matches.Count != 0 && liveSince != DateTime.MaxValue && matches[0].Start >= liveSince.AddSeconds(-2);
+        // A report needs the end of the match.
+        var reports = matches.Select((x, i) => i == 0 && (bool)m["live"] ? null : MatchReports.Of(DataDir, x)).ToList();
+        m["matches"] = matches.Select((x, i) =>
+        {
+            var row = new Dictionary<string, object> { { "id", x.Id }, { "when", x.Start.ToString("yyyy-MM-dd HH:mm") }, { "avg", x.Average }, { "max", x.Max }, { "focus", x.FocusLost }, { "side", x.Side }, { "map", x.Map } };
+            if (x.Own != null && x.Own.Champion.Length != 0)
+            {
+                var c = ChampionArt.Find(x.Own.Champion);
+                row["hero"] = new Dictionary<string, object> { { "names", new[] { c.Chinese, c.English, c.Japanese } }, { "art", ChampionArt.Portrait(game, x.Own.Champion, -1) } };
+            }
+            if (reports[i] != null) Describe(row, reports[i], MatchReports.Usual(reports, reports[i]));
+            return row;
+        }).ToList();
         // Everyone in the running match, otherwise only the champion of the last match the user played.
         bool running = (bool)m["live"];
         var shown = running ? matches[0] : matches.FirstOrDefault(x => x.Own != null);
@@ -1572,6 +1617,9 @@ internal sealed class UiSettings
     internal int FpsCn = 240, FpsRiot = 240, Zoom = 100;
     internal bool CloseToTray = true, TrayOnStartup = true, AutoUpdate = true;
     internal bool FilterGuard;
+    // Record the frames of every match for the report on the review page.
+    internal bool RecordFrames = true;
+    internal bool TourSeen;
 
     internal bool IsDark
     {
@@ -1588,13 +1636,13 @@ internal sealed class UiSettings
         }
     }
 
-    // Automatic checks run at most every 12 hours, except that an update already found is looked up again after a restart.
+    // Automatic checks run every three hours, and an update already found is looked up again after a restart.
     internal bool DueForCheck()
     {
         DateTime last;
         Version found;
         if (Version.TryParse(FoundVersion, out found) && new Version(found.Major, found.Minor, Math.Max(0, found.Build), 0) > Updater.Current) return true;
-        return !DateTime.TryParse(LastCheck, out last) || (DateTime.Now - last).TotalHours >= 12;
+        return !DateTime.TryParse(LastCheck, out last) || (DateTime.Now - last).TotalHours >= 3;
     }
 
     internal static UiSettings Load(string file)
@@ -1648,6 +1696,8 @@ internal sealed class UiSettings
             case "closeToTray": CloseToTray = flag; break;
             case "trayOnStartup": TrayOnStartup = flag; break;
             case "filterGuard": FilterGuard = flag; break;
+            case "recordFrames": RecordFrames = flag; break;
+            case "tourSeen": TourSeen = flag; break;
         }
     }
 
@@ -1657,7 +1707,7 @@ internal sealed class UiSettings
         File.WriteAllLines(path, new[]
         {
             "language=" + Language, "fpsCn=" + FpsCn, "fpsRiot=" + FpsRiot, "theme=" + Theme, "zoom=" + Zoom, "window=" + Window, "accent=" + Accent, "motion=" + Motion, "closeToTray=" + CloseToTray, "trayOnStartup=" + TrayOnStartup,
-            "autoUpdate=" + AutoUpdate, "lastCheck=" + LastCheck, "filterGuard=" + FilterGuard, "seenVersion=" + SeenVersion, "foundVersion=" + FoundVersion, "toldVersion=" + ToldVersion
+            "autoUpdate=" + AutoUpdate, "lastCheck=" + LastCheck, "filterGuard=" + FilterGuard, "seenVersion=" + SeenVersion, "foundVersion=" + FoundVersion, "toldVersion=" + ToldVersion, "recordFrames=" + RecordFrames, "tourSeen=" + TourSeen
         });
     }
 
@@ -1666,7 +1716,7 @@ internal sealed class UiSettings
         return new Dictionary<string, object>
         {
             { "language", Language }, { "theme", Theme }, { "zoom", Zoom }, { "window", Window }, { "accent", Accent }, { "motion", Motion }, { "closeToTray", CloseToTray }, { "trayOnStartup", TrayOnStartup },
-            { "autoUpdate", AutoUpdate }, { "seenVersion", SeenVersion }
+            { "autoUpdate", AutoUpdate }, { "seenVersion", SeenVersion }, { "recordFrames", RecordFrames }, { "tourSeen", TourSeen }
         };
     }
 }

@@ -45,7 +45,7 @@ internal sealed class MatchWatcher
     {
         var current = new HashSet<int>();
         int firstNew = 0;
-        foreach (var process in Process.GetProcessesByName(GameResources.ProcessName))
+        foreach (var process in ProcessTable.ByName(GameResources.ProcessName))
         {
             using (process)
             {

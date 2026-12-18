@@ -37,7 +37,7 @@ internal static class DxgiEtwCalibrator
     private static long sessionSequence;
     private static ulong activeSessionHandle;
     private static bool activeSessionRunning;
-    private static readonly Guid DxgiProvider = new Guid("CA11C036-0102-4A2D-A6AD-F03CFED5D3C9");
+    internal static readonly Guid DxgiProvider = new Guid("CA11C036-0102-4A2D-A6AD-F03CFED5D3C9");
 
 #if TEST
     internal static Action OnSessionLockAcquired = null;
@@ -52,22 +52,22 @@ internal static class DxgiEtwCalibrator
 #endif
     private static readonly Guid DxgKrnlProvider = new Guid("802EC45A-1E99-4B83-9920-87C98277BA9D");
 
-    private const ulong DxgiKeywordEvents = 0x0000000000000002UL;
+    internal const ulong DxgiKeywordEvents = 0x0000000000000002UL;
     private const ulong DxgKrnlKeywordPresent = 0x0000000008000000UL;
-    private const ushort DxgiPresentStartEventId = 42;
-    private const ushort DxgiPresentMpoStartEventId = 55;
+    internal const ushort DxgiPresentStartEventId = 42;
+    internal const ushort DxgiPresentMpoStartEventId = 55;
     private const ushort DxgKrnlPresentEventId = 184;
 
-    private const uint ErrorSuccess = 0;
+    internal const uint ErrorSuccess = 0;
     private const uint ErrorAccessDenied = 5;
     private const uint ErrorTimeout = 1460;
     private const uint WnodeFlagTracedGuid = 0x00020000;
     private const uint EventTraceRealTimeMode = 0x00000100;
-    private const uint EventTraceControlStop = 1;
-    private const uint EventControlCodeEnableProvider = 1;
-    private const uint ProcessTraceModeRealTime = 0x00000100;
-    private const uint ProcessTraceModeEventRecord = 0x10000000;
-    private const ulong InvalidProcessTraceHandle = ulong.MaxValue;
+    internal const uint EventTraceControlStop = 1;
+    internal const uint EventControlCodeEnableProvider = 1;
+    internal const uint ProcessTraceModeRealTime = 0x00000100;
+    internal const uint ProcessTraceModeEventRecord = 0x10000000;
+    internal const ulong InvalidProcessTraceHandle = ulong.MaxValue;
     private const long InvalidProcessTraceHandleInt64 = -1L;
 
     [StructLayout(LayoutKind.Explicit, Size = 120)]
@@ -86,7 +86,7 @@ internal static class DxgiEtwCalibrator
     }
 
     [StructLayout(LayoutKind.Explicit, Size = 448)]
-    private struct EventTraceLogfileW
+    internal struct EventTraceLogfileW
     {
         [FieldOffset(0x00)] internal IntPtr LogFileName;
         [FieldOffset(0x08)] internal IntPtr LoggerName;
@@ -97,7 +97,7 @@ internal static class DxgiEtwCalibrator
     }
 
     [StructLayout(LayoutKind.Explicit, Size = 80)]
-    private struct EventHeader
+    internal struct EventHeader
     {
         [FieldOffset(0x08)] internal uint ThreadId;
         [FieldOffset(0x0C)] internal uint ProcessId;
@@ -107,19 +107,19 @@ internal static class DxgiEtwCalibrator
     }
 
     [UnmanagedFunctionPointer(CallingConvention.Winapi)]
-    private delegate uint BufferCallbackDelegate(IntPtr logfile);
+    internal delegate uint BufferCallbackDelegate(IntPtr logfile);
 
     [UnmanagedFunctionPointer(CallingConvention.Winapi)]
-    private delegate void EventRecordCallbackDelegate(IntPtr eventRecord);
+    internal delegate void EventRecordCallbackDelegate(IntPtr eventRecord);
 
     [DllImport("advapi32.dll", CharSet = CharSet.Unicode)]
-    private static extern uint StartTraceW(out ulong sessionHandle, string sessionName, IntPtr properties);
+    internal static extern uint StartTraceW(out ulong sessionHandle, string sessionName, IntPtr properties);
 
     [DllImport("advapi32.dll", CharSet = CharSet.Unicode)]
-    private static extern uint ControlTraceW(ulong sessionHandle, string sessionName, IntPtr properties, uint controlCode);
+    internal static extern uint ControlTraceW(ulong sessionHandle, string sessionName, IntPtr properties, uint controlCode);
 
     [DllImport("advapi32.dll")]
-    private static extern uint EnableTraceEx2(
+    internal static extern uint EnableTraceEx2(
         ulong traceHandle,
         ref Guid providerId,
         uint controlCode,
@@ -130,13 +130,13 @@ internal static class DxgiEtwCalibrator
         IntPtr enableParameters);
 
     [DllImport("advapi32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
-    private static extern ulong OpenTraceW(ref EventTraceLogfileW logfile);
+    internal static extern ulong OpenTraceW(ref EventTraceLogfileW logfile);
 
     [DllImport("advapi32.dll")]
-    private static extern uint ProcessTrace(ulong[] handleArray, uint handleCount, IntPtr startTime, IntPtr endTime);
+    internal static extern uint ProcessTrace(ulong[] handleArray, uint handleCount, IntPtr startTime, IntPtr endTime);
 
     [DllImport("advapi32.dll")]
-    private static extern uint CloseTrace(ulong traceHandle);
+    internal static extern uint CloseTrace(ulong traceHandle);
 
     internal static int EventTracePropertiesSize() { return Marshal.SizeOf(typeof(EventTraceProperties)); }
     internal static int EventTraceLogfileSize() { return Marshal.SizeOf(typeof(EventTraceLogfileW)); }
@@ -221,7 +221,7 @@ internal static class DxgiEtwCalibrator
         };
     }
 
-    private static IntPtr AllocTracePropertiesBuffer(out int totalSize)
+    internal static IntPtr AllocTracePropertiesBuffer(out int totalSize)
     {
         int structSize = Marshal.SizeOf(typeof(EventTraceProperties));
         totalSize = structSize + 512;
@@ -243,7 +243,7 @@ internal static class DxgiEtwCalibrator
         return buffer;
     }
 
-    private static void ZeroMemory(IntPtr ptr, int bytes)
+    internal static void ZeroMemory(IntPtr ptr, int bytes)
     {
         for (int i = 0; i < bytes; i++) Marshal.WriteByte(ptr, i, 0);
     }

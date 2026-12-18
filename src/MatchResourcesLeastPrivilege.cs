@@ -70,7 +70,7 @@ internal static class MatchResources
         string expected = Path.GetFullPath(Path.Combine(game, GameResources.Executable));
         int found = 0;
         Win32Exception denied = null;
-        foreach (var process in Process.GetProcessesByName(GameResources.ProcessName))
+        foreach (var process in ProcessTable.ByName(GameResources.ProcessName))
         {
             using (process)
             {

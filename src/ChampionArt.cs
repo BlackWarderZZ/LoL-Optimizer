@@ -70,7 +70,8 @@ internal static class ChampionArt
     internal static Champion Find(string alias)
     {
         Champion c;
-        return Known.TryGetValue(alias, out c) ? c : new Champion { Alias = alias, Id = -1, Chinese = alias, English = alias, Japanese = alias };
+        // Some modes use their own copies of champions: "Jade_Irelia".
+        return Known.TryGetValue(alias, out c) || Known.TryGetValue(alias.Substring(alias.LastIndexOf('_') + 1), out c) ? c : new Champion { Alias = alias, Id = -1, Chinese = alias, English = alias, Japanese = alias };
     }
 
     // A square JPEG as a data address, or null. With `skin` at 0 or more the picture shows that skin; otherwise it is the small face.

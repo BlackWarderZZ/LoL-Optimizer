@@ -414,18 +414,72 @@ html[data-page="0"] .news-pill { margin-left: 8px; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
 /* ---------- review ---------- */
-.row.match { display: grid; grid-template-columns: 20px 130px minmax(0, 1fr) 84px; gap: 14px; }
-.match .when b { display: block; font-size: 13.5px; font-weight: 500; font-variant-numeric: tabular-nums; }
-.match .when span { font-size: 12px; color: var(--text-3); }
-.bars { display: flex; flex-direction: column; gap: 4px; }
-.bars .b { display: grid; grid-template-columns: 34px 1fr 64px; gap: 8px; align-items: center; font-size: 11.5px; color: var(--text-3); }
-.bars .b > div { height: 5px; border-radius: 5px; background: var(--track); overflow: hidden; }
-.bars .b > div i { display: block; height: 100%; width: 0; border-radius: 5px; background: var(--a-fg); transition: width .7s var(--ease); }
-.bars .b > div i.hot { background: var(--warn); }
-.bars .b em { font-style: normal; color: var(--text-2); text-align: right; font-variant-numeric: tabular-nums; }
+.face { width: 36px; height: 36px; border-radius: 9px; flex: none; object-fit: cover; background: var(--sunken); display: grid; place-items: center; color: var(--text-3); }
+.face svg { width: 17px; height: 17px; }
+.game { position: relative; }
+.game + .game::before { content: ""; position: absolute; left: 66px; right: 0; top: 0; height: 1px; background: var(--line); }
+.game.open + .game::before, .game + .game.open::before { left: 0; }
+.row.match { display: grid; grid-template-columns: 36px minmax(130px, 200px) minmax(0, 1fr) 66px 66px 16px; gap: 14px; width: 100%; min-height: 62px; text-align: left; cursor: pointer; }
+.row.match::before { display: none; }
+.game.open > .match::after { content: ""; position: absolute; left: 0; top: 14px; bottom: 14px; width: 3px; border-radius: 0 3px 3px 0; background: var(--a-fg); }
+.match .when b { display: block; font-size: 13.5px; font-weight: 500; }
+.match .when span { font-size: 12px; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.match .spark { display: block; width: 100%; height: 30px; overflow: visible; transition: opacity .25s; }
+.match .spark path { fill: none; stroke: var(--line-3); stroke-width: 1.5; stroke-linejoin: round; vector-effect: non-scaling-stroke; transition: stroke .2s; }
+.match:hover .spark path { stroke: var(--a-fg); }
+/* The large curve takes over from the small one. */
+.game.open .spark { opacity: 0; }
+.match .turn { width: 16px; height: 16px; color: var(--text-3); transition: transform .35s var(--ease), color .2s; }
+.match:hover .turn, .game.open .turn { color: var(--a-fg); }
+.game.open .turn { transform: rotate(180deg); }
 .fps { text-align: right; line-height: 1.25; }
-.fps b { font-size: 21px; font-weight: 600; }
+.fps b { font-size: 19px; font-weight: 600; }
+.game.open .fps:not(.low) b { color: var(--a-fg); }
+.fps.low b { font-size: 15px; font-weight: 500; color: var(--text-2); }
 .fps span { display: block; font-size: 11px; color: var(--text-3); }
+.detail { display: grid; grid-template-rows: 0fr; visibility: hidden; transition: grid-template-rows .38s var(--ease), visibility 0s .38s; }
+.game.open .detail { grid-template-rows: 1fr; visibility: visible; transition: grid-template-rows .38s var(--ease), visibility 0s; }
+.detail-in { min-height: 0; overflow: hidden; }
+.detail-pad { padding: 4px 18px 18px; }
+.rep-chart { position: relative; }
+.rep-chart svg { display: block; width: 100%; overflow: visible; }
+.rep-chart text { font-size: 11px; fill: var(--text-3); font-variant-numeric: tabular-nums; }
+.rep-chart .grid { stroke: var(--line); stroke-width: 1; }
+.rep-chart .usual { stroke: var(--line-3); stroke-width: 1; stroke-dasharray: 3 4; }
+.rep-chart .band { fill: rgba(var(--a-rgb), .14); }
+.rep-chart .line { fill: none; stroke: var(--a-fg); stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
+.rep-chart .net { fill: none; stroke: var(--text-3); stroke-width: 1.4; stroke-linejoin: round; stroke-linecap: round; }
+.rep-chart .away { fill: var(--track); opacity: .55; }
+.rep-chart .hitch { stroke: var(--warn); stroke-width: 2; stroke-linecap: round; }
+.rep-chart .cross { stroke: var(--line-3); stroke-width: 1; }
+.rep-chart .spot { fill: var(--panel); stroke: var(--a-fg); stroke-width: 2; }
+.rep-tip { position: absolute; top: 0; pointer-events: none; padding: 7px 11px; border-radius: 9px; border: 1px solid var(--line-2); background: var(--pop); box-shadow: var(--shadow-lg); font-size: 12px; line-height: 1.5; white-space: nowrap; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.rep-tip b { color: var(--text); font-weight: 600; }
+.rep-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(188px, 1fr)); gap: 18px 32px; margin-top: 16px; padding-top: 15px; border-top: 1px solid var(--line); }
+.rep-grid h4 { margin: 0 0 8px; font-size: 12px; font-weight: 600; color: var(--text-2); }
+.rep-line { display: flex; align-items: center; gap: 10px; min-height: 24px; font-size: 12.5px; color: var(--text-3); }
+.rep-line b { margin-left: auto; font-weight: 500; color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rep-line b.hot { color: var(--warn); }
+.rep-line > span:first-child { flex: none; }
+.rep-line.bar > span:first-child { width: 58px; font-variant-numeric: tabular-nums; }
+.rep-line .track { position: relative; flex: 1; height: 6px; border-radius: 4px; background: var(--track); overflow: hidden; }
+.rep-line .track i { display: block; height: 100%; border-radius: 4px; background: var(--a-fg); }
+.rep-line.warn .track i { background: var(--warn); }
+.rep-line.bar b { margin-left: 0; min-width: 40px; text-align: right; }
+.rep-line.none { opacity: .55; }
+.rep-line.two > span:first-child { width: 34px; }
+.rep-line.two .track i { position: absolute; left: 0; top: 0; }
+.rep-line.two .track i:first-child { opacity: .35; }
+.rep-line.two b { min-width: 68px; }
+.rep-line b small { font-size: inherit; font-weight: 400; color: var(--text-3); }
+.rep-hits { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 14px; font-size: 12px; color: var(--text-3); }
+.rep-hits button { padding: 3px 9px; border-radius: 7px; background: rgba(var(--warn-rgb), .1); color: var(--warn); font-size: 12px; font-variant-numeric: tabular-nums; transition: background .15s; }
+.rep-hits button:hover, .rep-hits button:focus-visible { background: rgba(var(--warn-rgb), .2); }
+.rep-facts { display: flex; flex-wrap: wrap; gap: 6px 20px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 12.5px; color: var(--text-2); }
+.rep-facts > span { display: inline-flex; align-items: center; gap: 7px; }
+.rep-facts > span > svg { width: 15px; height: 15px; color: var(--text-3); }
+.rep-facts .with { flex-basis: 100%; color: var(--text-3); font-size: 12px; }
+@media (max-width: 720px) { .row.match { grid-template-columns: 36px minmax(0, 1fr) 64px 16px; } .match .spark, .match .fps.low { display: none; } }
 
 /* ---------- settings ---------- */
 .swatches { display: flex; gap: 10px; }
@@ -473,6 +527,69 @@ html[data-page="0"] .news-pill { margin-left: 8px; }
 /* ---------- release notes ---------- */
 .news-pill { display: inline-flex; align-items: center; gap: 6px; height: 26px; margin-left: 12px; padding: 0 11px 0 9px; border-radius: 99px; font-size: 12px; font-weight: 500; white-space: nowrap; color: var(--a-fg); background: rgba(var(--a-rgb), .1); transition: background .15s; animation: fadeIn .4s .3s both; }
 .news-pill:hover { background: rgba(var(--a-rgb), .18); }
+/* ---------- first-run tour: a lit frame moves from one part of the window to the next ---------- */
+.tour { position: fixed; inset: 0; z-index: 60; }
+.tour[hidden] { display: none; }
+.tour-hole { position: fixed; left: 50%; top: 50%; width: 0; height: 0; border-radius: 14px; pointer-events: none; box-shadow: 0 0 0 200vmax rgba(6, 20, 16, .58), 0 0 0 2px rgba(var(--a-rgb), .95), 0 0 28px 6px rgba(var(--a-rgb), .4); transition: left .55s var(--ease), top .55s var(--ease), width .55s var(--ease), height .55s var(--ease), box-shadow .4s; }
+.tour-hole.blank { box-shadow: 0 0 0 200vmax rgba(6, 20, 16, .58), 0 0 0 0 rgba(var(--a-rgb), 0), 0 0 0 0 rgba(var(--a-rgb), 0); }
+.tour-hole::after { content: ""; position: absolute; inset: -2px; border-radius: inherit; border: 2px solid rgba(var(--a-rgb), .7); opacity: 0; animation: tourPing 2.4s 1s ease-out infinite; }
+.tour-hole.blank::after { display: none; }
+@keyframes tourPing { 0% { opacity: .8; transform: scale(1); } 70%, 100% { opacity: 0; transform: scale(1.06); } }
+.tour-card { position: fixed; left: 50%; top: 50%; width: 348px; padding: 16px 20px 16px; border-radius: 16px; background: var(--pop); color: var(--text); box-shadow: 0 0 0 1px var(--line), var(--shadow-lg); transition: left .55s var(--ease), top .55s var(--ease); }
+.tour-card h3 { margin-top: 8px; font-size: 16px; font-weight: 600; }
+.tour-card p { margin-top: 8px; font-size: 13px; line-height: 1.72; color: var(--text-2); }
+.tour-card p b { color: var(--text); font-weight: 600; }
+.tour-top { display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.tour-skip { padding: 2px 6px; margin-right: -6px; border-radius: 6px; font-size: 12px; color: var(--text-3); transition: color .15s, background .15s; }
+.tour-skip:hover { color: var(--text); background: var(--hover); }
+.tour-foot { display: flex; align-items: center; gap: 8px; margin-top: 16px; }
+.tour-dots { flex: 1; display: flex; gap: 5px; }
+.tour-dots i { width: 6px; height: 6px; border-radius: 3px; background: var(--line-2); transition: width .35s var(--ease), background .35s; }
+.tour-dots i.done { background: rgba(var(--a-rgb), .45); }
+.tour-dots i.on { width: 18px; background: var(--a-fg); }
+.tour-card.welcome { width: 384px; text-align: center; padding: 26px 26px 18px; }
+.tour-card.welcome .tour-top { position: absolute; top: 12px; right: 18px; }
+.tour-card.welcome .tour-step { display: none; }
+.tour-logo { display: none; width: 56px; height: 56px; margin: 0 auto 4px; border-radius: 15px; }
+.tour-card.welcome .tour-logo { display: block; }
+.tour-card.welcome .tour-foot { margin-top: 20px; }
+.tour-card.welcome #tourBack { display: none; }
+.tour-card .text-in { animation: tourText .42s var(--ease) both; }
+@keyframes tourText { from { opacity: 0; transform: translateY(6px); } }
+html[data-motion="reduced"] .tour-hole, html[data-motion="reduced"] .tour-card { transition: none; }
+html[data-motion="reduced"] .tour-hole::after, html[data-motion="reduced"] .tour-card .text-in { animation: none; }
+
+/* ---------- update waiting: a button in the title bar on every page, and its window ---------- */
+.upd-pill { position: relative; display: inline-flex; align-items: center; gap: 7px; height: 30px; margin: 6px 8px 0 auto; align-self: flex-start; padding: 0 14px 0 11px; border-radius: 99px; overflow: hidden; font-size: 12.5px; font-weight: 600; white-space: nowrap; color: var(--on-a); background: linear-gradient(rgba(255, 255, 255, .14), rgba(255, 255, 255, 0)) var(--a-fg); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22), 0 6px 16px -8px rgba(var(--a-rgb), .8); transition: transform .2s var(--ease), filter .2s, background-color .3s; animation: fadeIn .4s .2s both; }
+.upd-pill[hidden] { display: none; }
+.upd-pill:not([hidden]) + .win { margin-left: 0; }
+.upd-pill:hover { transform: translateY(-1px); filter: brightness(1.07); }
+.upd-pill:active { transform: none; }
+.upd-pill svg { position: relative; width: 15px; height: 15px; }
+.upd-pill span { position: relative; font-variant-numeric: tabular-nums; }
+/* Progress fills the button itself while it downloads. */
+.upd-pill::before { content: ""; position: absolute; inset: 0 auto 0 0; width: var(--pct, 0%); background: rgba(255, 255, 255, .24); transition: width .35s var(--ease); }
+.upd-pill::after { content: ""; position: absolute; top: 0; bottom: 0; left: -45%; width: 40%; background: linear-gradient(100deg, transparent, rgba(255, 255, 255, .5), transparent); animation: updShine 3.4s 1.2s ease-in-out 3; }
+@keyframes updShine { 0%, 62% { left: -45%; } 100% { left: 125%; } }
+.upd-pill.busy::after, .upd-pill.warn::after { display: none; }
+.upd-pill.busy svg { animation: updDrop 1.2s ease-in-out infinite; }
+@keyframes updDrop { 50% { transform: translateY(2px); } }
+.upd-pill.warn { background: rgba(var(--warn-rgb), .14); color: var(--warn); box-shadow: none; }
+dialog.upd { width: min(560px, calc(100vw - 48px)); max-height: min(600px, calc(100vh - 64px)); }
+.upd .news-head { align-items: flex-start; padding-bottom: 14px; }
+.upd-sub { margin-top: 4px; font-size: 12.5px; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.upd-ver { display: inline-flex; align-items: center; gap: 6px; }
+.upd-ver i { font-style: normal; color: var(--text-3); font-weight: 400; }
+.upd-notes { flex: 1; min-height: 0; border-top: 1px solid var(--line); padding-top: 4px; }
+.upd-notes .news-ver { margin-top: 14px; }
+.upd-notes b { color: var(--text); font-weight: 600; }
+.upd-notes code { font-size: 12px; padding: 1px 5px; border-radius: 5px; background: var(--sunken); }
+.upd-p { margin-top: 12px; font-size: 12.5px; line-height: 1.6; color: var(--text-3); }
+.upd-foot { display: flex; align-items: center; gap: 10px; padding: 14px 18px 16px 24px; border-top: 1px solid var(--line); }
+.upd-state { flex: 1; min-width: 0; font-size: 12.5px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.upd-state .upd-bar { width: 100%; max-width: 240px; }
+.upd-state.warn { color: var(--warn); }
+.upd-lang { margin: 0; padding: 0 24px 12px; }
 .news-pill svg { width: 14px; height: 14px; }
 dialog.news { margin: auto; width: min(540px, calc(100vw - 48px)); max-height: min(540px, calc(100vh - 64px)); border: 0; border-radius: 16px; background: var(--pop); color: var(--text); box-shadow: 0 0 0 1px var(--line), var(--shadow-lg); overflow: hidden; }
 dialog.news[open] { display: flex; flex-direction: column; }
@@ -485,6 +602,57 @@ dialog.news::backdrop { background: rgba(10, 26, 21, .38); }
 .news-list { list-style: none; color: var(--text-2); line-height: 1.65; }
 .news-list li { position: relative; padding: 3px 0 3px 16px; }
 .news-list li::before { content: ""; position: absolute; left: 2px; top: 12px; width: 5px; height: 5px; border-radius: 50%; background: rgba(var(--a-rgb), .45); }
+/* user manual */
+dialog.manual { width: min(900px, calc(100vw - 48px)); height: min(660px, calc(100vh - 64px)); max-height: none; }
+.manual .news-head { padding: 16px 16px 14px 24px; }
+.man-title { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.man-title svg { width: 22px; height: 22px; color: var(--a-fg); flex: none; }
+.man-title p { font-size: 12.5px; color: var(--text-3); margin-top: 1px; }
+.man-tools { display: flex; align-items: center; gap: 8px; }
+.man-search { display: flex; align-items: center; gap: 8px; width: 240px; height: 34px; padding: 0 11px; border-radius: 10px; background: var(--sunken); box-shadow: inset 0 0 0 1px var(--line); transition: box-shadow .18s, width .25s cubic-bezier(.22, 1, .36, 1); }
+.man-search:focus-within { box-shadow: inset 0 0 0 1.5px rgba(var(--a-rgb), .7); width: 270px; }
+.man-search svg { width: 15px; height: 15px; color: var(--text-3); flex: none; }
+.man-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--text); font: inherit; font-size: 13px; }
+.man-grid { flex: 1; min-height: 0; display: grid; grid-template-columns: 196px 1fr; border-top: 1px solid var(--line); }
+.man-toc { overflow-y: auto; padding: 12px 10px; border-right: 1px solid var(--line); }
+.man-toc button { position: relative; display: flex; align-items: center; gap: 10px; width: 100%; min-height: 34px; padding: 6px 10px 6px 12px; border: 0; border-radius: 9px; background: none; color: var(--text-2); font: inherit; font-size: 13px; text-align: left; cursor: pointer; transition: background .15s, color .15s; }
+.man-toc button svg { width: 16px; height: 16px; flex: none; }
+.man-toc button:hover { background: rgba(var(--a-rgb), .06); color: var(--text); }
+.man-toc button.on { color: var(--a-fg); background: rgba(var(--a-rgb), .1); font-weight: 500; }
+.man-toc button.on::before { content: ""; position: absolute; left: 2px; top: 9px; bottom: 9px; width: 3px; border-radius: 3px; background: var(--a-fg); }
+.man-toc button.none { opacity: .38; }
+.man-toc hr { border: 0; border-top: 1px solid var(--line); margin: 8px 6px; }
+.man-body { overflow-y: auto; padding: 0 28px 40px; scroll-padding-top: 8px; }
+.man-body::-webkit-scrollbar { width: 10px; }
+.man-body::-webkit-scrollbar-thumb { background: var(--line-2); border-radius: 10px; border: 3px solid transparent; background-clip: content-box; }
+.man-sec { padding-top: 22px; }
+.man-sec[hidden] { display: none; }
+.man-sec h4 { display: flex; align-items: center; gap: 10px; font-size: 16px; font-weight: 600; }
+.man-sec h4 span { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 9px; color: var(--a-fg); background: rgba(var(--a-rgb), .1); }
+.man-sec h4 svg { width: 17px; height: 17px; }
+.man-lead { margin: 6px 0 0 40px; font-size: 12.5px; color: var(--text-3); }
+.man-intro { margin: 12px 0 4px; padding: 11px 14px; border-radius: 10px; background: rgba(var(--a-rgb), .055); border-left: 3px solid rgba(var(--a-rgb), .55); color: var(--text-2); line-height: 1.7; font-size: 13px; }
+.man-intro + .man-intro { margin-top: 6px; }
+.man-intro b, .man-item b, .man-faq b { color: var(--text); font-weight: 600; }
+.man-item { display: grid; grid-template-columns: 1fr auto; gap: 3px 14px; padding: 13px 2px; border-bottom: 1px solid var(--line); }
+.man-item:last-child { border-bottom: 0; }
+.man-item[hidden], .man-faq[hidden], .man-steps li[hidden] { display: none; }
+.man-item > b { font-weight: 550; font-size: 13.5px; }
+.man-item p { grid-column: 1; color: var(--text-2); font-size: 12.5px; line-height: 1.7; white-space: pre-line; }
+.man-go { grid-column: 2; grid-row: 1 / span 2; align-self: center; height: 28px; padding: 0 10px; font-size: 12px; opacity: 0; transition: opacity .15s; }
+.man-item:hover .man-go, .man-go:focus-visible { opacity: 1; }
+.man-steps { list-style: none; counter-reset: step; margin-top: 12px; display: grid; gap: 8px; }
+.man-steps li { counter-increment: step; position: relative; padding: 10px 14px 10px 46px; border-radius: 10px; background: var(--sunken); box-shadow: inset 0 0 0 1px var(--line); color: var(--text-2); line-height: 1.65; }
+.man-steps li::before { content: counter(step); position: absolute; left: 13px; top: 10px; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 600; color: var(--panel); background: var(--a-fg); }
+.man-faq { padding: 13px 2px; border-bottom: 1px solid var(--line); }
+.man-faq:last-child { border-bottom: 0; }
+.man-faq > b { display: block; font-size: 13.5px; margin-bottom: 3px; }
+.man-faq p { color: var(--text-2); font-size: 12.5px; line-height: 1.7; }
+.man-body mark { background: rgba(var(--a-rgb), .2); color: inherit; border-radius: 3px; padding: 0 1px; }
+.man-empty { padding: 60px 0; text-align: center; color: var(--text-3); }
+.man-flash { animation: manFlash 1.6s ease-out; border-radius: 10px; }
+@keyframes manFlash { 0%, 30% { box-shadow: inset 0 0 0 2px rgba(var(--a-rgb), .7), 0 0 0 4px rgba(var(--a-rgb), .14); } 100% { box-shadow: inset 0 0 0 2px rgba(var(--a-rgb), 0), 0 0 0 4px rgba(var(--a-rgb), 0); } }
+@media (max-width: 680px) { .man-grid { grid-template-columns: 1fr; } .man-toc { display: none; } .man-search { width: 160px; } .man-search:focus-within { width: 180px; } .man-title p { display: none; } }
 
 /* ---------- loading and messages ---------- */
 .skel { height: 58px; background: linear-gradient(100deg, transparent 30%, var(--hover) 50%, transparent 70%); background-size: 300% 100%; animation: skel 1.3s ease-in-out infinite; }
@@ -576,6 +744,7 @@ html[data-motion="reduced"] *, html[data-motion="reduced"] *::before, html[data-
   <symbol id="i-mouse" viewBox="0 0 24 24"><rect x="6" y="3" width="12" height="18" rx="6"/><path d="M12 7v4"/></symbol>
   <symbol id="i-battery" viewBox="0 0 24 24"><rect x="3" y="7" width="16" height="10" rx="2.5"/><path d="M21 11v2M7 10.5v3M10.5 10.5v3"/></symbol>
   <symbol id="i-gauge" viewBox="0 0 24 24"><path d="M4.5 17a8.5 8.5 0 1 1 15 0"/><path d="m12 13 4-5"/><circle cx="12" cy="13" r="1.3"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24"><path d="M12 6.6c-1.9-1.4-4.4-2.1-7.5-2.1v13c3.1 0 5.6.7 7.5 2.1 1.9-1.4 4.4-2.1 7.5-2.1v-13c-3.1 0-5.6.7-7.5 2.1z"/><path d="M12 6.6v13"/></symbol>
   <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.4-4.4"/></symbol>
   <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 19.5s-7-4.3-7-9.6A3.9 3.9 0 0 1 12 7.6a3.9 3.9 0 0 1 7 2.3c0 5.3-7 9.6-7 9.6z"/></symbol>
   <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.8h.01"/></symbol>
@@ -601,6 +770,7 @@ html[data-motion="reduced"] *, html[data-motion="reduced"] *::before, html[data-
     <header class="top drag">
       <div class="crumb" id="crumb"><h1 id="title"></h1><p id="sub" hidden></p></div>
       <button class="news-pill nodrag" id="newsPill" hidden><svg class="i"><use href="#i-sparkle"/></svg><span id="newsPillText">更新说明</span></button>
+      <button class="upd-pill nodrag" id="updPill" hidden><svg class="i"><use href="#i-download"/></svg><span id="updPillText"></span></button>
       <div class="win">
         <button id="winMin" aria-label="最小化"><svg class="i"><use href="#i-min"/></svg></button>
         <button id="winMax" aria-label="最大化"><svg class="i"><use href="#i-window"/></svg></button><button id="winClose" class="x" aria-label="关闭"><svg class="i"><use href="#i-x"/></svg></button>
@@ -695,6 +865,8 @@ html[data-motion="reduced"] *, html[data-motion="reduced"] *::before, html[data-
         <div class="rows">
           <div id="oemPowerRow" class="row" hidden><span class="ico"><svg class="i"><use href="#i-gauge"/></svg></span>
             <div class="txt"><b>笔记本厂商性能模式<i class="help" data-help="oemPower"><svg class="i"><use href="#i-info"/></svg></i></b><span id="oemPowerNote">整机风扇、功耗与性能档位优先在厂商控制面板调整。</span></div><div class="tail"><button class="btn" id="oemPowerBtn" data-act="oemPower"><svg class="i"><use href="#i-open"/></svg>打开厂商控制面板</button></div></div>
+          <div id="cpuRow" class="row"><span class="ico"><svg class="i"><use href="#i-cpu"/></svg></span>
+            <div class="txt"><b>处理器实际频率<i class="help" data-help="cpuSpeed"><svg class="i"><use href="#i-info"/></svg></i></b><span id="cpuNote">让一个大核满载约 2 秒，看它真实能跑多快。</span></div><div class="tail"><button class="btn" id="cpuBtn" data-act="cpuSpeed"><svg class="i"><use href="#i-play"/></svg>测一下</button></div></div>
         </div>
         <div class="fold-list">
           <details class="fold card" id="powerPlanFold"><summary id="powerPlanSummary" aria-disabled="true"><span class="ico"><svg class="i"><use href="#i-power"/></svg></span><span class="sum-txt">Windows 电源计划<small id="powerState">正在检测…</small></span></summary>
@@ -734,11 +906,13 @@ html[data-motion="reduced"] *, html[data-motion="reduced"] *::before, html[data-
 
       <!-- 5 review -->
       <section class="page" data-page="5">
-        <div class="label">显示</div>
-        <div class="rows"><div class="row"><span class="ico"><svg class="i"><use href="#i-monitor"/></svg></span><div class="txt"><b>主显示器</b><span id="dispLine">—</span></div><div class="tail"><button class="btn" data-open="display"><svg class="i"><use href="#i-open"/></svg>显示设置</button></div></div></div>
-        <div class="label">最近对局 · 游戏日志摘要<button class="btn ghost" id="btnReload"><svg class="i"><use href="#i-refresh"/></svg>重新读取</button></div>
+        <div class="label">对局记录<small id="matchHint"></small><button class="btn ghost" id="btnReload"><svg class="i"><use href="#i-refresh"/></svg>重新读取</button></div>
         <div id="matches" class="rows"></div>
-        <p class="note">摘要包含加载与切屏，只能粗看：不能推算 1% Low，也不能单独证明某项设置的收益。上面的条是平均帧时间，相对显示器每帧预算；下面的条是最大帧时间。</p>
+        <div class="label">记录与显示</div>
+        <div class="rows">
+          <div class="row"><span class="ico"><svg class="i"><use href="#i-wave"/></svg></span><div class="txt"><b>记录每局帧数<i class="help" data-help="recordFrames"><svg class="i"><use href="#i-info"/></svg></i></b><span>对局中只在后台记下每帧的时间，打完才计算，不会弹窗。</span></div><button class="sw" role="switch" id="swFrames" aria-label="记录每局帧数"></button></div>
+          <div class="row"><span class="ico"><svg class="i"><use href="#i-monitor"/></svg></span><div class="txt"><b>主显示器</b><span id="dispLine">—</span></div><div class="tail"><button class="btn" data-open="display"><svg class="i"><use href="#i-open"/></svg>显示设置</button></div></div>
+        </div>
       </section>
 
       <!-- 6 settings -->
@@ -781,6 +955,8 @@ html[data-motion="reduced"] *, html[data-motion="reduced"] *::before, html[data-
         </div>
         <div class="label">数据与支持</div>
         <div class="rows">
+          <div class="row"><span class="ico"><svg class="i"><use href="#i-book"/></svg></span><div class="txt"><b>使用说明</b><span>每个选项的详细解释和常见问题，随时按 F1 打开</span></div><div class="tail"><button class="btn" id="manualOpen"><svg class="i"><use href="#i-open"/></svg>打开</button></div></div>
+          <div class="row"><span class="ico"><svg class="i"><use href="#i-sparkle"/></svg></span><div class="txt"><b>功能介绍</b><span>再看一遍每个页面是做什么的，大约一分钟</span></div><div class="tail"><button class="btn" id="tourOpen"><svg class="i"><use href="#i-play"/></svg>开始</button></div></div>
           <div class="row"><span class="ico"><svg class="i"><use href="#i-folder"/></svg></span><div class="txt"><b>配置目录</b><span id="cfgPath" class="mono">—</span></div><div class="tail"><button class="btn" data-open="config"><svg class="i"><use href="#i-open"/></svg>打开</button></div></div>
           <div class="row"><span class="ico"><svg class="i"><use href="#i-open"/></svg></span><div class="txt"><b>程序位置</b><span id="exePath" class="mono">—</span></div><div class="tail"><button class="btn" data-open="program"><svg class="i"><use href="#i-open"/></svg>打开</button></div></div>
           <div class="row"><span class="ico"><svg class="i"><use href="#i-copy"/></svg></span><div class="txt"><b>复制诊断信息<i class="help" data-help="diag"><svg class="i"><use href="#i-info"/></svg></i></b><span>版本、系统、CPU、显卡和客户端路径。反馈问题时粘贴给开发者。</span></div><div class="tail"><button class="btn" id="diagCopy"><svg class="i"><use href="#i-copy"/></svg>复制</button></div></div>
@@ -896,7 +1072,13 @@ html[data-motion="reduced"] *, html[data-motion="reduced"] *::before, html[data-
     </div>
   </main>
 </div>
+<div class="tour" id="tour" hidden><div class="tour-hole blank" id="tourHole"></div>
+  <div class="tour-card" id="tourCard" role="dialog" aria-modal="true" aria-labelledby="tourTitle"><div class="tour-top"><span class="tour-step" id="tourStep"></span><button class="tour-skip" id="tourSkip">跳过介绍</button></div>
+  <img class="tour-logo" id="tourLogo" alt=""><h3 id="tourTitle"></h3><p id="tourText"></p><div class="tour-foot"><div class="tour-dots" id="tourDots"></div><button class="btn ghost" id="tourManual" hidden>使用说明</button><button class="btn" id="tourBack">上一步</button><button class="btn pri" id="tourNext">下一步</button></div></div></div>
+<dialog class="news upd" id="upd" aria-labelledby="updDlgTitle"><div class="news-head"><div><h3 id="updDlgTitle">发现新版本</h3><p class="upd-sub" id="updDlgSub"></p></div></div><div class="news-body upd-notes" id="updNotes" tabindex="-1" translate="no"></div><p class="upd-p upd-lang" id="updLang" hidden>更新说明只有中文版。</p>
+  <div class="upd-foot"><div class="upd-state" id="updDlgState"><span id="updDlgText"></span><div class="upd-bar" id="updDlgBar"><i id="updDlgFill"></i></div></div><button class="btn" id="updLater">稍后</button><button class="btn pri" id="updGo">下载并更新</button></div></dialog>
 <dialog class="news" id="news" aria-labelledby="newsTitle"><div class="news-head"><h3 id="newsTitle">更新说明</h3><button class="btn" id="newsOk">知道了</button></div><div class="news-body" id="newsBody" tabindex="-1"></div></dialog>
+<dialog class="news manual" id="manual" aria-labelledby="manTitle"><div class="news-head"><div class="man-title"><svg class="i"><use href="#i-book"/></svg><div><h3 id="manTitle">使用说明</h3><p>每个选项是做什么的，以及常见问题</p></div></div><div class="man-tools"><label class="man-search"><svg class="i"><use href="#i-search"/></svg><input id="manFind" type="search" placeholder="搜索功能或问题" autocomplete="off" spellcheck="false"></label><button class="btn" id="manClose">知道了</button></div></div><div class="man-grid"><nav class="man-toc" id="manToc" translate="no"></nav><div class="man-body" id="manBody" tabindex="-1" translate="no"></div></div></dialog>
 <div id="toasts" aria-live="polite"></div><div id="globalTip" hidden></div>
 <div class="boot" id="boot"><span class="spinner"></span></div>
 
@@ -912,7 +1094,7 @@ const PAGES = [
   ["出帧线程", "把负责出帧的游戏线程固定到一个性能核；选核只设定目标，开启自动绑定后才生效", "i-cpu"],
   ["系统优化", "Windows 图形、兼容性与电源设置，每项都记录原值、可以还原", "i-sliders"],
   ["覆盖层与工具", "检测录屏、监控与覆盖层工具，快速切换 RTSS 和 NVIDIA 覆盖层", "i-layers"],
-  ["对局复盘", "显示器参数与最近几局的帧时间摘要", "i-chart"],
+  ["对局复盘", "每局的帧数波动，打完自动记录", "i-chart"],
   ["设置", "语言、外观、启动方式与更新", "i-gear"],
   ["一键优化", "按本机支持的项目批量应用，所有改动都可以还原", "i-sparkle"],
   ["硬件设备", "NVIDIA 驱动设置、覆盖层快捷操作与鼠标", "i-gpu"],
@@ -1140,9 +1322,7 @@ const translations = {
   "国服 Cross、Windows 捕获": ["國服 Cross、Windows 捕獲", "Cross と Windows キャプチャ", "Cross and Windows Capture"],
   "显示": ["顯示", "表示", "Display"],
   "显示设置": ["顯示設置", "ディスプレイ設定", "Display settings"],
-  "最近对局 · 游戏日志摘要": ["最近對局 · 游戲日志摘要", "最近の試合 · ログの概要", "Recent matches · log summary"],
   "重新读取": ["重新讀取", "再読み込み", "Reload"],
-  "摘要包含加载与切屏，只能粗看：不能推算 1% Low，也不能单独证明某项设置的收益。上面的条是平均帧时间，相对显示器每帧预算；下面的条是最大帧时间。": ["摘要包含加載與切屏，只能粗看：不能推算 1% Low，也不能單獨證明某項設置的收益。上面的條是平均幀時間，相對顯示器每幀預算；下面的條是最大幀時間。", "ログにはロードと画面切り替えが含まれます。上の線は画面更新間隔に対する平均、下の線は最大フレーム時間です。", "Log summaries include loading and focus changes. The top bar is the average relative to the display frame budget. The bottom bar is the maximum."],
   "客户端与语言": ["客戶端與語言", "クライアントと言語", "Client & language"],
   "正在检测客户端…": ["正在檢測客戶端…", "クライアント検出中…", "Detecting clients…"],
   "切换客户端": ["切換客戶端", "クライアントを切り替え", "Switch client"],
@@ -1447,6 +1627,9 @@ const HELP_TEXT = {
   restoreAll: ["把本工具改过的 Windows 设置恢复成第一次修改前的值。\n如果某项之后被其他程序或你手动改过，会跳过并提示，不会覆盖。",
     "Restores the Windows settings this app changed to the values before its first change.\nItems changed later by you or another app are skipped and reported, never overwritten.",
     "このアプリが変更した Windows 設定を最初の変更前の値に戻します。\n後から他のアプリや手動で変更された項目はスキップします。"],
+  cpuSpeed: ["英雄联盟主要靠一个线程出帧，这个线程所在核心的频率几乎直接决定团战帧数。\n这里让「出帧线程」页选中的核心满载约 2 秒，读出 Windows 统计的真实频率，再和主板上报的最高频率比。\n差很多通常是 BIOS 关掉了 C-States（其他核心不能深度休眠，单核就冲不到最高频率）、笔记本厂商的省电或静音模式、没插电源、过热，或超频软件限制了频率。只测量，不改任何设置。",
+    "League of Legends relies mostly on one thread, so the speed of the core it runs on largely decides the frame rate in fights.\nThis keeps the core chosen on the Frame thread page busy for about 2 seconds, reads the real speed from Windows and compares it with the top speed the mainboard reports.\nA large gap usually comes from C-States being off in the BIOS (other cores cannot sleep deeply, so one core never reaches its top speed), a quiet or power-saving mode of the laptop maker, running on battery, heat, or a limit set in a tuning tool. Nothing is changed.",
+    "League of Legends は主に 1 つのスレッドで描画するため、そのコアのクロックが集団戦のフレームレートをほぼ決めます。\n「描画スレッド」ページで選んだコアを約 2 秒間フル稼働させ、Windows が計測した実クロックをマザーボードの最大値と比べます。\n差が大きい場合は、BIOS の C-States 無効（他のコアが深くスリープできず最大クロックに届かない）、メーカーの静音・省電力モード、バッテリー駆動、発熱、調整ツールの制限が主な原因です。設定は変更しません。"],
   oemPower: ["笔记本的风扇、CPU / GPU 功耗档位由厂商控制中心管理，多数笔记本上 Windows 电源计划不起作用。\n玩游戏时建议接电源，并在厂商工具里选「性能」或「狂暴」模式。",
     "On laptops, fan and CPU/GPU power modes are managed by the maker's control center; Windows power plans rarely apply.\nPlug in and pick the Performance or Turbo mode in that tool when gaming.",
     "ノート PC のファンや電力モードはメーカーのツールで管理され、Windows の電源プランはほとんど効きません。\nゲーム中は電源に接続し、メーカーツールで「パフォーマンス」モードを選んでください。"],
@@ -1531,7 +1714,16 @@ const HELP_TEXT = {
   window: ["常用的几种大小，最高到 4K，只列出这台显示器放得下的。原始大小最紧凑，多数人够用；窗口越大，文字和地图也会跟着放大。拖动边缘或点最大化只影响这一次，拖乱了点「恢复原始大小」就能回来。", "Common sizes up to 4K; only those that fit this display are listed. The original size is compact and enough for most. Text and the map grow with the window. Dragging an edge or maximizing only affects the current session; Original size brings the window back.", "4K までの一般的な大きさのうち、この画面に収まるものを表示します。標準が最もコンパクトです。ウィンドウに合わせて文字とマップも大きくなります。端のドラッグや最大化はその回だけ有効で、「元のサイズに戻す」で戻せます。"],
   zoom: ["整体放大或缩小界面文字和控件。窗口拉大或最大化时界面会自动跟着放大一些，这里的比例在此基础上再乘。", "Scales text and controls. The interface already grows with a large or maximized window; this is applied on top.", "文字とコントロールを拡大・縮小します。ウィンドウを大きくすると自動でも拡大され、ここの倍率はその上に掛かります。"],
   update: ["从 GitHub 下载新版本；连不上或太慢时自动换到备用线路，不需要代理。SHA-256 校验通过后，在重启时替换程序文件，配置保留。", "Downloads new versions from GitHub and switches to alternative sources when it is unreachable or slow. After the SHA-256 check passes, files are replaced on restart and your settings stay.", "GitHub から新版をダウンロードし、つながらない・遅い場合は別のダウンロード元に切り替えます。SHA-256 の確認後、再起動時にファイルを置き換え、設定は残ります。"],
-  autoUpdate: ["每 12 小时最多检查一次，挂在托盘时也会，对局中不检查。发现新版本时，托盘图标、任务栏和左上角会出现红点，Windows 通知每个版本只弹一次。下载和安装都需要你确认。", "Checks at most every 12 hours, also in the tray, and never during a match. A red dot appears on the tray icon, the taskbar button and in the window; Windows announces each version once. You confirm the download and install.", "最大 12 時間に 1 回、トレイでも確認します（試合中は除く）。新版があるとトレイ、タスクバー、画面左上に赤い点が付き、Windows の通知は版ごとに 1 回だけです。ダウンロードとインストールは確認後に行います。"],
+  reportFrames: ["线是每秒的平均帧率，浅色带一直画到那一秒里最慢的一帧：带子越窄越稳。\n橙色短线是卡顿：一帧超过 16.7 ms 且比平时长 2.5 倍以上，一秒内的算一次，越高越久。\n灰色区域是切到别的窗口的时间，虚线是你在同一张图上平时的平均帧率。\n1% Low 是最慢那 1% 的帧对应的帧率，0.1% Low 同理。",
+    "The line is the average of each second. The shaded band reaches down to the slowest frame in that second: a narrow band means a steady picture.\nOrange marks are hitches: a frame over 16.7 ms and over 2.5 times the usual length, counted once per second. Taller means longer.\nGrey areas are time in another window. The dashed line is your usual average on this map.\n1% low is the frame rate over the slowest 1% of frames; 0.1% low likewise.",
+    "線は 1 秒ごとの平均、薄い帯はその 1 秒で最も遅いフレームまでを示します。帯が狭いほど安定しています。\nオレンジの印はカクつきです。16.7 ms を超え、普段の 2.5 倍以上のフレームを 1 秒につき 1 回と数えます。高いほど長い停止です。\n灰色は別のウィンドウを表示していた時間、破線は同じマップでの普段の平均です。\n1% Low は最も遅い 1% のフレームのレートで、0.1% Low も同様です。"],
+  reportLog: ["旧对局没有逐帧数据，只能用游戏自己写的日志：每 10 秒一个平均值，看得出整体起伏，看不出瞬间卡顿和 1% Low。\n灰色区域是切到别的窗口的时间，虚线是你在同一张图上平时的平均帧率。",
+    "Earlier matches have no frame data, only the game's own log with one average every 10 seconds. It shows the general course but no short hitches and no 1% low.\nGrey areas are time in another window. The dashed line is your usual average on this map.",
+    "以前の試合にはフレーム単位のデータがなく、ゲームログの 10 秒ごとの平均だけです。全体の傾向は分かりますが、瞬間的なカクつきや 1% Low は分かりません。\n灰色は別のウィンドウを表示していた時間、破線は同じマップでの普段の平均です。"],
+  recordFrames: ["对局开始后记下每一帧的时间，打完自动算出平均、1% Low、卡顿和整局曲线，保存在配置目录的 matches 文件夹，最多留 400 局。\n数据来自 Windows 公开的画面提交事件，不打开、不读取、不修改游戏。\n切到别的窗口的时间不计入。关闭后仍能看到游戏日志里每 10 秒的平均帧率。",
+    "Notes the time of every frame during a match, then works out the average, 1% low, hitches and the curve. Reports are kept in the matches folder of the configuration directory, up to 400.\nThe data comes from the frame events Windows publishes; the game is not opened, read or changed.\nTime in other windows is not counted. When off, the 10-second averages in the game's log are still shown.",
+    "試合中の各フレームの時刻を記録し、終了後に平均、1% Low、カクつき、推移を計算します。設定フォルダーの matches に最大 400 試合を保存します。\nWindows が公開する描画イベントを使い、ゲームを開いたり読み書きしたりしません。\n別のウィンドウを表示していた時間は除きます。オフでもゲームログの 10 秒平均は表示されます。"],
+  autoUpdate: ["每 3 小时检查一次，挂在托盘时也会，对局中不检查。发现新版本时，右上角会出现更新按钮，托盘图标和任务栏会出现红点，Windows 通知每个版本只弹一次。下载和安装都需要你确认。", "Checks every 3 hours, also in the tray, and never during a match. An update button appears at the top right and a red dot on the tray icon and the taskbar button; Windows announces each version once. You confirm the download and install.", "3 時間ごとに確認します（トレイ常駐中も、試合中は除く）。新バージョンがあると右上に更新ボタン、トレイアイコンとタスクバーに赤い点が表示され、Windows 通知はバージョンごとに 1 回です。ダウンロードとインストールは確認後に行います。"],
   diag: ["把版本、Windows 版本、CPU、显卡、客户端路径和自检结果复制到剪贴板。不包含账号或个人信息。",
     "Copies the version, Windows build, CPU, GPU, client paths and self-check result to the clipboard. No account or personal data.",
     "バージョン、Windows、CPU、GPU、クライアントの場所、自己診断結果をコピーします。アカウント情報は含みません。"],
@@ -1549,7 +1741,124 @@ for (const [zh, en, ja] of [
   ["把负责出帧的游戏线程固定到一个性能核；选核只设定目标，开启自动绑定后才生效", "Pins the game's frame thread to one performance core. Choosing a core only sets the target until automatic pinning is on.", "フレームを出すゲームスレッドを性能コアに固定します。自動固定をオンにするまでは目標の設定のみです。"],
   ["Windows 图形、兼容性与电源设置，每项都记录原值、可以还原", "Windows graphics, compatibility and power settings. Every change can be restored.", "Windows のグラフィックス・互換性・電源設定。すべて元に戻せます。"],
   ["检测录屏、监控与覆盖层工具，快速切换 RTSS 和 NVIDIA 覆盖层", "Find recording, monitoring and overlay tools; toggle RTSS and the NVIDIA overlay", "録画・モニター・オーバーレイ系ツールの確認と切り替え"],
-  ["显示器参数与最近几局的帧时间摘要", "Display mode and frame-time summaries of recent matches", "ディスプレイ設定と最近の試合のフレーム時間"],
+  ["每局的帧数波动，打完自动记录", "Frame rate over each match, recorded automatically", "試合ごとのフレームレート推移を自動記録"],
+  ["对局记录", "Matches", "試合の記録"],
+  ["点一局就地展开，可以同时打开几局对比", "Click a match to open it; several can stay open to compare", "試合をクリックするとその場で開きます。複数開いて比較できます"],
+  ["处理器实际频率", "Real processor speed", "CPU の実クロック"],
+  ["让一个大核满载约 2 秒，看它真实能跑多快。", "Keeps one performance core busy for about 2 seconds to see how fast it really runs.", "P コアを約 2 秒間フル稼働させ、実際の速度を確認します。"],
+  ["测一下", "Measure", "測定"], ["正在测量…", "Measuring…", "測定中…"],
+  ["没有测到，请稍后再试。", "No result. Try again in a moment.", "測定できませんでした。少し待ってからお試しください。"],
+  [" 满载 ", " under load: ", " の負荷時："], ["，主板标的上限约 ", ", rated up to about ", "、最大は約 "],
+  ["被限制了：插上电源，在厂商控制面板选性能模式，再测一次。", " It is being held back: plug in, choose the performance mode in the maker's control panel, then measure again.", "制限されています。電源に接続し、メーカーのツールで性能モードを選んでから再測定してください。"],
+  ["被限制了：检查主板或超频软件的功耗、频率设置，再测一次。", " It is being held back: check power and clock limits in the BIOS or tuning tool, then measure again.", "制限されています。BIOS や調整ツールの電力・クロック制限を確認してから再測定してください。"],
+  ["BIOS 没有开启深度休眠（C-States），最高频率冲不上去。开启后再测一次。", " C-States are off in the BIOS, so it cannot reach its top speed. Turn them on, then measure again.", "BIOS で C-States が無効のため、最大クロックに届きません。有効にしてから再測定してください。"],
+  ["速度正常。", " Normal.", "正常です。"], [" GHz。", " GHz.", " GHz。"],
+  ["对局进行中，打完再测。", "A match is running. Measure after it ends.", "試合中です。終了後に測定してください。"],
+  ["自动预读", "preloading", "自動先読み"], ["提升优先级", "raised priority", "優先度アップ"], ["阴影关", "shadows off", "影オフ"],
+  [" · 调整整机散热、功耗与性能档位。", " · cooling, power and performance modes of the laptop.", " · 冷却、電力、性能モードを調整します。"],
+  ["高性能计划下，Windows 自动决定电源模式。可切回平衡计划，再到系统设置查看可用档位。", "With the High performance plan Windows picks the power mode itself. Switch back to Balanced to see the available modes in Windows Settings.", "高パフォーマンスプランでは Windows が電源モードを自動で決めます。バランスに戻すと Windows の設定で選べます。"],
+  ["下一步", "Next", "次へ"], ["跳过介绍", "Skip tour", "スキップ"], ["上一步", "Back", "戻る"], ["开始了解", "Show me", "見てみる"], ["开始使用", "Start", "使い始める"], ["功能介绍", "Feature tour", "機能紹介"],
+  ["再看一遍每个页面是做什么的，大约一分钟", "See again what each page does, about a minute", "各ページの役割をもう一度確認します（約 1 分）"],
+  ["使用说明", "User guide", "使い方"],
+  ["每个选项是做什么的，以及常见问题", "What each option does, and common questions", "各項目の役割とよくある質問"],
+  ["搜索功能或问题", "Search options or questions", "機能や質問を検索"],
+  ["每个选项的详细解释和常见问题，随时按 F1 打开", "Every option explained, plus common questions. F1 opens it any time", "各項目の詳しい説明とよくある質問。F1 でいつでも開けます"],
+  ["四步上手", "Four steps to start", "4 ステップで始める"],
+  ["去看看", "Go there", "移動"],
+  ["常见问题", "Questions", "よくある質問"],
+  ["安全、权限、还原和更新", "Safety, permissions, restoring and updates", "安全性、権限、元に戻す方法、更新"],
+  ["没有找到相关内容。", "Nothing found.", "見つかりませんでした。"],
+  ["软件通常会自动找到游戏目录；没找到时到<b>「资源预读」</b>手动选一下。", "The game folder is usually found by itself; if not, choose it on <b>Resource preload</b>.", "ゲームフォルダーは通常自動で見つかります。見つからない場合は<b>「リソース先読み」</b>で選択してください。"],
+  ["到<b>「一键优化」</b>套用推荐设置，或者逐页按需要打开。每项改动都能还原。", "Apply the recommended settings on <b>One-click tuning</b>, or turn things on page by page. Every change can be restored.", "<b>「ワンクリック最適化」</b>で推奨設定を適用するか、ページごとに必要なものをオンにします。変更はすべて元に戻せます。"],
+  ["开着软件正常打游戏。进局时它会<b>自动预读、绑定出帧线程、记录帧数</b>，关掉窗口后也在托盘继续工作。", "Keep it running and play. When a match starts it <b>preloads, pins the frame thread and records the frames</b> by itself, also from the tray after you close the window.", "起動したままプレイします。試合開始時に<b>先読み、フレームスレッドの固定、フレームの記録</b>を自動で行い、ウィンドウを閉じてもトレイで動き続けます。"],
+  ["打完到<b>「对局复盘」</b>点开这一局，看帧数曲线、1% Low 和卡顿发生在什么时候。", "After the match, open it on <b>Match history</b> to see the frame rate curve, 1% low and when hitches happened.", "試合後は<b>「試合履歴」</b>でその試合を開き、フレームレートの推移、1% Low、カクつきの発生時刻を確認できます。"],
+  ["会不会封号？", "Can this get my account banned?", "アカウント停止の心配は？"],
+  ["软件不碰游戏本身：不修改游戏文件，不读写游戏内存，不注入任何东西，也不接触反作弊。它做的都是 Windows 本来就允许的事：把文件读进系统缓存、决定游戏线程跑在哪个核心、修改系统和显卡驱动的设置。", "It leaves the game itself alone: no game files are changed, no game memory is read or written, nothing is injected, and the anti-cheat is not touched. It only does what Windows allows anyway: read files into the system cache, choose the core a game thread runs on, and change system and graphics driver settings.", "ゲーム本体には触れません。ゲームファイルの変更、ゲームメモリの読み書き、インジェクションは行わず、アンチチートにも触れません。行うのは Windows が本来許可している操作だけです：ファイルをシステムキャッシュに読み込む、ゲームスレッドを動かすコアを決める、システムとグラフィックドライバーの設定を変更する。"],
+  ["为什么需要管理员权限？", "Why does it need administrator rights?", "なぜ管理者権限が必要？"],
+  ["固定游戏线程的核心、记录每一帧的出帧事件、修改电源计划和显卡驱动设置，Windows 只允许管理员做这些。", "Pinning a game thread to a core, recording the frame events and changing the power plan and graphics driver settings are allowed to administrators only.", "ゲームスレッドのコア固定、フレームイベントの記録、電源プランとグラフィックドライバー設定の変更は、Windows では管理者にしか許可されていません。"],
+  ["改过的设置怎么还原？", "How do I undo a change?", "変更を元に戻すには？"],
+  ["每项改动都记下了原来的值。在那一行点「还原」，或者在「系统优化」页点「全部还原」。卸载前建议先还原一遍。", "The original value of every change is kept. Click Restore on that row, or Restore all on System tuning. Restore before uninstalling.", "変更ごとに元の値を記録しています。その行の「復元」か、「システム調整」ページの「すべて復元」を押してください。アンインストール前に戻しておくことをおすすめします。"],
+  ["需要一直开着吗？", "Does it need to keep running?", "常に起動しておく必要は？"],
+  ["需要。预读、线程绑定和对局记录都在进局时自动进行。关掉窗口后软件留在托盘继续工作，平时几乎不占处理器。", "Yes. Preloading, thread pinning and match recording happen by themselves when a match starts. After you close the window it keeps working in the tray and uses almost no processor time.", "はい。先読み、スレッド固定、試合の記録は試合開始時に自動で行われます。ウィンドウを閉じてもトレイで動き続け、CPU はほとんど使いません。"],
+  ["帧数没有变化怎么办？", "The frame rate did not change?", "フレームレートが変わらない場合は？"],
+  ["先到「对局复盘」打开那一局，看平均帧数、1% Low 和卡顿时刻。帧数被显示器刷新率或帧率上限封顶时，曲线是平的；NVIDIA 滤镜、录屏和后台下载都会拖慢游戏。", "Open the match on Match history and look at the average, the 1% low and the hitches. A frame rate held at the refresh rate or a frame limit gives a flat curve; NVIDIA filters, recording and downloads in the background all slow the game down.", "「試合履歴」でその試合を開き、平均、1% Low、カクつきを確認してください。リフレッシュレートやフレーム上限で頭打ちのときは曲線が平らになります。NVIDIA フィルター、録画、バックグラウンドのダウンロードはゲームを遅くします。"],
+  ["会上传我的数据吗？", "Is any of my data uploaded?", "データはアップロードされる？"],
+  ["不会。设置和对局记录只保存在这台电脑的配置目录里。软件只在检查更新时联网，访问 GitHub 或它的镜像。", "No. Settings and match records stay in the config folder on this PC. The only network use is the update check, on GitHub or its mirror.", "いいえ。設定と試合の記録はこの PC の設定フォルダーにのみ保存されます。ネットワークを使うのは更新の確認（GitHub またはそのミラー）だけです。"],
+  ["怎么更新？", "How do updates work?", "更新の方法は？"],
+  ["有新版本时，右上角会出现「新版本」按钮，点开能看到这次改了什么，一键下载并重启。打不开 GitHub 时会自动换成国内能访问的镜像。", "When a new version is out, an Update button appears at the top right. It shows what changed and downloads and restarts in one click. If GitHub cannot be reached, a mirror is used.", "新しいバージョンがあると右上に「新バージョン」ボタンが表示されます。変更内容を確認して、ワンクリックでダウンロードと再起動ができます。GitHub に接続できない場合はミラーを使います。"],
+  ["所在方与英雄", "Side and champion", "陣営とチャンピオン"],
+  ["欢迎使用 LoL Optimizer", "Welcome to LoL Optimizer", "LoL Optimizer へようこそ"],
+  ["花一分钟认识一下每个页面是做什么的。可以随时跳过，以后在「设置」里还能再看。", "Take a minute to see what each page does. Skip any time; the tour is in Settings too.", "1 分ほどで各ページの役割を紹介します。いつでもスキップでき、設定からもう一度見られます。"],
+  ["进局自动预读", "Preload on match start", "試合開始時に先読み"],
+  ["进入加载界面时，软件会把这张地图要用的资源提前读进内存，<b>加载更快，第一波团战少卡顿</b>。下面选大乱斗、峡谷或都预读；想马上读就点「立即预读」。", "When the loading screen appears, the resources of this map are read into memory ahead of time: <b>faster loading and fewer hitches in the first fights</b>. Pick ARAM, Rift or both below, or press Preload now.", "ロード画面に入ると、このマップのリソースを先にメモリへ読み込みます。<b>ロードが速くなり、序盤の集団戦でのカクつきが減ります</b>。下で ARAM・サモナーズリフト・両方を選ぶか、「今すぐ先読み」を押します。"],
+  ["这几项打开后<b>每局自动生效</b>，不用每次手动点。拿不准就先保持默认，每项旁边的 ⓘ 有详细说明。", "Once on, these <b>apply to every match by themselves</b>. When unsure keep the defaults; the ⓘ next to each one explains it.", "オンにすると<b>毎試合自動で適用</b>されます。迷ったら既定のままで大丈夫です。各項目の ⓘ に詳しい説明があります。"],
+  ["每根柱子是一局的平均帧率，虚线是显示器刷新率。<b>点一根就能打开那一局的复盘</b>。", "Each bar is the average frame rate of a match; the dashed line is the display's refresh rate. <b>Click a bar to open that match</b>.", "各バーは 1 試合の平均フレームレート、点線はディスプレイのリフレッシュレートです。<b>バーをクリックするとその試合を開きます</b>。"],
+  ["检查游戏画质、NVIDIA 驱动这些设置，按这台电脑的情况<b>一次套用推荐值</b>。每项改动都记下原值，随时能还原。", "Checks game quality, NVIDIA driver and other settings and <b>applies the recommended values for this PC at once</b>. Every change keeps the old value and can be undone.", "ゲーム画質や NVIDIA ドライバーなどを確認し、<b>この PC に合った推奨値をまとめて適用</b>します。変更前の値を記録するので、いつでも戻せます。"],
+  ["选游戏目录，看要预读哪些文件，检查资源包是否完整。总览页的自动预读就按这里的设置来。", "Choose the game folder, see which files are preloaded and check that the packages are complete. The automatic preload follows these settings.", "ゲームフォルダーの指定、先読みするファイルの確認、リソースの整合性チェックを行います。自動先読みはここの設定に従います。"],
+  ["游戏有一个线程专门负责出帧。这里帮你找出最合适的处理器核心，打开「自动绑定」后，<b>每局把这个线程固定在上面</b>，减少帧数波动。", "One game thread produces the frames. This page finds the best processor core for it; with automatic binding on, <b>that thread is pinned to it in every match</b> for steadier frame rates.", "ゲームには描画を担当するスレッドがあります。ここで最適な CPU コアを探し、自動固定をオンにすると<b>毎試合そのスレッドをコアに固定</b>してフレームレートの揺れを抑えます。"],
+  ["每局打完自动记录<b>帧数曲线、1% Low、卡顿时刻、网络延迟</b>和当时开了哪些优化。不弹窗，想看时来这里。", "After each match the <b>frame-rate curve, 1% low, hitches, network delay</b> and the active optimisations are saved. No pop-ups; look here when you want.", "試合ごとに<b>フレームレートの推移、1% Low、カクついた時刻、ネットワーク遅延</b>と有効だった最適化を自動で記録します。ポップアップは出ません。"],
+  ["Windows 图形、全屏优化、电源计划这类系统设置，还能<b>测处理器真实能跑多快</b>。每项都能还原。", "Windows graphics, fullscreen optimisations, power plans and more, plus a <b>check of how fast the processor really runs</b>. Everything can be undone.", "Windows のグラフィックス、全画面最適化、電源プランなど。<b>CPU の実クロックも測定</b>できます。すべて元に戻せます。"],
+  ["硬件设备 · 覆盖层与工具", "Hardware · Overlays & tools", "ハードウェア · オーバーレイとツール"],
+  ["NVIDIA 驱动和鼠标相关的设置；录屏、帧数显示这类后台工具会和游戏抢资源，可以在这里<b>快速关掉或打开</b>。", "NVIDIA driver and mouse settings. Recording and frame-counter tools compete with the game; <b>turn them off or on quickly</b> here.", "NVIDIA ドライバーとマウスの設定です。録画やフレーム表示などのツールはゲームと資源を奪い合うので、ここで<b>すばやくオン・オフ</b>できます。"],
+  ["语言、深浅色、开机自启和更新。关掉窗口后软件会<b>留在右下角托盘继续工作</b>，右键托盘图标能快速改常用设置。", "Language, light or dark, start with Windows and updates. Closing the window <b>keeps the app working in the tray</b>; right-click the tray icon for common settings.", "言語、ライト／ダーク、自動起動、更新。ウィンドウを閉じても<b>タスクトレイで動き続けます</b>。トレイアイコンの右クリックでよく使う設定を変えられます。"],
+  ["准备好了", "All set", "準備完了"],
+  ["开着软件正常打游戏就行，进局时它会自动工作。每个选项的详细解释在<b>「设置 → 使用说明」</b>，随时按 F1 也能打开。", "Just keep it running and play; it works by itself when a match starts. Every option is explained in <b>Settings → User guide</b>, and F1 opens it any time.", "起動したまま普通にプレイするだけで、試合開始時に自動で動きます。各項目の詳しい説明は<b>「設定 → 使い方」</b>にあり、F1 でいつでも開けます。"],
+  ["新版本 ", "Update ", "新バージョン "], ["下载中 ", "Downloading ", "ダウンロード中 "], ["重启以更新", "Restart to update", "再起動して更新"], ["更新没完成", "Update stopped", "更新が未完了"],
+  ["新版本已下载好，点这里重启", "The update is downloaded. Click to restart", "ダウンロード済み。クリックして再起動"], ["点这里查看新版本", "Click to see the new version", "クリックして新バージョンを表示"],
+  ["新版本已准备好", "Ready to install", "インストール準備完了"], ["当前版本 ", "Installed ", "現在 "], [" · 下载后校验 SHA-256，设置都会保留", " · checked with SHA-256 after download; settings are kept", " · ダウンロード後に SHA-256 を確認、設定は保持"],
+  ["更新说明只有中文版。", "The release notes are written in Chinese.", "リリースノートは中国語のみです。"],
+  ["这个版本没有写更新说明。", "No release notes for this version.", "このバージョンには説明がありません。"],
+  ["正在下载 ", "Downloading ", "ダウンロード中 "], ["对局或预读结束后再重启", "Restart after the match or preload ends", "試合または先読みの終了後に再起動してください"],
+  ["重启一下就用上新版本，几秒钟", "A restart of a few seconds and the new version is in place", "数秒の再起動で新バージョンになります"],
+  ["没下载完：", "Download failed: ", "ダウンロード失敗："], ["正在检查…", "Checking…", "確認中…"], ["下载完会提示你重启，不会自己装", "Nothing is installed until you restart", "再起動するまでインストールされません"],
+  ["下载并更新", "Download and update", "ダウンロードして更新"], ["立即重启", "Restart now", "今すぐ再起動"], ["稍后重启", "Restart later", "後で再起動"], ["后台下载", "Keep downloading", "バックグラウンドで"], ["稍后", "Later", "後で"], ["正在重启…", "Restarting…", "再起動中…"],
+  ["，点右上角的「新版本」查看。", ". Click the update button at the top right.", "。右上のボタンから確認できます。"], ["对局进行中，打完再重启更新。", "A match is running. Restart to update after it ends.", "試合中です。終了後に再起動して更新してください。"],
+  ["查看并更新", "View and update", "確認して更新"],
+  ["这局的数据", "Figures", "この試合の数値"],
+  ["各帧数段占的时间", "Time per frame-rate range", "フレームレート帯ごとの時間"],
+  ["前中后期：平均 / 最低", "Early to late: average / lowest", "序盤〜終盤：平均 / 最低"],
+  ["前中后期：平均 / 1% Low", "Early to late: average / 1% low", "序盤〜終盤：平均 / 1% Low"],
+  ["前期", "Early", "序盤"], ["中期", "Mid", "中盤"], ["后期", "Late", "終盤"],
+  ["60 以下", "Below 60", "60 未満"], ["200 以上", "Over 200", "200 以上"],
+  ["最低 / 最高", "Lowest / highest", "最低 / 最高"],
+  ["处理器每帧", "Processor per frame", "CPU / フレーム"], ["平均每帧", "Average frame", "平均フレーム時間"], ["显卡每帧", "Graphics per frame", "GPU / フレーム"],
+  ["处理器频率", "Processor speed", "CPU クロック"], ["网络延迟", "Network delay", "ネットワーク遅延"], ["丢包", "Packet loss", "パケットロス"], ["延迟", "Delay", "遅延"], ["延迟 ", "delay ", "遅延 "],
+  ["这局没有明显卡顿", "No noticeable hitches in this match", "目立ったカクつきはありません"], [" 次", " times", " 回"],
+  ["瓶颈在处理器，显卡还有余量", "Limited by the processor; the graphics card has room to spare", "CPU がボトルネック。GPU には余裕があります"], ["瓶颈在显卡", "Limited by the graphics card", "GPU がボトルネック"],
+  ["处理器后期降频 ", "Processor slowed down late in the match: ", "終盤に CPU クロックが低下："],
+  ["后台占 ", "Other programs kept busy: ", "バックグラウンドの使用量："], [" 个核心：", " cores: ", " コア："],
+  ["NVIDIA 滤镜 ", "NVIDIA filter ", "NVIDIA フィルター "],
+  ["画质：环境", "quality: environment ", "画質：環境"], ["特效", "effects ", "エフェクト"], ["角色", "characters ", "キャラクター"], ["阴影", "shadows ", "影"], ["极高", "very high", "最高"], ["很低", "very low", "最低"],
+  ["记录与显示", "Recording and display", "記録とディスプレイ"],
+  ["记录每局帧数", "Record every match", "試合ごとに記録"],
+  ["对局中只在后台记下每帧的时间，打完才计算，不会弹窗。", "During a match only the time of each frame is noted; everything is calculated afterwards. No pop-ups.", "試合中は各フレームの時刻だけを記録し、計算は終了後に行います。ポップアップは出ません。"],
+  ["对局进行中，打完后出现在这里", "Match in progress; it appears here when it ends", "試合中です。終了後ここに表示されます"],
+  ["对局进行中", "Match in progress", "試合中"],
+  ["暂无对局记录", "No matches yet", "まだ記録がありません"],
+  ["打完一局后会自动出现在这里", "Matches appear here after you play", "試合が終わると自動で表示されます"],
+  ["帧数波动", "Frame rate over time", "フレームレートの推移"],
+  ["卡顿次数", "Hitches", "カクつき"],
+  ["最低", "Lowest", "最低"],
+  ["最高", "Highest", "最高"],
+  ["和同地图平时差不多（", "About your usual on this map (", "このマップの普段と同程度（"],
+  ["比同地图平时高 ", "Above your usual on this map by ", "このマップの普段より高い："],
+  ["比同地图平时低 ", "Below your usual on this map by ", "このマップの普段より低い："],
+  ["后期比开局低 ", "Late game lower than the start by ", "終盤は序盤より低下："],
+  ["前后期帧率稳定", "Steady from start to finish", "序盤から終盤まで安定"],
+  ["基本顶着帧率上限", "Almost always at the frame limit", "ほぼ上限に張り付き"],
+  ["这局开着：", "Active in this match: ", "この試合で有効："],
+  ["这局没有开启预读和绑核。", "Preloading and pinning were off in this match.", "この試合では先読みと固定はオフでした。"],
+  ["这局没有逐帧记录，曲线来自游戏日志，每 10 秒一个平均值。", "This match was not recorded frame by frame. The curve comes from the game's log, one average every 10 seconds.", "この試合はフレーム単位の記録がなく、ゲームログの 10 秒ごとの平均を表示しています。"],
+  ["已绑核 CPU ", "pinned to CPU ", "CPU 固定 "],
+  ["绑核未成功", "pinning did not succeed", "固定に失敗"],
+  ["超高低延迟", "Ultra low latency", "低遅延ウルトラ"],
+  ["驱动上限 ", "driver limit ", "ドライバー上限 "],
+  ["最慢一帧 ", "longest frame ", "最長フレーム "],
+  ["卡顿 ", "hitch ", "カクつき "],
+  ["切到了别的窗口", "Another window was in front", "別のウィンドウを表示中"],
+  ["回放", "Replay", "リプレイ"],
+  [" 分钟", " min", " 分"],
+  [" 分", " min", " 分"],
   ["语言、外观、启动方式与更新", "Language, appearance, startup and updates", "言語、外観、起動、更新"],
   ["按本机支持的项目批量应用，所有改动都可以还原", "Apply what this PC supports in one step; everything can be restored", "この PC が対応する項目をまとめて適用。すべて元に戻せます"],
   ["NVIDIA 驱动设置、覆盖层快捷操作与鼠标", "NVIDIA driver settings, overlay shortcuts and mouse", "NVIDIA ドライバー設定、オーバーレイ、マウス"],
@@ -1754,7 +2063,6 @@ for (const [zh, en, ja] of [
   ["刷新状态", "Refresh", "状態を更新"],
   ["个核心", "cores", "コア"],
   ["个线程", "threads", "スレッド"],
-  ["失焦次数", "Focus lost", "フォーカス喪失"],
   ["大乱斗", "ARAM", "ARAM"],
   ["本局你在", "You are on ", "この試合の陣営："],
   ["视角：", "View: ", "視点："],
@@ -1822,6 +2130,18 @@ const textSources = new WeakMap();
 const attrSources = new WeakMap();
 // Newest first. Add an entry for every release: release.ps1 stops when the current version is missing.
 const CHANGES = [
+  { v: "1.1.2", items: [
+    ["对局复盘能看每局的帧数波动：整局曲线、平均、1% Low、0.1% Low 和每次卡顿的时间，打完自动并进对局记录，不弹窗。鼠标移到曲线上可以看任意时刻。", "Match history now shows the frame rate over each match: the whole curve, average, 1% and 0.1% low, and when each hitch happened. It is added by itself after a match, without pop-ups. Point at the curve to read any moment.", "試合履歴で試合ごとのフレームレート推移を確認できます。全体の曲線、平均、1% Low、0.1% Low、カクつきの時刻を試合後に自動で追加します。ポップアップは出ません。曲線にマウスを合わせると各時点の値が出ます。"],
+    ["每局点一下就地展开，能同时打开几局对比：各帧数段占比、前中后期、网络延迟和丢包、处理器频率、后台占用和当时的滤镜画质。", "Each match opens in place, several at once to compare: time per frame-rate range, early to late game, network delay and loss, processor speed, background load, filter and quality settings.", "各試合をその場で開き、複数を並べて比較できます。フレームレート帯の割合、序盤から終盤、遅延とロス、CPU クロック、バックグラウンド負荷、フィルターと画質を表示します。"],
+    ["系统优化页可以测处理器的真实频率，看有没有被笔记本的静音或省电模式压住。", "The System tuning page measures how fast the processor really runs, to see whether a quiet or power-saving mode holds it back.", "システム調整ページで CPU の実クロックを測定し、静音・省電力モードによる制限を確認できます。"],
+    ["第一次打开时有功能介绍，一步步说明每个页面是做什么的，可以随时跳过；设置里也能重新看。", "A short tour on first start explains what each page does; skip it any time or replay it from Settings.", "初回起動時に各ページを紹介するツアーを表示します。いつでもスキップでき、設定から再表示できます。"],
+    ["有新版本时，右上角会出现「新版本」按钮，所有页面都能看到。点开就是这个版本的更新说明，下载进度、校验和重启都在里面完成；对局和预读时不会重启。", "When an update is waiting, an update button appears at the top right on every page. It opens the release notes, and downloading, checking and restarting all happen there; it never restarts during a match or preload.", "更新があると、どのページでも右上にボタンが表示されます。開くとリリースノートが表示され、ダウンロード、確認、再起動まで行えます。試合中と先読み中は再起動しません。"],
+    ["软件自己在后台更省：检查游戏是否启动的开销降到原来的几十分之一。", "The app itself uses far less processor time while it waits in the background.", "バックグラウンドでの CPU 使用量を大幅に減らしました。"],
+    ["以前的对局也能看：用游戏自己的日志画出每 10 秒的平均帧率。", "Earlier matches work too, from the 10-second averages in the game's own log.", "以前の試合も、ゲームログの 10 秒平均から表示します。"],
+    ["每局会记下当时开了哪些优化，方便以后对比到底有没有用。", "Each match notes which optimisations were active, so their effect can be compared later.", "各試合で有効だった最適化を記録し、後から効果を比較できるようにしました。"],
+    ["新增使用说明：每个选项的详细解释和常见问题，可以搜索，点「去看看」直接跳到那个选项。在设置里打开，或随时按 F1。", "New user guide: every option explained, plus common questions. It can be searched, and Go there jumps to the option. Open it from Settings or press F1 any time.", "使い方を追加しました：各項目の詳しい説明とよくある質問。検索でき、「移動」でその項目へジャンプします。設定から開くか、いつでも F1 を押してください。"],
+    ["检查更新改为每 3 小时一次，新版本发布后更快收到提示。", "Updates are checked every 3 hours, so a new version is noticed sooner.", "更新の確認を 3 時間ごとにし、新バージョンに早く気付けるようにしました。"],
+    ["修复：连打两局后上一局要点两下才能收起；对局刚结束时偶尔记不下这局的报告；进入加载界面时反复读取以前对局的日志。", "Fixed: after two matches the previous one needed two clicks to close; the report of a match was sometimes lost right after it ended; earlier match logs were read again and again on the loading screen.", "修正：2 試合続けた後に前の試合を閉じるのに 2 回クリックが必要だった問題、試合終了直後にレポートが保存されないことがある問題、ロード画面で過去の試合ログを何度も読み込んでいた問題。"] ] },
   { v: "1.1.1", items: [
     ["地图换成从自己基地看向对面的视角，红蓝两方都一样，比例也重新调过。", "The map is now seen from behind your own base, on either side, with better proportions.", "マップを自陣の後ろから眺める視点に変更し、比率も調整しました。"],
     ["地图上显示英雄头像：进局后显示双方十人，平时显示自己上一局的英雄。头像取自本机客户端，不联网。", "Champion portraits on the map: all ten players during a match, your last champion otherwise. They are read from the installed client, not downloaded.", "マップにチャンピオンの肖像を表示します。試合中は両チーム 10 人、それ以外は前回使ったチャンピオンです。画像はインストール済みのクライアントから読み込みます。"],
@@ -1877,11 +2197,12 @@ function translateAttributes(el) {
   attrSources.set(el,previous);
 }
 function translateTree(root) {
-  if (root.nodeType === Node.TEXT_NODE) { translateText(root); return; }
-  if (root.nodeType !== Node.ELEMENT_NODE || root.closest("script,style,svg")) return;
+  // translate="no": text that is shown as written, such as release notes.
+  if (root.nodeType === Node.TEXT_NODE) { if (!root.parentElement || !root.parentElement.closest("[translate=no]")) translateText(root); return; }
+  if (root.nodeType !== Node.ELEMENT_NODE || root.closest("script,style,svg,[translate=no]")) return;
   translateAttributes(root);
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {
-    acceptNode: node => node.nodeType === Node.ELEMENT_NODE && node.matches("script,style,svg") ?
+    acceptNode: node => node.nodeType === Node.ELEMENT_NODE && node.matches("script,style,svg,[translate=no]") ?
       NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT
   });
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
@@ -2513,6 +2834,7 @@ function go(i, fromHost) {
   const crumb = $("crumb");
   crumb.innerHTML = `<h1>${PAGES[i][0]}</h1><p>${PAGES[i][1]}</p>`;
   renderNews();
+  if (i === 5 && S.review) S.open.forEach(askReport);
   if (i === 3 && !S.system) skeleton("sysRows", 4);
   if (i === 4 && !S.tools) { skeleton("toolRows", 4); skeleton("appRows", 4); }
   if (i === 8 && !S.tools) skeleton("hardwareOverlayActions", 1);
@@ -2521,7 +2843,7 @@ function go(i, fromHost) {
 function skeleton(id, n) { $(id).innerHTML = Array.from({ length: n }, () => '<div class="skel"></div>').join(""); }
 
 /* ---------- reusable rows ---------- */
-function helpMark(key) { return HELP[key] ? `<i class="help" data-tip="${esc(HELP[key])}">${icon("i-info")}</i>` : ""; }
+function helpMark(key) { return HELP[key] ? `<i class="help" data-help="${key}" data-tip="${esc(HELP[key])}">${icon("i-info")}</i>` : ""; }
 function fillHelp(root) {
   (root || document).querySelectorAll("[data-help]").forEach((el) => { const t = HELP[el.dataset.help]; if (t && el.dataset.tip !== t) el.dataset.tip = t; });
 }
@@ -2579,14 +2901,39 @@ function buildStatic() {
   segment($("segZoom"), ZOOMS.map((z) => z + "%"), (i) => setUi("zoom", ZOOMS[i]));
   $("diagCopy").onclick = () => send("diag");
   fillHelp();
+  $("swFrames").onclick = () => setUi("recordFrames", S.ui.recordFrames === false);
+  watchReports();
+  $("trend").addEventListener("click", e => { const g = e.target.closest("[data-id]"); if (g && S.review) onlyMatch(g.dataset.id); }, true);
   $("swAutoUpd").onclick = () => setUi("autoUpdate", !S.ui.autoUpdate);
-  $("btnUpd").onclick = () => { const st = S.update && S.update.state; send("update", { action: st === "available" || st === "error" && S.update.version ? "download" : st === "ready" ? "apply" : "check" }); };
+  $("btnUpd").onclick = () => { const st = S.update && S.update.state; if (st === "available" || st === "error" && S.update.version) openUpd($("btnUpd")); else send("update", { action: st === "ready" ? "apply" : "check" }); };
   $("newsPill").onclick = $("newsOpen").onclick = openNews;
   $("newsOk").onclick = closeNews;
   $("news").onclick = e => { if (e.target === $("news")) closeNews(); };
   $("news").oncancel = e => { e.preventDefault(); closeNews(); };
-  $("newVer").onclick = () => { go(6); requestAnimationFrame(() => $("btnUpd").scrollIntoView({ block: "center" })); };
-  $("btnUpdPage").onclick = () => send("update", { action: "page" });
+  $("newVer").onclick = $("updPill").onclick = $("btnUpdPage").onclick = e => openUpd(e.currentTarget);
+  $("updLater").onclick = closeUpd;
+  $("tourOpen").onclick = () => startTour();
+  $("manualOpen").onclick = e => openManual(e.currentTarget);
+  $("tourManual").onclick = () => { endTour(); setTimeout(() => openManual(null), 200); };
+  $("manClose").onclick = closeManual;
+  $("manual").addEventListener("cancel", e => { e.preventDefault(); if ($("manFind").value) { $("manFind").value = ""; findManual(); } else closeManual(); });
+  $("manual").addEventListener("click", e => { if (e.target === $("manual")) closeManual(); });
+  $("manFind").addEventListener("input", findManual);
+  $("manual").addEventListener("click", manualClick);
+  $("manBody").addEventListener("scroll", spyManual, { passive: true });
+  document.addEventListener("keydown", e => { if (e.key === "F1") { e.preventDefault(); if (!document.querySelector("dialog[open]") && $("tour").hidden) openManual(null); } });
+  $("tourNext").onclick = () => tourGo(tour.at + 1);
+  $("tourBack").onclick = () => tourGo(tour.at - 1);
+  $("tourSkip").onclick = endTour;
+  document.addEventListener("keydown", e => {
+    if ($("tour").hidden || document.querySelector("dialog[open]")) return;
+    if (e.key === "Escape") endTour(); else if (e.key === "ArrowRight") tourGo(tour.at + 1); else if (e.key === "ArrowLeft") tourGo(tour.at - 1); else return;
+    e.preventDefault(); e.stopPropagation();
+  }, true);
+  addEventListener("resize", () => { if (!$("tour").hidden) tourPlace(false); });
+  $("upd").addEventListener("cancel", e => { e.preventDefault(); closeUpd(); });
+  $("upd").addEventListener("click", e => { if (e.target === $("upd")) closeUpd(); });
+  $("updGo").onclick = () => { const st = S.update && S.update.state; if (st === "ready") send("update", { action: "apply" }); else { S.updAuto = true; send("update", { action: "download" }); } };
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", applyUi);
   $("swatches").onclick = (e) => { const s = e.target.closest(".swatch"); if (s) setUi("accent", s.dataset.accent); };
   $("swStartMin").onclick = () => setUi("trayOnStartup", !S.ui.trayOnStartup);
@@ -2667,6 +3014,7 @@ function onState(s) {
   $("btnStart").hidden = s.running; $("btnStop").hidden = !s.running;
   $("btnStart").disabled = !s.canStart; $("btnStop").disabled = !s.canStop;
   $("btnStop").style.setProperty("--p", s.pct / 100);
+  if ($("upd").open && S.update) renderUpd(S.update, true);
   Scene.update({ map: s.map, running: s.running, pct: s.pct, watching: s.automatic && (s.running || s.tone === "ok") });
   // sidebar live
   $("live").className = "live tone-" + s.tone;
@@ -2748,7 +3096,7 @@ function rowsInto(id, rows, start) {
   }).join("");
 }
 document.addEventListener("click", (e) => {
-  const a = e.target.closest("[data-act]"); if (a && !a.disabled) { if (a.dataset.act==="selfCheck") send("selfCheck"); else send("act", { id: a.dataset.act }); }
+  const a = e.target.closest("[data-act]"); if (a && !a.disabled) { if (a.dataset.act==="cpuSpeed") { a.disabled = true; setText($("cpuNote"), "正在测量…"); } if (a.dataset.act==="selfCheck") send("selfCheck"); else send("act", { id: a.dataset.act }); }
   const u = e.target.closest("[data-undo]"); if (u) send("undo", { id: u.dataset.undo });
 });
 function drawAdvanced(m) {
@@ -2981,6 +3329,13 @@ function onClients(m) {
   }
   drawClientChoice();
 }
+function onCpuSpeed(m) {
+  const held = m.ghz && m.rated && m.ghz < m.rated * .85;
+  $("cpuBtn").disabled = false;
+  $("cpuRow").classList.toggle("caution", !!held);
+  setText($("cpuNote"), !m.ghz ? "没有测到，请稍后再试。" : `CPU ${m.core} 满载 ${m.ghz.toFixed(1)} GHz` + (m.rated ? `，主板标的上限约 ${m.rated.toFixed(1)} GHz。` : "") +
+    (held ? (m.states === 0 || m.states === 1 ? "BIOS 没有开启深度休眠（C-States），最高频率冲不上去。开启后再测一次。" : S.advanced && S.advanced.laptop ? "被限制了：插上电源，在厂商控制面板选性能模式，再测一次。" : "被限制了：检查主板或超频软件的功耗、频率设置，再测一次。") : m.rated ? "速度正常。" : ""));
+}
 function onReview(m) {
   S.review = m;
   const d = m.display;
@@ -2989,18 +3344,153 @@ function onReview(m) {
   const latest = m.matches.find(x => x.side), live = m.live && m.matches[0];
   if (live ? live.side : latest && latest.when !== S.sideFrom) { S.sideFrom = (live || latest).when; S.side = (live || latest).side; }
   S.live = !!live; S.hero = (m.heroes || []).find(h => h.own) || null; S.liveSide = !!(live && live.side); Scene.update({ side: S.side || "blue", live: live && live.map || "", heroes: m.heroes || [] }); renderSide();
-  renderTrend(m.matches.filter(x => x.avg).slice(0, 5).reverse(), d && d[2]);
-  const budget = d ? 1000 / d[2] : 16.7;
-  $("matches").innerHTML = m.matches.length ? m.matches.map((x, n) => {
-    const fps = x.avg ? Math.round(1000 / x.avg) : null;
-    const avgW = x.avg ? Math.min(100, (x.avg / budget) * 100) : 0, maxW = x.max ? Math.min(100, Math.log10(1 + x.max) / Math.log10(1 + 2000) * 100) : 0;
-    return `<div class="row match"><span class="ico">${icon("i-clock")}</span>
-      <div class="when"><b>${esc(x.when.slice(5))}</b><span>${esc(x.when.slice(0, 4))} · 失焦次数 ${x.focus}</span></div>
-      <div class="bars"><div class="b"><span>平均</span><div><i data-w="${avgW}"></i></div><em>${x.avg ? x.avg.toFixed(2) + " ms" : "—"}</em></div>
-      <div class="b"><span>最大</span><div><i class="hot" data-w="${maxW}"></i></div><em>${x.max ? x.max.toFixed(0) + " ms" : "—"}</em></div></div>
-      <div class="fps">${fps ? `<b class="num">${fps}</b><span>平均 FPS</span>` : '<span>无完整摘要</span>'}</div></div>`;
-  }).join("") : `<div class="row"><span class="ico">${icon("i-chart")}</span><div class="txt"><b>暂无对局日志</b><span>打完一局后回来点「重新读取」</span></div></div>`;
-  requestAnimationFrame(() => setTimeout(() => document.querySelectorAll("#matches i[data-w]").forEach((i) => (i.style.width = i.dataset.w + "%")), 120));
+  renderTrend(m.matches.filter(x => x.fps).slice(0, 5).reverse(), d && d[2]);
+  // The newest match opens by itself, and makes room when another one has ended. What was opened by hand stays.
+  const newest = m.matches.find(x => x.fps);
+  if (newest && newest.id !== S.newest) { if (S.auto) S.open.delete(S.auto); S.open.add(S.auto = newest.id); }
+  S.newest = newest && newest.id;
+  for (const x of m.matches) if (S.reports[x.id] && S.reports[x.id].source !== x.source) delete S.reports[x.id];
+  renderMatches();
+  if (S.page === 5) S.open.forEach(askReport);
+}
+Object.assign(S, { open: new Set(), reports: {}, charts: {} });
+const face = x => x.hero && x.hero.art ? `<img class="face" src="${x.hero.art}" alt="">` : `<span class="face">${icon("i-gamepad")}</span>`;
+const mapName = x => x.map === "rift" ? "峡谷" : x.map === "aram" ? "大乱斗" : "对局";
+const gameOf = id => document.querySelector(`#matches .game[data-id="${CSS.escape(id)}"]`);
+function renderMatches() {
+  const m = S.review, live = m.live && m.matches[0], list = m.matches.filter(x => x.fps || x === live), points = list.flatMap(x => x.spark || []).filter(v => v != null), top = Math.max(...points, 1), low = Math.min(...points, top - 1), box = $("matches");
+  setText($("matchHint"), list.some(x => x.fps) ? "点一局就地展开，可以同时打开几局对比" : "");
+  if (!list.length) { box.innerHTML = `<div class="row"><span class="ico">${icon("i-chart")}</span><div class="txt"><b>暂无对局记录</b><span>打完一局后会自动出现在这里</span></div></div>`; return; }
+  const before = [...box.children], games = list.map(x => {
+    let g = before.find(e => e.dataset.id === x.id);
+    if (!g) { g = document.createElement("div"); g.className = "game"; g.dataset.id = x.id; g.innerHTML = '<div class="head"></div><div class="detail"><div class="detail-in"><div class="detail-pad"></div></div></div>'; }
+    const html = matchRow(x, top, low), head = g.firstElementChild;
+    if (g.dataset.k !== html) { g.dataset.k = html; head.outerHTML = html; }
+    // Shown open only while it is in the open set; a row closed elsewhere must not stay expanded.
+    if (!S.open.has(x.id)) g.classList.remove("open");
+    g.firstElementChild.setAttribute("aria-expanded", g.classList.contains("open"));
+    return g;
+  });
+  // Moving an element would restart its animation, so the list is only rebuilt when its order changed.
+  if (games.length !== before.length || games.some((g, i) => g !== before[i])) box.replaceChildren(...games);
+}
+function matchRow(x, top, low) {
+  const head = `${face(x)}<div class="when"><b>${esc(x.hero ? nameOf(x.hero) : mapName(x))}</b><span>${esc(x.when.slice(5))} · ${mapName(x)}${x.length ? " · " + Math.max(1, Math.round(x.length / 60)) + " 分钟" : ""}${x.replay ? " · 回放" : ""}</span></div>`;
+  if (!x.fps) return `<div class="row match" style="cursor:default">${head}<span class="note" style="margin:0">${S.ui.recordFrames === false ? "对局进行中" : "对局进行中，打完后出现在这里"}</span></div>`;
+  const w = 200, n = x.spark.length, y = v => (29 - (v - low) / (top - low) * 28).toFixed(1); let d = "", pen = false;
+  x.spark.forEach((v, i) => { if (v == null) { pen = false; return; } d += (pen ? "L" : "M") + (n > 1 ? i / (n - 1) * w : 0).toFixed(1) + " " + y(v); pen = true; });
+  const second = x.low1 ? [x.low1, "1% Low"] : [x.lowest, "最低"];
+  return `<button class="row match">${head}<svg class="spark" viewBox="0 0 ${w} 30" preserveAspectRatio="none" aria-hidden="true"><path d="${d}"/></svg>
+    <div class="fps low num"><b>${Math.round(second[0])}</b><span>${second[1]}</span></div><div class="fps num"><b>${Math.round(x.fps)}</b><span>平均 FPS</span></div><svg class="i turn" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9.5l6 6 6-6"/></svg></button>`;
+}
+function toggleMatch(id) {
+  if (S.auto === id) S.auto = null;
+  if (S.open.delete(id)) { const g = gameOf(id); if (g) { g.classList.remove("open"); g.firstElementChild.setAttribute("aria-expanded", false); } return; }
+  S.open.add(id); askReport(id); S.show = id;
+}
+function onlyMatch(id) { S.open.forEach(o => { if (o !== id) toggleMatch(o); }); if (!S.open.has(id)) toggleMatch(id); S.auto = null; S.show = id; }
+function askReport(id) { if (S.reports[id]) drawReport(id); else send("report", { id }); }
+function onReport(m) {
+  if (!m.report) return;
+  S.reports[m.id] = m.report; if (S.open.has(m.id)) drawReport(m.id, true);
+}
+const clock = s => Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0");
+const mean = v => v.reduce((a, b) => a + b, 0) / v.length;
+function drawReport(id, fresh) {
+  const r = S.reports[id], x = S.review && S.review.matches.find(v => v.id === id), g = gameOf(id); if (!r || !x || !g) return;
+  const pad = g.querySelector(".detail-pad"), key = JSON.stringify([r.source, x.usual, S.ui.language]);
+  if (pad.dataset.k !== key) { pad.dataset.k = key; pad.innerHTML = `<div class="rep-chart"><svg role="img"></svg><div class="rep-tip" hidden></div></div>` + reportDetail(r, x); }
+  const opening = !g.classList.contains("open");
+  drawChart(id, r, x, pad.firstElementChild, fresh || opening);
+  g.classList.add("open"); g.firstElementChild.setAttribute("aria-expanded", true);
+  if (S.show === id) { S.show = null; setTimeout(() => g.scrollIntoView({ block: "nearest", behavior: S.ui.motion === "reduced" ? "auto" : "smooth" }), opening ? 390 : 0); }
+}
+const list = items => items.join(["zh", "zh-Hant"].includes(S.ui.language) ? "、" : ", ");
+const QUALITY = ["很低", "低", "中", "高", "极高"];
+function reportDetail(r, x) {
+  const full = r.source === "frames", on = r.on || {}, line = (name, value, hot) => value == null || value === "" ? "" : `<div class="rep-line"><span>${name}</span><b${hot ? ' class="hot"' : ""}>${esc(value)}</b></div>`;
+  const ms = v => v == null ? null : v.toFixed(1) + " ms", speed = r.clock && r.clock.length ? mean(r.clock.map(c => c[1])) : null, busy = full && r.wait != null ? 1000 / r.avg - r.wait : null;
+  const numbers = (full ? line("0.1% Low", Math.round(r.low01)) : "") + line("最低 / 最高", Math.round(r.lowest) + " / " + Math.round(r.highest)) + line(busy ? "处理器每帧" : "平均每帧", ms(busy || 1000 / r.avg)) + line("显卡每帧", ms(r.gpu)) +
+    line("处理器频率", speed && speed.toFixed(1) + " GHz") + line("网络延迟", r.delay == null ? null : Math.round(r.delay) + " ms") + line("丢包", r.lost == null ? null : r.lost + "%", r.lost >= 1);
+  const names = ["60 以下", "60–100", "100–144", "144–200", "200 以上"], share = (r.share || []).map((v, i) => [names[i], v, i < 2]).reverse();
+  const parts = (r.parts || []).map((p, i) => [["前期", "中期", "后期"][i], p[0], p[1]]), most = Math.max(...parts.map(p => p[1] || 0), 1);
+  const bar = (name, part, text, warn) => `<div class="rep-line bar${warn ? " warn" : ""}${part ? "" : " none"}"><span>${name}</span><span class="track"><i style="width:${part.toFixed(1)}%"></i></span><b>${text}</b></div>`;
+  const grid = `<div class="rep-grid"><div><h4>这局的数据</h4>${numbers}</div>` + (share.length ? `<div><h4>各帧数段占的时间</h4>${share.map(s => bar(s[0], s[1], (s[1] && s[1] < 1 ? "<1" : Math.round(s[1])) + "%", s[2] && s[1] > 0)).join("")}</div>` : "") +
+    (parts.length ? `<div><h4>${full ? "前中后期：平均 / 1% Low" : "前中后期：平均 / 最低"}</h4>${parts.filter(p => p[1]).map(p => `<div class="rep-line bar two"><span>${p[0]}</span><span class="track"><i style="width:${(p[1] / most * 100).toFixed(1)}%"></i><i style="width:${((p[2] || 0) / most * 100).toFixed(1)}%"></i></span><b>${Math.round(p[1])}<small>${p[2] ? " / " + Math.round(p[2]) : ""}</small></b></div>`).join("")}</div>` : "") + `</div>`;
+  const worst = [...(r.hitch || [])].sort((a, b) => b[1] - a[1]).slice(0, 8).sort((a, b) => a[0] - b[0]);
+  const hits = !full ? "" : `<div class="rep-hits">${r.hitches ? `<span>${esc(`卡顿次数 ${r.hitches}`)}</span>` + worst.map(h => `<button data-at="${h[0]}">${clock(h[0])} · ${Math.round(h[1])} ms</button>`).join("") : "<span>这局没有明显卡顿</span>"}</div>`;
+  const facts = [], gap = x.usual && Math.round(r.avg - x.usual);
+  if (x.usual) facts.push(["i-chart", Math.abs(gap) < x.usual * .04 ? `和同地图平时差不多（${Math.round(x.usual)} FPS）` : `比同地图平时${gap > 0 ? "高" : "低"} ${Math.abs(gap)} FPS`]);
+  if (r.late != null) facts.push(["i-clock", r.late >= 8 ? `后期比开局低 ${r.late}%` : "前后期帧率稳定"]);
+  if (r.avg > (on.cap > 20 ? on.cap : r.highest) * .96) facts.push(["i-gauge", "基本顶着帧率上限"]);
+  else if (r.gpu) { const part = r.gpu * r.avg / 1000; if (part < .6) facts.push(["i-cpu", "瓶颈在处理器，显卡还有余量"]); else if (part > .9) facts.push(["i-gpu", "瓶颈在显卡"]); }
+  if (r.clock && r.clock.length > 11) { const n = Math.floor(r.clock.length / 4), first = mean(r.clock.slice(0, n).map(c => c[1])), last = mean(r.clock.slice(-n).map(c => c[1])); if (last < first * .92) facts.push(["i-warn", `处理器后期降频 ${first.toFixed(1)} → ${last.toFixed(1)} GHz`]); }
+  const load = r.load || [], all = load.reduce((a, b) => a + b[1], 0);
+  if (all >= .1) facts.push(["i-layers", `后台占 ${all.toFixed(1)} 个核心：${list(load.slice(0, 3).filter(l => l[1] >= .03).map(l => `${l[0]} ${l[1].toFixed(2)}`))}`]);
+  const used = [on.preload && "自动预读", on.bound ? `已绑核 CPU ${on.core}` : on.bind && "绑核未成功", on.bound && on.boost && "提升优先级", on.latency === 2 && "超高低延迟", on.cap > 20 && `驱动上限 ${on.cap}`, r.filter && `NVIDIA 滤镜 ${r.filter}`].filter(Boolean);
+  if (on.quality) used.push(`画质：环境${QUALITY[on.quality[0]]}`, `特效${QUALITY[on.quality[1]]}`, `角色${QUALITY[on.quality[2]]}`, on.quality[3] ? `阴影${QUALITY[on.quality[3]]}` : "阴影关");
+  return grid + hits + `<div class="rep-facts">${facts.map(([i, f]) => `<span>${icon(i)}${esc(f)}</span>`).join("")}<span class="with">${esc(!full ? "这局没有逐帧记录，曲线来自游戏日志，每 10 秒一个平均值。" : used.length ? "这局开着：" + list(used) : "这局没有开启预读和绑核。")}${helpMark(full ? "reportFrames" : "reportLog")}</span></div>`;
+}
+// Frame rate over the match: the line is the average, the band reaches down to the longest frame of that moment. Below it the delay to the server.
+function drawChart(id, r, x, box, fresh) {
+  const svg = box.querySelector("svg"), full = r.source === "frames", W = Math.round(box.getBoundingClientRect().width); if (S.page !== 5 || !W) return;
+  const net = (r.ping || []).some(v => v != null), base = 176, left = 34, wide = W - left - 4, every = r.every, total = Math.max(r.length, r.from + r.fps.length * every), H = base + (net ? 66 : 22), X = s => left + s / total * wide;
+  // No more points than can be told apart.
+  const part = Math.max(1, Math.ceil(r.fps.length / (wide / 2.2))), pts = [];
+  for (let i = 0; i < r.fps.length; i += part) {
+    const f = r.fps.slice(i, i + part).filter(v => v != null), p = full ? r.peak.slice(i, i + part).filter(v => v != null) : [];
+    pts.push({ t: r.from + (i + Math.min(part, r.fps.length - i) / 2) * every, f: f.length ? f.length / f.reduce((a, b) => a + 1 / b, 0) : null, low: p.length ? 1000 / Math.max(...p) : null, ms: p.length ? Math.max(...p) : null });
+  }
+  const seen = pts.filter(p => p.f), lows = seen.map(p => p.low || p.f).sort((a, b) => a - b), most = Math.max(...seen.map(p => p.f), x.usual || 0), least = Math.min(...seen.map(p => p.f), lows[Math.floor(lows.length * .05)], x.usual || Infinity);
+  // Round numbers on the scale, about four of them.
+  const unit = [5, 10, 20, 25, 50, 100, 200].find(u => (Math.ceil(most / u) - Math.floor(least / u)) <= 4) || 500, high = Math.ceil(most / unit) * unit, floor = Math.floor(least / unit) * unit;
+  const Y = v => base - (Math.max(floor, Math.min(high, v)) - floor) / (high - floor || 1) * (base - 12);
+  const runs = []; let run = null; for (const p of pts) { if (!p.f) run = null; else { if (!run) runs.push(run = []); run.push(p); } }
+  const at = p => X(p.t).toFixed(1), path = runs.map(q => "M" + q.map(p => at(p) + " " + Y(p.f).toFixed(1)).join("L") + (q.length === 1 ? "h.1" : "")).join("");
+  const band = full ? runs.map(q => "M" + q.map(p => at(p) + " " + Y(p.f).toFixed(1)).join("L") + "L" + [...q].reverse().map(p => at(p) + " " + Y(p.low).toFixed(1)).join("L") + "Z").join("") : "";
+  const lines = Array.from({ length: Math.round((high - floor) / unit) + 1 }, (_, i) => floor + unit * i), mins = total / 60, jump = mins > 24 ? 5 : mins > 10 ? 2 : 1;
+  // Delay: its own small scale under the curve, from zero to at least 60 ms.
+  const n0 = base + 14, n1 = base + 44, delays = (r.ping || []).map((v, i) => ({ t: r.pingFrom + (i + .5) * 10, v })), roof = Math.max(60, ...delays.map(d => d.v || 0)), N = v => n1 - v / roof * (n1 - n0);
+  let wire = "", pen = false; for (const d of delays) { if (d.v == null || d.t > total) { pen = false; continue; } wire += (pen ? "L" : "M") + X(d.t).toFixed(1) + " " + N(d.v).toFixed(1); pen = true; }
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.style.height = H + "px"; svg.setAttribute("aria-label", localize("帧数波动"));
+  svg.innerHTML = `<defs><clipPath id="clip-${id}"><rect x="0" y="0" width="${W}" height="${H}"/></clipPath></defs>` +
+    lines.map(v => `<line class="grid" x1="${left}" x2="${W - 4}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${left - 8}" y="${Y(v) + 4}" text-anchor="end">${Math.round(v)}</text>`).join("") +
+    Array.from({ length: Math.floor(mins / jump) + 1 }, (_, i) => i * jump).filter(v => X(v * 60) < W - 22).map(v => `<text x="${X(v * 60)}" y="${H - 4}" text-anchor="${v ? "middle" : "start"}">${esc(v ? localize(v + " 分") : "0")}</text>`).join("") +
+    r.away.filter(a => a[1] - a[0] > 1).map(a => `<rect class="away" x="${X(a[0])}" y="12" width="${Math.max(2, X(a[1]) - X(a[0]))}" height="${base - 12}" rx="2"/>`).join("") +
+    (net ? `<line class="grid" x1="${left}" x2="${W - 4}" y1="${n1}" y2="${n1}"/><text x="${left - 8}" y="${(n0 + n1) / 2 + 4}" text-anchor="end">${esc(localize("延迟"))}</text>` : "") +
+    (x.usual ? `<line class="usual" x1="${left}" x2="${W - 4}" y1="${Y(x.usual)}" y2="${Y(x.usual)}"/>` : "") +
+    `<g clip-path="url(#clip-${id})"><path class="band" d="${band}"/><path class="line" d="${path}"/><path class="net" d="${wire}"/>${(r.hitch || []).map(h => `<line class="hitch" x1="${X(h[0])}" x2="${X(h[0])}" y1="${base - 1}" y2="${base - 5 - Math.min(16, h[1] / 8)}"/>`).join("")}</g>` +
+    `<g class="probe" visibility="hidden"><line class="cross" y1="12" y2="${net ? n1 : base}"/><circle class="spot" r="4"/></g>`;
+  S.charts[id] = { pts, delays, X, Y, total, left, W };
+  if (fresh && S.ui.motion !== "reduced") svg.querySelector("clipPath rect").animate([{ width: "0px" }, { width: W + "px" }], { duration: 900, easing: "cubic-bezier(.3,.7,.2,1)" });
+}
+function unprobe() { document.querySelectorAll("#matches .rep-tip:not([hidden])").forEach(t => { t.hidden = true; const p = t.parentElement.querySelector(".probe"); if (p) p.setAttribute("visibility", "hidden"); }); }
+// Shows the values at one moment, in seconds of play.
+function probe(id, t, pick) {
+  const g = gameOf(id), c = S.charts[id], r = S.reports[id]; if (!g || !c || !r) return;
+  const box = g.querySelector(".rep-chart"), tip = box.querySelector(".rep-tip"), mark = box.querySelector(".probe"), px = c.X(t);
+  const p = c.pts.reduce((a, b) => Math.abs(b.t - t) < Math.abs(a.t - t) ? b : a), gone = r.away.find(a => t >= a[0] && t <= a[1]);
+  const near = (r.hitch || []).filter(h => pick ? h[0] === t : Math.abs(c.X(h[0]) - px) < 5).sort((a, b) => b[1] - a[1])[0], delay = c.delays.find(d => Math.abs(d.t - t) <= 5 && d.v != null);
+  if (!p.f && !gone) { unprobe(); return; }
+  const html = `<b>${clock(near ? near[0] : Math.max(0, p.f ? p.t : t))}</b> · ` + (p.f ? `<b>${Math.round(p.f)}</b> FPS` + (near ? ` · 卡顿 ${near[1].toFixed(0)} ms` : p.ms ? ` · 最慢一帧 ${p.ms.toFixed(1)} ms` : "") : "切到了别的窗口") + (delay ? ` · 延迟 ${Math.round(delay.v)} ms` : "");
+  if (tip.dataset.k !== html) { tip.dataset.k = html; tip.innerHTML = html; }
+  if (tip.hidden) { unprobe(); tip.hidden = false; }
+  const wide = box.getBoundingClientRect().width, at = (p.f ? c.X(p.t) : px) * wide / c.W;
+  tip.style.left = Math.max(0, Math.min(wide - tip.offsetWidth, at - tip.offsetWidth / 2)) + "px";
+  mark.setAttribute("visibility", p.f ? "visible" : "hidden");
+  if (p.f) { mark.firstChild.setAttribute("x1", c.X(p.t)); mark.firstChild.setAttribute("x2", c.X(p.t)); mark.lastChild.setAttribute("cx", c.X(p.t)); mark.lastChild.setAttribute("cy", c.Y(p.f)); }
+}
+function watchReports() {
+  const box = $("matches"), idOf = e => e.closest(".game").dataset.id;
+  box.addEventListener("click", e => { const row = e.target.closest("button.match"), hit = e.target.closest("[data-at]"); if (row) toggleMatch(idOf(row)); else if (hit) probe(idOf(hit), +hit.dataset.at, true); });
+  for (const type of ["pointerover", "focusin"]) box.addEventListener(type, e => { const hit = e.target.closest("[data-at]"); if (hit) probe(idOf(hit), +hit.dataset.at, true); });
+  box.addEventListener("pointerleave", unprobe);
+  box.addEventListener("pointermove", e => {
+    const area = e.target.closest(".rep-chart"); if (!area) { if (!e.target.closest("[data-at]")) unprobe(); return; }
+    const c = S.charts[idOf(area)], rect = area.getBoundingClientRect(); if (!c) return;
+    probe(idOf(area), Math.max(0, Math.min(c.total, ((e.clientX - rect.left) * c.W / rect.width - c.left) / (c.W - c.left - 4) * c.total)));
+  });
+  let width = 0; new ResizeObserver(() => { const w = Math.round(box.getBoundingClientRect().width); if (w && w !== width && S.page === 5) { width = w; S.open.forEach(id => { if (S.reports[id]) drawReport(id); }); } }).observe(box);
 }
 // Champion names come with the match, in Chinese, English and Japanese.
 const ROLES = { TOP: "上路", JUNGLE: "打野", MIDDLE: "中路", BOTTOM: "下路", UTILITY: "辅助" };
@@ -3017,12 +3507,12 @@ function renderTrend(list, hz) {
   // Drawn at its real width, up to a point: five values spread over a whole screen are hard to compare.
   const box = $("trend"), wide = Math.round(Math.min(620, box.getBoundingClientRect().width)) || 360, data = JSON.stringify([list, hz]), key = wide + data, again = box.dataset.data === data; if (box.dataset.k === key) return; box.dataset.k = key; box.dataset.data = data;
   if (!list.length) { setText($("trendTitle"), "最近对局"); box.innerHTML = '<text x="0" y="40" style="text-anchor:start">打完一局后，这里会显示平均帧率</text>'; return; }
-  const W = wide, base = 148, fps = list.map(x => 1000 / x.avg), top = Math.max(...fps, hz || 0) * 1.04, y = v => base - v / top * 112, step = (W - 60) / Math.max(list.length, 3), mean = Math.round(fps.reduce((a, b) => a + b) / fps.length);
+  const W = wide, base = 148, fps = list.map(x => x.fps), top = Math.max(...fps, hz || 0) * 1.04, y = v => base - v / top * 112, step = (W - 60) / Math.max(list.length, 3), mean = Math.round(fps.reduce((a, b) => a + b) / fps.length);
   $("trendTitle").innerHTML = `最近 ${list.length} 局<small>平均 ${mean} FPS</small>`;
   box.setAttribute("viewBox", `0 0 ${W} 172`); box.setAttribute("preserveAspectRatio", "xMinYMid meet");
   box.innerHTML = (hz ? `<line class="hz" x1="0" x2="${W - 44}" y1="${y(hz)}" y2="${y(hz)}"/><text x="${W - 40}" y="${y(hz) + 4}" style="text-anchor:start">${hz} Hz</text>` : "") + list.map((x, i) => {
     const px = 24 + step * i, py = y(fps[i]);
-    return `<g class="${i === list.length - 1 ? "last" : ""}" data-tip="${esc(`${x.when.slice(5)} · 平均 ${x.avg.toFixed(2)} ms · 最大 ${(x.max || 0).toFixed(0)} ms`)}"><rect class="hit" x="${px - step / 2}" y="0" width="${step}" height="172"/><line class="stem" x1="${px}" x2="${px}" y1="${base}" y2="${py}"/><circle class="pt" cx="${px}" cy="${py}" r="4.5"/><text class="v" x="${px}" y="${py - 12}">${Math.round(fps[i])}</text><text x="${px}" y="${base + 18}">${esc(x.when.slice(11))}</text></g>`; }).join("");
+    return `<g class="${i === list.length - 1 ? "last" : ""}" data-id="${esc(x.id)}" data-tip="${esc(`${x.when.slice(5)}${x.hero ? " · " + nameOf(x.hero) : ""} · 平均 ${Math.round(x.fps)} FPS${x.low1 ? ` · 1% Low ${Math.round(x.low1)}` : ""}`)}"><rect class="hit" x="${px - step / 2}" y="0" width="${step}" height="172"/><line class="stem" x1="${px}" x2="${px}" y1="${base}" y2="${py}"/><circle class="pt" cx="${px}" cy="${py}" r="4.5"/><text class="v" x="${px}" y="${py - 12}">${Math.round(fps[i])}</text><text x="${px}" y="${base + 18}">${esc(x.when.slice(11))}</text></g>`; }).join("");
   if (S.ui.motion !== "reduced" && !again) box.querySelectorAll("g").forEach((g, i) => { const o = { duration: 620, delay: 60 + i * 55, easing: "cubic-bezier(.2,.8,.2,1)", fill: "backwards" }, stem = g.querySelector(".stem"); stem.style.transformOrigin = `0 ${base}px`; stem.animate([{ transform: "scaleY(0)" }, { transform: "none" }], o); g.querySelectorAll(".pt,.v").forEach(n => n.animate([{ opacity: 0, transform: "translateY(14px)" }, { opacity: 1, transform: "none" }], o)); });
 }
 new ResizeObserver(() => { if (trendArgs) renderTrend(...trendArgs); }).observe($("trend"));
@@ -3087,6 +3577,8 @@ function applyUi() {
   fillWindowSizes(u.window || "");
   segSet($("segZoom"), Math.max(0, ZOOMS.indexOf(+u.zoom || 100)));
   setSw($("swAutoUpd"), u.autoUpdate);
+  setSw($("swFrames"), u.recordFrames !== false);
+  if (S.review) { renderMatches(); if (S.page === 5) S.open.forEach(askReport); }
   document.querySelectorAll(".swatch").forEach((s) => s.classList.toggle("on", s.dataset.accent === u.accent));
   setText($("accentName"), (ACCENTS.find((a) => a[0] === u.accent) || ACCENTS[0])[1]);
   segSet($("segMotion"), u.motion === "reduced" ? 1 : 0);
@@ -3116,8 +3608,8 @@ function renderNews() {
   setText($("newsPillText"), "已更新到 " + current);
 }
 // Where the dialog comes from and goes to: the box of a button, as a transform of the dialog's own box.
-function newsFrom(el) {
-  const d = $("news").getBoundingClientRect(), b = el.getBoundingClientRect();
+function newsFrom(el, box) {
+  const d = (box || $("news")).getBoundingClientRect(), b = el.getBoundingClientRect();
   if (!b.width) return "translateY(16px) scale(.96)";
   return `translate(${b.left + b.width / 2 - d.left - d.width / 2}px, ${b.top + b.height / 2 - d.top - d.height / 2}px) scale(${b.width / d.width}, ${b.height / d.height})`;
 }
@@ -3164,13 +3656,326 @@ function onUpdate(m) {
   $("updBar").classList.toggle("show", m.state === "downloading");
   $("updFill").style.width = (m.pct || 0) + "%";
   const btn = $("btnUpd");
-  btn.textContent = { available: "下载更新", downloading: "下载中…", ready: "重启并更新", checking: "检查中…" }[m.state] || (m.state === "error" && m.version ? "重新下载" : "检查更新");
+  btn.textContent = { available: "查看并更新", downloading: "下载中…", ready: "重启并更新", checking: "检查中…" }[m.state] || (m.state === "error" && m.version ? "重新下载" : "检查更新");
   btn.className = "btn" + (m.state === "available" || m.state === "ready" ? " pri" : "");
   btn.disabled = m.state === "unconfigured" || m.state === "checking" || m.state === "downloading";
   $("btnUpdPage").style.display = m.version && m.state !== "latest" ? "" : "none";
   // The dot stays as long as an update is waiting, also while it downloads or after a failed try.
   const waiting = !!m.version && m.state !== "latest";
   $("navUpd").classList.toggle("show", waiting); $("newVer").hidden = !waiting; if (waiting) setText($("newVer"), "可更新到 " + m.version);
+  renderUpd(m, waiting);
+}
+// Release notes as GitHub writes them: headings, lists, bold text, code and links (shown as plain text).
+function notesHtml(text) {
+  const inline = s => esc(s).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/`([^`]+)`/g, "<code>$1</code>").replace(/\[([^\]]+)\]\([^)]*\)/g, "$1");
+  let html = "", list = false;
+  for (const raw of (text || "").split(/\r?\n/)) {
+    const line = raw.trim(), item = /^[-*] +(.*)/.exec(line), head = /^#{1,4} +(.*)/.exec(line);
+    if (list && !item) { html += "</ul>"; list = false; }
+    if (head) html += `<div class="news-ver">${inline(head[1])}</div>`;
+    else if (item) { if (!list) { html += '<ul class="news-list">'; list = true; } html += `<li>${inline(item[1])}</li>`; }
+    else if (line) html += `<p class="upd-p">${inline(line)}</p>`;
+  }
+  return html + (list ? "</ul>" : "");
+}
+// A restart now would end the preload or leave the match without its record.
+const updBusy = () => !!(S.live || S.state && S.state.running);
+function renderUpd(m, waiting) {
+  const st = m.state, pill = $("updPill"), pct = m.pct || 0, busy = updBusy();
+  pill.hidden = !waiting;
+  if (waiting) {
+    pill.className = "upd-pill nodrag" + (st === "downloading" ? " busy" : st === "error" ? " warn" : "");
+    pill.style.setProperty("--pct", (st === "downloading" ? pct : 0) + "%");
+    setText($("updPillText"), st === "downloading" ? `下载中 ${pct}%` : st === "ready" ? "重启以更新" : st === "error" ? "更新没完成" : `新版本 ${m.version}`);
+    pill.querySelector("use").setAttribute("href", st === "ready" ? "#i-refresh" : st === "error" ? "#i-warn" : "#i-download");
+    pill.title = localize(st === "ready" ? "新版本已下载好，点这里重启" : "点这里查看新版本");
+  }
+  else if ($("upd").open) closeUpd();
+  $("updDlgTitle").innerHTML = `<span class="upd-ver">${esc(st === "ready" ? "新版本已准备好" : "发现新版本")} ${esc(m.version || "")}</span>`;
+  setText($("updDlgSub"), `当前版本 ${m.current}` + (m.size ? ` · ${(m.size / 1048576).toFixed(1)} MB` : "") + " · 下载后校验 SHA-256，设置都会保留");
+  const notes = notesHtml(m.notes) || `<p class="upd-p">${esc(localize("这个版本没有写更新说明。"))}</p>`;
+  $("updLang").hidden = !m.notes || ["zh", "zh-Hant"].includes(S.ui.language);
+  if ($("updNotes").dataset.k !== notes) { $("updNotes").dataset.k = notes; $("updNotes").innerHTML = notes; }
+  $("updDlgBar").classList.toggle("show", st === "downloading");
+  $("updDlgFill").style.width = pct + "%";
+  $("updDlgState").classList.toggle("warn", st === "error" || st === "ready" && busy);
+  setText($("updDlgText"), { downloading: `正在下载 ${pct}%`, ready: busy ? "对局或预读结束后再重启" : "重启一下就用上新版本，几秒钟", error: "没下载完：" + (m.error || "未知错误"), checking: "正在检查…" }[st] || "下载完会提示你重启，不会自己装");
+  const go = $("updGo");
+  setText(go, { downloading: "下载中…", ready: "立即重启", error: "重新下载" }[st] || "下载并更新");
+  go.disabled = st === "downloading" || st === "checking" || st === "ready" && busy;
+  setText($("updLater"), st === "ready" ? "稍后重启" : st === "downloading" ? "后台下载" : "稍后");
+  // Asked for in this window, and the window is still open: finish the job.
+  if (st === "ready" && S.updAuto && $("upd").open && !busy) { S.updAuto = false; setText($("updDlgText"), "正在重启…"); go.disabled = true; setTimeout(() => send("update", { action: "apply" }), 700); }
+  if (st === "error") S.updAuto = false;
+}
+/* ---------- user manual ---------- */
+// Built when it opens, from the pages themselves: every ⓘ is an entry, so a new option is in the manual without writing it twice.
+const MANUAL_START = [
+  "软件通常会自动找到游戏目录；没找到时到<b>「资源预读」</b>手动选一下。",
+  "到<b>「一键优化」</b>套用推荐设置，或者逐页按需要打开。每项改动都能还原。",
+  "开着软件正常打游戏。进局时它会<b>自动预读、绑定出帧线程、记录帧数</b>，关掉窗口后也在托盘继续工作。",
+  "打完到<b>「对局复盘」</b>点开这一局，看帧数曲线、1% Low 和卡顿发生在什么时候。",
+];
+const MANUAL_FAQ = [
+  ["会不会封号？", "软件不碰游戏本身：不修改游戏文件，不读写游戏内存，不注入任何东西，也不接触反作弊。它做的都是 Windows 本来就允许的事：把文件读进系统缓存、决定游戏线程跑在哪个核心、修改系统和显卡驱动的设置。"],
+  ["为什么需要管理员权限？", "固定游戏线程的核心、记录每一帧的出帧事件、修改电源计划和显卡驱动设置，Windows 只允许管理员做这些。"],
+  ["改过的设置怎么还原？", "每项改动都记下了原来的值。在那一行点「还原」，或者在「系统优化」页点「全部还原」。卸载前建议先还原一遍。"],
+  ["需要一直开着吗？", "需要。预读、线程绑定和对局记录都在进局时自动进行。关掉窗口后软件留在托盘继续工作，平时几乎不占处理器。"],
+  ["帧数没有变化怎么办？", "先到「对局复盘」打开那一局，看平均帧数、1% Low 和卡顿时刻。帧数被显示器刷新率或帧率上限封顶时，曲线是平的；NVIDIA 滤镜、录屏和后台下载都会拖慢游戏。"],
+  ["会上传我的数据吗？", "不会。设置和对局记录只保存在这台电脑的配置目录里。软件只在检查更新时联网，访问 GitHub 或它的镜像。"],
+  ["怎么更新？", "有新版本时，右上角会出现「新版本」按钮，点开能看到这次改了什么，一键下载并重启。打不开 GitHub 时会自动换成国内能访问的镜像。"],
+];
+const manual = { secs: [], from: null };
+// Options whose title on the page is a live state, such as the client found or the side of the last match.
+const MANUAL_TITLE = { side: "所在方与英雄", nvGuide: "打开 NVIDIA 设置", recal: "重新识别线程", clientScan: "当前客户端 · 重新检测", browse: "游戏目录 · 浏览", autoSearch: "游戏目录 · 自动搜索" };
+const manualHtml = new WeakMap();
+const rich = s => esc(localize(s)).replace(/&lt;(\/?)b&gt;/g, "<$1b>");
+// The text an element was written in, before the page was translated.
+function sourceOf(el) {
+  let s = "";
+  const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, { acceptNode: n => n.parentElement.closest("svg, .help, .tag") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT });
+  for (let n = w.nextNode(); n; n = w.nextNode()) { const o = textSources.get(n); s += o && o.output === n.data ? o.source : n.data; }
+  return s.replace(/\s+/g, " ").trim();
+}
+function manualItems(i) {
+  const page = document.querySelector(`.page[data-page="${i}"]`), seen = new Set(), items = [];
+  if (!page) return items;
+  const add = (title, help, desc) => { if (!title || seen.has(title) || help && seen.has(help)) return; seen.add(title); if (help) seen.add(help); items.push({ title, help, desc }); };
+  page.querySelectorAll("[data-help], .row").forEach(el => {
+    if (el.dataset.help) {
+      if (!HELP[el.dataset.help]) return;
+      if (MANUAL_TITLE[el.dataset.help]) { add(MANUAL_TITLE[el.dataset.help], el.dataset.help, ""); return; }
+      // An ⓘ next to a title, or the tip of a button: then the button with the title of its row.
+      const holder = el.parentElement, row = el.closest(".row"), rowTitle = row && row.querySelector(".txt > b");
+      if (!el.matches(".help")) add((rowTitle && !rowTitle.contains(el) ? sourceOf(rowTitle) + " · " : "") + sourceOf(el), el.dataset.help, "");
+      else add(sourceOf(holder.matches("b, h2, h3, label") ? holder : holder.querySelector("h2, h3, b") || holder), el.dataset.help, "");
+    } else if (!el.querySelector("[data-help]")) {
+      // Rows without ⓘ count when their line under the title is fixed text, not a value such as a path.
+      const b = el.querySelector(".txt > b"), d = el.querySelector(".txt > span:not([id]):not(.mono)");
+      if (b && d && !d.querySelector("[id]") && sourceOf(d)) add(sourceOf(b), null, sourceOf(d));
+    }
+  });
+  return items;
+}
+function buildManual() {
+  const secs = [{ id: "start", icon: "i-play", title: "开始使用", lead: "四步上手", html: `<ol class="man-steps">${MANUAL_START.map(s => `<li>${rich(s)}</li>`).join("")}</ol>` }];
+  for (const i of [0, 7, 1, 2, 5, 3, 8, 4, 6]) {
+    const intro = TOUR.filter(t => !t.welcome && (t.page === i || t.page == null && [].concat(t.at()).some(e => e && +e.dataset.page === i)));
+    const items = manualItems(i);
+    secs.push({ id: "p" + i, page: i, items, icon: PAGES[i][2], title: PAGES[i][0], lead: PAGES[i][1],
+      html: intro.map(t => `<div class="man-intro">${rich(t.text)}</div>`).join("") + items.map((x, n) =>
+        `<div class="man-item"><b>${esc(localize(x.title))}</b><p>${esc(localize(x.help ? HELP[x.help] : x.desc))}</p><button class="btn ghost man-go" data-n="${n}">${esc(localize("去看看"))}</button></div>`).join("") });
+  }
+  secs.push({ id: "faq", icon: "i-info", title: "常见问题", lead: "安全、权限、还原和更新", html: MANUAL_FAQ.map(([q, a]) => `<div class="man-faq"><b>${esc(localize(q))}</b><p>${esc(localize(a))}</p></div>`).join("") });
+  manual.secs = secs;
+  $("manToc").innerHTML = secs.map((s, n) => (n === 1 || s.id === "faq" ? "<hr>" : "") + `<button data-sec="${s.id}"><svg class="i"><use href="#${s.icon}"/></svg><span>${esc(localize(s.title))}</span></button>`).join("");
+  $("manBody").innerHTML = secs.map(s => `<section class="man-sec" id="man-${s.id}"><h4><span><svg class="i"><use href="#${s.icon}"/></svg></span>${esc(localize(s.title))}</h4><p class="man-lead">${esc(localize(s.lead))}</p>${s.html}</section>`).join("")
+    + `<p class="man-empty" id="manEmpty" hidden>${esc(localize("没有找到相关内容。"))}</p>`;
+  $("manFind").placeholder = localize("搜索功能或问题");
+}
+function markText(el, q) {
+  if (!manualHtml.has(el)) manualHtml.set(el, el.innerHTML); else el.innerHTML = manualHtml.get(el);
+  if (!q) return;
+  const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), hits = [];
+  for (let n = w.nextNode(); n; n = w.nextNode()) if (!n.parentElement.closest("button") && n.data.toLowerCase().includes(q)) hits.push(n);
+  for (const n of hits) {
+    const f = document.createDocumentFragment(), s = n.data, low = s.toLowerCase();
+    let at = 0, k;
+    while ((k = low.indexOf(q, at)) >= 0) { f.append(s.slice(at, k)); const m = document.createElement("mark"); m.textContent = s.slice(k, k + q.length); f.append(m); at = k + q.length; }
+    f.append(s.slice(at));
+    n.replaceWith(f);
+  }
+}
+function findManual() {
+  const q = $("manFind").value.trim().toLowerCase(), body = $("manBody");
+  let any = false;
+  body.querySelectorAll(".man-sec").forEach(sec => {
+    const whole = !!q && sec.querySelector("h4").textContent.toLowerCase().includes(q);
+    let hits = 0;
+    sec.querySelectorAll(".man-item, .man-faq, .man-steps li, .man-intro").forEach(el => {
+      const show = !q || whole || el.textContent.toLowerCase().includes(q);
+      el.hidden = !show;
+      if (show) hits++;
+      markText(el, show ? q : "");
+    });
+    sec.hidden = !!q && !hits && !whole;
+    any = any || !sec.hidden;
+    const b = $("manToc").querySelector(`[data-sec="${sec.id.slice(4)}"]`);
+    if (b) b.classList.toggle("none", sec.hidden);
+  });
+  $("manEmpty").hidden = any;
+  body.scrollTop = 0;
+  spyManual();
+}
+function spyManual() {
+  const body = $("manBody"), top = body.getBoundingClientRect().top + 40, secs = [...body.querySelectorAll(".man-sec:not([hidden])")];
+  let on = secs[0];
+  for (const s of secs) if (s.getBoundingClientRect().top <= top) on = s;
+  if (secs.length && body.scrollTop + body.clientHeight >= body.scrollHeight - 2) on = secs[secs.length - 1];
+  $("manToc").querySelectorAll("button").forEach(b => b.classList.toggle("on", !!on && "man-" + b.dataset.sec === on.id));
+}
+// The rows of System tuning and Overlays come with their data, which is read when a page needs it.
+function refreshManual() {
+  const d = $("manual");
+  if (!d.open || d.dataset.closing) return;
+  const top = $("manBody").scrollTop, q = $("manFind").value;
+  buildManual();
+  $("manFind").value = q;
+  findManual();
+  $("manBody").scrollTop = top;
+  spyManual();
+}
+function openManual(from) {
+  const d = $("manual");
+  if (d.open) return;
+  if (!S.system || !S.tools) send("manual");
+  buildManual();
+  $("manFind").value = "";
+  findManual();
+  d.showModal();
+  manual.from = from;
+  $("manBody").scrollTop = 0;
+  spyManual();
+  if (S.ui.motion !== "reduced") {
+    const ease = "cubic-bezier(.22, 1, .36, 1)";
+    d.animate([{ transform: from ? newsFrom(from, d) : "translateY(18px) scale(.97)", opacity: 0 }, { opacity: 1, offset: .3 }, { transform: "none", opacity: 1 }], { duration: 460, easing: ease });
+    d.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, pseudoElement: "::backdrop" });
+    [d.querySelector(".news-head"), ...d.querySelectorAll(".man-toc button, #man-start h4, #man-start .man-lead, #man-start li")].forEach((x, n) =>
+      x.animate([{ opacity: 0, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }], { duration: 320, delay: 120 + Math.min(n, 16) * 22, easing: ease, fill: "backwards" }));
+  }
+  $("manFind").focus({ preventScroll: true });
+}
+function closeManual() {
+  const d = $("manual"), home = manual.from;
+  if (!d.open || d.dataset.closing) return;
+  if (S.ui.motion === "reduced") { d.close(); return; }
+  d.dataset.closing = "1";
+  d.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 240, fill: "forwards", pseudoElement: "::backdrop" });
+  const to = home && home.isConnected && home.getClientRects().length ? newsFrom(home, d) : "translateY(14px) scale(.97)";
+  const out = d.animate([{ transform: "none", opacity: 1 }, { opacity: .9, offset: .5 }, { transform: to, opacity: 0 }], { duration: 280, easing: "cubic-bezier(.5, 0, .75, .4)", fill: "forwards" });
+  out.onfinish = () => { d.close(); delete d.dataset.closing; d.getAnimations({ subtree: true }).forEach(a => a.cancel()); };
+}
+function manualClick(e) {
+  const toc = e.target.closest(".man-toc button");
+  if (toc) { $("man-" + toc.dataset.sec).scrollIntoView({ block: "start", behavior: S.ui.motion === "reduced" ? "auto" : "smooth" }); return; }
+  const goBtn = e.target.closest(".man-go");
+  if (!goBtn) return;
+  const sec = manual.secs.find(s => "man-" + s.id === goBtn.closest(".man-sec").id), item = sec.items[+goBtn.dataset.n];
+  manual.from = null;
+  closeManual();
+  go(sec.page);
+  // The page enters first; then the option is brought into view and marked for a moment.
+  setTimeout(() => {
+    const page = document.querySelector(`.page[data-page="${sec.page}"]`);
+    let el = item.help ? page.querySelector(`[data-help="${item.help}"]`) : [...page.querySelectorAll(".row .txt > b")].find(b => sourceOf(b) === item.title);
+    if (!el || !el.getClientRects().length) return;
+    el = el.closest(".row, label, .hero, .card") || el;
+    el.scrollIntoView({ block: "center", behavior: S.ui.motion === "reduced" ? "auto" : "smooth" });
+    el.classList.remove("man-flash"); void el.offsetWidth; el.classList.add("man-flash");
+  }, 340);
+}
+
+/* ---------- first-run tour ---------- */
+const navOf = i => document.querySelector(`.nav [data-page="${i}"]`);
+const TOUR = [
+  { welcome: true, title: "欢迎使用 LoL Optimizer", text: "花一分钟认识一下每个页面是做什么的。可以随时跳过，以后在「设置」里还能再看。" },
+  { page: 0, at: () => $("btnStart").closest(".scene-copy"), title: "进局自动预读", text: "进入加载界面时，软件会把这张地图要用的资源提前读进内存，<b>加载更快，第一波团战少卡顿</b>。下面选大乱斗、峡谷或都预读；想马上读就点「立即预读」。" },
+  { page: 0, at: () => $("quick"), title: "进局时自动完成", text: "这几项打开后<b>每局自动生效</b>，不用每次手动点。拿不准就先保持默认，每项旁边的 ⓘ 有详细说明。" },
+  { page: 0, at: () => $("trend"), title: "最近对局", text: "每根柱子是一局的平均帧率，虚线是显示器刷新率。<b>点一根就能打开那一局的复盘</b>。" },
+  { at: () => navOf(7), title: "一键优化", text: "检查游戏画质、NVIDIA 驱动这些设置，按这台电脑的情况<b>一次套用推荐值</b>。每项改动都记下原值，随时能还原。" },
+  { at: () => navOf(1), title: "资源预读", text: "选游戏目录，看要预读哪些文件，检查资源包是否完整。总览页的自动预读就按这里的设置来。" },
+  { at: () => navOf(2), title: "出帧线程", text: "游戏有一个线程专门负责出帧。这里帮你找出最合适的处理器核心，打开「自动绑定」后，<b>每局把这个线程固定在上面</b>，减少帧数波动。" },
+  { at: () => navOf(5), title: "对局复盘", text: "每局打完自动记录<b>帧数曲线、1% Low、卡顿时刻、网络延迟</b>和当时开了哪些优化。不弹窗，想看时来这里。" },
+  { at: () => navOf(3), title: "系统优化", text: "Windows 图形、全屏优化、电源计划这类系统设置，还能<b>测处理器真实能跑多快</b>。每项都能还原。" },
+  { at: () => [navOf(8), navOf(4)], title: "硬件设备 · 覆盖层与工具", text: "NVIDIA 驱动和鼠标相关的设置；录屏、帧数显示这类后台工具会和游戏抢资源，可以在这里<b>快速关掉或打开</b>。" },
+  { at: () => navOf(6), title: "设置", text: "语言、深浅色、开机自启和更新。关掉窗口后软件会<b>留在右下角托盘继续工作</b>，右键托盘图标能快速改常用设置。" },
+  { welcome: true, done: true, title: "准备好了", text: "开着软件正常打游戏就行，进局时它会自动工作。每个选项的详细解释在<b>「设置 → 使用说明」</b>，随时按 F1 也能打开。" },
+];
+const tour = { at: 0 };
+// Only on a window someone is looking at, and not over another window.
+function firstTour() {
+  if (S.ui.tourSeen !== false || !$("tour").hidden) return;
+  if (document.visibilityState !== "visible" || $("upd").open || $("news").open) { document.addEventListener("visibilitychange", firstTour, { once: true }); return; }
+  startTour();
+}
+function startTour() {
+  if ($("upd").open) closeUpd(); if ($("news").open) closeNews();
+  if (S.page !== 0) go(0);
+  $("tourDots").innerHTML = TOUR.map(() => "<i></i>").join("");
+  const box = $("tour"); box.hidden = false;
+  if (S.ui.motion !== "reduced") box.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 320 });
+  tour.at = -1; tourGo(0);
+}
+function tourGo(n) {
+  if (n >= TOUR.length) { endTour(); return; }
+  if (n < 0 || n === tour.at) return;
+  const step = TOUR[n]; tour.at = n;
+  if (step.page != null && S.page !== step.page) go(step.page);
+  const card = $("tourCard");
+  card.classList.toggle("welcome", !!step.welcome);
+  setText($("tourStep"), `${n} / ${TOUR.length - 2}`);
+  setText($("tourTitle"), step.title);
+  $("tourText").innerHTML = esc(localize(step.text)).replace(/&lt;(\/?)b&gt;/g, "<$1b>");
+  setText($("tourNext"), step.done ? "开始使用" : n === 0 ? "开始了解" : "下一步");
+  $("tourBack").disabled = n <= 1;
+  $("tourSkip").hidden = !!step.done;
+  $("tourManual").hidden = !step.done;
+  [...$("tourDots").children].forEach((d, i) => d.className = i === n ? "on" : i < n ? "done" : "");
+  for (const el of [$("tourTitle"), $("tourText")]) { el.classList.remove("text-in"); void el.offsetWidth; el.classList.add("text-in"); }
+  // The page may scroll first, so the frame is measured a moment later.
+  const targets = tourTargets();
+  if (targets[0]) targets[0].scrollIntoView({ block: "nearest" });
+  requestAnimationFrame(() => tourPlace(true));
+  $("tourNext").focus({ preventScroll: true });
+}
+function tourTargets() { const step = TOUR[tour.at], el = step.at && step.at(); return (Array.isArray(el) ? el : [el]).filter(e => e && e.getBoundingClientRect().width); }
+function tourPlace() {
+  const hole = $("tourHole"), card = $("tourCard"), W = innerWidth, H = innerHeight, cw = card.offsetWidth, ch = card.offsetHeight, gap = 16, pad = 8, targets = tourTargets();
+  if (!targets.length) {
+    hole.classList.add("blank"); Object.assign(hole.style, { left: W / 2 + "px", top: H / 2 + "px", width: "0px", height: "0px" });
+    Object.assign(card.style, { left: (W - cw) / 2 + "px", top: (H - ch) / 2 + "px" }); return;
+  }
+  const rects = targets.map(t => t.getBoundingClientRect()), r = { left: Math.min(...rects.map(x => x.left)) - pad, top: Math.min(...rects.map(x => x.top)) - pad, right: Math.max(...rects.map(x => x.right)) + pad, bottom: Math.max(...rects.map(x => x.bottom)) + pad };
+  hole.classList.remove("blank");
+  Object.assign(hole.style, { left: r.left + "px", top: r.top + "px", width: r.right - r.left + "px", height: r.bottom - r.top + "px" });
+  // Beside the frame where there is room: right, left, below, above; otherwise at the bottom of the window.
+  const fitY = y => Math.max(12, Math.min(H - ch - 12, y)), fitX = x => Math.max(12, Math.min(W - cw - 12, x));
+  const spots = [[r.right + gap, fitY(r.top), r.right + gap + cw < W - 8], [r.left - gap - cw, fitY(r.top), r.left - gap - cw > 8], [fitX(r.left), r.bottom + gap, r.bottom + gap + ch < H - 8], [fitX(r.left), r.top - gap - ch, r.top - gap - ch > 8]];
+  const spot = spots.find(s => s[2]) || [(W - cw) / 2, H - ch - 16];
+  Object.assign(card.style, { left: spot[0] + "px", top: spot[1] + "px" });
+}
+function endTour() {
+  const box = $("tour"); if (box.hidden) return;
+  if (S.ui.tourSeen !== true) setUi("tourSeen", true);
+  if (S.page !== 0) go(0);
+  const done = () => { box.hidden = true; $("tourHole").classList.add("blank"); };
+  if (S.ui.motion === "reduced") { done(); return; }
+  const fade = box.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, fill: "forwards" });
+  setTimeout(() => { done(); fade.cancel(); }, 270);
+}
+
+let updHome = null;
+function openUpd(from) {
+  const d = $("upd"); if (!S.update || !S.update.version || d.open) return;
+  renderUpd(S.update, true);
+  d.showModal(); $("updNotes").scrollTop = 0; $("updGo").focus();
+  updHome = from && from.isConnected && from.getBoundingClientRect().width ? from : $("updPill");
+  if (S.ui.motion === "reduced") return;
+  const ease = "cubic-bezier(.22, 1, .36, 1)";
+  d.animate([{ transform: newsFrom(updHome, d), opacity: 0 }, { opacity: 1, offset: .3 }, { transform: "none", opacity: 1 }], { duration: 460, easing: ease });
+  d.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, pseudoElement: "::backdrop" });
+  [d.querySelector(".news-head"), ...d.querySelectorAll(".upd-notes > *, .news-list li"), d.querySelector(".upd-foot")].forEach((x, n) =>
+    x.animate([{ opacity: 0, transform: "translateY(10px)" }, { opacity: 1, transform: "none" }], { duration: 340, delay: 130 + Math.min(n, 14) * 24, easing: ease, fill: "backwards" }));
+}
+function closeUpd() {
+  const d = $("upd"); S.updAuto = false;
+  if (!d.open || d.dataset.closing) return;
+  if (S.ui.motion === "reduced") { d.close(); return; }
+  d.dataset.closing = "1";
+  const home = $("updPill").hidden ? updHome : $("updPill");
+  d.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 240, fill: "forwards", pseudoElement: "::backdrop" });
+  const out = d.animate([{ transform: "none", opacity: 1 }, { opacity: .9, offset: .5 }, { transform: newsFrom(home, d), opacity: 0 }], { duration: 280, easing: "cubic-bezier(.5, 0, .75, .4)", fill: "forwards" });
+  out.onfinish = () => { d.close(); delete d.dataset.closing; d.getAnimations({ subtree: true }).forEach(a => a.cancel()); };
 }
 
 /* ---------- toasts ---------- */
@@ -3190,6 +3995,8 @@ function receive(m) {
   switch (m.t) {
     case "init":
       S.init = m; S.ui = Object.assign(S.ui, m.ui || {}); applyUi();
+      $("tourLogo").src = m.icon || "";
+      if (S.ui.tourSeen === false) setTimeout(firstTour, 1400);
       $("logo").src = $("logo2").src = m.icon || "";
       setText($("ver"), "版本 " + m.version); setText($("ver2"), "版本 " + m.version);
       renderNews();
@@ -3209,7 +4016,7 @@ function receive(m) {
       }
       break;
     }
-    case "system": onSystem(m); break;
+    case "system": onSystem(m); refreshManual(); break;
     case "graphicsPreset": drawGraphicsPreset(m); break;
     case "advanced": drawAdvanced(m); break;
     case "nvidiaLive": S.nvidiaLive=m; drawLiveNvidia(m); break;
@@ -3226,14 +4033,17 @@ function receive(m) {
         m.nvidiaGpu===false ? "非 NVIDIA 显卡" : m.nvidia ? "NVIDIA 设置可打开" : "驱动入口未检测到", m.mouse || "鼠标品牌未识别"].join(" · "));
       break;
     case "clients": onClients(m); break;
-    case "tools": onTools(m); break;
+    case "tools": onTools(m); refreshManual(); break;
     case "review": onReview(m); break;
+    case "report": onReport(m); break;
+    case "cpuSpeed": onCpuSpeed(m); break;
     case "inspect": onInspect(m); break;
     case "inspectUnavailable": resetResourceCheck(); break;
     case "probe": onProbe(m); break;
     case "toast": toast(m.text, m.warn); break;
     case "nav": go(m.page, true); break;
     case "update": onUpdate(m); break;
+    case "updateOpen": openUpd(); break;
   }
 }
 
@@ -3245,11 +4055,13 @@ document.addEventListener("contextmenu", (e) => e.preventDefault());
 const Demo = {
   handle(m) {
     const s = Demo.state;
-    if (m.t === "ready") { setTimeout(() => { receive(Demo.init); receive(s); receive(Demo.review); receive({ t: "update", state: "available", current: "1.1.0", version: "1.1.1", size: 1520000, lastCheck: "2026-12-15 09:00" }); }, 300); return; }
+    if (m.t === "ready" && SHOT) { setTimeout(() => shoot(), 300); return; }
+    if (m.t === "ready") { setTimeout(() => { receive(Demo.init); receive(s); receive(Demo.review); receive({ t: "update", state: "available", current: "1.1.0", version: "1.1.1", size: 1520000, notes: "### 新增\n\n- **地图视角和英雄头像**：地图改为从自己基地看向对面。\n- **窗口大小**：设置里可以选常用分辨率（最高 4K）。\n- **更新红点**：有新版本时托盘图标和任务栏会出现红点。\n\n### 修复\n\n- 第一次右键托盘图标时菜单位置不对。\n- 窗口缩小再拉大后，地图停在很小的尺寸。\n\n首次使用请下载 `LoL-Optimize-Setup-1.1.1.exe`。", lastCheck: "2026-12-15 09:00" }); }, 300); return; }
     if (m.t === "update" && m.action === "download") { let p = 0; const tick = () => { p += 20; receive({ t: "update", state: p >= 100 ? "ready" : "downloading", pct: p, current: "1.1.0", version: "1.1.1" }); if (p < 100) setTimeout(tick, 250); }; tick(); return; }
     if (m.t === "set") { s[m.key] = m.value; }
     if (m.t === "map") s.map = m.value;
     if (m.t === "core") s.core = m.value;
+    if (m.t === "manual") { setTimeout(() => receive(Demo.system), 250); setTimeout(() => receive(Demo.tools), 300); }
     if (m.t === "nav") {
       if (m.page === 3) setTimeout(() => receive(Demo.system), 250);
       if (m.page === 4) setTimeout(() => receive(Demo.tools), 300);
@@ -3261,6 +4073,7 @@ const Demo = {
         receive(Object.assign({}, s)); if (s.running) setTimeout(tick, 180); };
       setTimeout(tick, 200); }
     if (m.t === "stop") { s.running = false; s.canStart = true; s.canStop = false; s.locked = false; s.tone = "idle"; s.badge = "已停止"; s.status = "已停止预读。"; }
+    if (m.t === "report") { const x = Demo.review.matches.find(v => v.id === m.id), at = i => x.fps + 14 - i / 45 + Math.sin(i / 37) * 9 + Math.sin(i * 1.7) * 5, fps = Array.from({ length: 1260 }, (_, i) => i > 600 && i < 640 ? null : at(i)); receive({ t: "report", id: m.id, report: { id: m.id, source: "frames", length: 1260, every: 1, from: 0, avg: x.fps, low1: x.low1, low01: x.low1 - 40, lowest: 150, highest: 239, gpu: 1.3, late: 12, hitches: 2, hitch: [[320, 41], [980, 28]], fps, peak: fps.map((v, i) => v && 1000 / v * (1.2 + Math.abs(Math.sin(i * 2.3)) * .4)), wait: .3, share: [0, .4, 6, 38, 55.6], parts: [[218, 170], [204, 150], [186, 132]], ping: Array.from({ length: 126 }, (_, i) => 13 + Math.sin(i) * 2 + (i === 70 ? 60 : 0)), pingFrom: 0, delay: 13, lost: .02, clock: Array.from({ length: 60 }, (_, i) => [i * 20, 5 - i * .012]), load: [["chrome", .31], ["QQ", .08]], filter: "Sharpen+", away: [[600, 640]], on: { preload: true, bind: true, bound: true, core: 14, boost: true, cap: 240, quality: [4, 4, 4, 0] } } }); }
     if (m.t === "inspect") setTimeout(() => receive({ t: "inspect", summary: "当前选项可读 8/8 个资源包，共 5116.7 MiB", ok: 8, total: 8, files: [["Map12.wad.client", "1520.3 MiB"], ["Map11.wad.client", "2210.4 MiB"], ["Common.wad.client", "640.8 MiB"], ["Map22.wad.client", "312.0 MiB"], ["Shaders.wad.client", "210.6 MiB"], ["UI.wad.client", "98.3 MiB"], ["Map12.zh_CN.wad.client", "80.1 MiB"], ["Map11.zh_CN.wad.client", "44.2 MiB"]].map(([n, i]) => ({ name: n, info: i, ok: true })) }), 500);
     if (m.t === "probe") { receive({ t: "probe", state: "running" }); setTimeout(() => receive({ t: "probe", state: "done", core: 12, summary: "P95 最低，比当前目标快 3.1%", report: "CPU 12  P95 1.82 ms\nCPU 14  P95 1.88 ms\nCPU 10  P95 1.90 ms" }), 2200); }
     if (m.t === "win" || m.t === "open" || m.t === "act" || m.t === "undo") receive({ t: "toast", text: "演示模式：「" + (m.action || m.id) + "」在程序里才会执行。", warn: true });
@@ -3289,7 +4102,7 @@ const Demo = {
       { id: "wegame", kind: "open", icon: "i-gamepad", title: "WeGame", detail: "Cross 目录存在 · CrossProxy 未运行", enabled: true },
       { id: "capture", kind: "open", icon: "i-record", title: "Windows 游戏捕获设置", detail: "系统设置 → 游戏 → 捕获", enabled: true } ] },
   review: { t: "review", display: [3840, 2160, 180], matches: [
-    { when: "2026-12-15 01:54", avg: 5.43, max: 1150.6, focus: 3 }, { when: "2026-12-14 01:00", avg: 4.23, max: 1124.5, focus: 0 } ] },
+    ...[[198, 141], [226, 178], [205, 150]].map(([fps, low1], n) => ({ id: `2026-12-1${5 - n}T20-00-00`, when: `2026-12-1${5 - n} 20:00`, map: n ? "rift" : "aram", side: "blue", avg: 1000 / fps, fps, low1, length: 1260, usual: 205, spark: Array.from({ length: 40 }, (_, i) => Math.round(fps + Math.sin(i * .9 + n) * 14 - i * .6)) })) ] },
 };
 
 document.addEventListener("keydown", e => { if (e.key==="Tab") document.documentElement.dataset.keys=""; }, true);
@@ -3315,6 +4128,20 @@ buildStatic();
 applyUi();
 go(0, true);
 if (host) host.addEventListener("message", (e) => { try { receive(e.data); } catch (err) { send("log", { text: "receive " + (e.data && e.data.t) + ": " + err.message }); } });
+// Pictures for the README, from the demo only: index.html#shot&page=5&theme=dark&lang=en&open=match|manual&sec=faq
+const SHOT = !host && /^#shot/.test(location.hash) ? Object.fromEntries(new URLSearchParams(location.hash.slice(5))) : null;
+function shoot() {
+  const ui = { theme: SHOT.theme || "light", language: SHOT.lang || "zh", tourSeen: true, motion: "reduced", seenVersion: CHANGES[0].v };
+  receive(Object.assign({}, Demo.init, { version: CHANGES[0].v, ui, icon: "../../assets/AppIcon.png" }));
+  receive(Demo.state); receive(Demo.review); receive(Demo.system); receive(Demo.tools);
+  receive({ t: "update", state: "latest", current: CHANGES[0].v, lastCheck: "2026-12-18 09:00" });
+  go(+SHOT.page || 0, true);
+  setTimeout(() => {
+    if (SHOT.open === "match") { const g = document.querySelector("#matches .game"); if (g && !S.open.has(g.dataset.id)) toggleMatch(g.dataset.id); }
+    if (SHOT.open === "manual") { openManual(null); if (SHOT.sec) $("man-" + SHOT.sec).scrollIntoView(); }
+    if (SHOT.open === "news") $("newsOpen").click();
+  }, 400);
+}
 send("ready");
 </script>
 </body>

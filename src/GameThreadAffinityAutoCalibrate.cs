@@ -464,7 +464,7 @@ internal static class GameThreadAffinity
         bool sawAccessDenied = false;
         try
         {
-            foreach (Process p in Process.GetProcessesByName(GameResources.ProcessName))
+            foreach (Process p in ProcessTable.ByName(GameResources.ProcessName))
             {
                 try
                 {

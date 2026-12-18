@@ -22,7 +22,7 @@ internal sealed class ActiveClients
         var lobbies=new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach(string process in new[]{GameResources.ProcessName,"LeagueClient","LeagueClientUx"})
         {
-            foreach(var p in Process.GetProcessesByName(process))
+            foreach(var p in ProcessTable.ByName(process))
             using(p)
             {
                 try

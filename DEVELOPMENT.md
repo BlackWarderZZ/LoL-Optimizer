@@ -13,6 +13,10 @@
 | `src/Nvidia*.cs` | NVAPI DRS 读写、NVIDIA App 界面控件读写 |
 | `src/PowerPlans.cs` `src/OemPower.cs` | 电源计划与笔记本厂商性能工具入口 |
 | `src/MousePollingWindow.cs` `src/MouseVendors.cs` | 鼠标回报率测量（Raw Input）与厂商识别 |
+| `src/FrameRecorder.cs` | 整局逐帧记录（ETW，DXGI Present 事件） |
+| `src/MatchReport.cs` `src/MatchWatch.cs` `src/MatchLogs.cs` | 每局统计与存档、对局开始和结束、游戏日志解析 |
+| `src/MatchMachine.cs` `src/CpuSpeed.cs` | 对局中的处理器频率、后台占用、滤镜与画质；频率测量按钮 |
+| `src/ProcessTable.cs` | 按名字找进程（给每半秒一次的检查用） |
 | `src/Updater.cs` | 检查、下载、校验、替换更新 |
 | `installer/` | Inno Setup 脚本与简体中文语言包 |
 | `lib/webview2/` | WebView2 SDK 1.0.4402.50（来自 nuget.org，微软签名） |
@@ -81,6 +85,13 @@ Copy-Item lib\webview2\*.dll $env:TEMP
 & "$env:TEMP\WebSmoke.exe" "$PWD\dist\LoL-Optimize.exe" --settings     # 或 --resources / --preset / --ui-recovery / --startup-stall
 ```
 
+帧数记录的准确度和占用（需要管理员权限，约两分钟，会弹一次 UAC；画面窗口自己数帧，再和记录逐帧比对）：
+
+```powershell
+& $csc -nologo -platform:x64 -optimize+ "-out:bin\FrameRecorderTest.exe" -reference:System.Windows.Forms.dll tests\FrameRecorderTest.cs
+Start-Process bin\FrameRecorderTest.exe -Verb RunAs -Wait -ArgumentList "`"$PWD\dist\LoL-Optimize.exe`" `"$PWD\tests\frame-test.txt`""
+```
+
 `--rtss` 会短暂切换全局 RTSS 显示再恢复；`--nvidia-live`、`--battery` 会操作真实 NVIDIA App，只在确认可以改动时使用。
 
 原始测试输出（`tests/*.txt`）含本机路径和硬件信息，只留在本地，不提交。
@@ -116,10 +127,23 @@ Tag 必须是 `v` 加版本号，不能标成 pre-release 或 draft，否则 `/r
 - 哈希只取自 GitHub API 的 `digest`、`.sha256` 或 jsDelivr 上的同一份；文件本身从哪条线路来都要对得上。不使用第三方 GitHub 代理站。
 - 1.1.0 及更早版本只会走 GitHub，代码已经发出去改不了。
 - `WatchUpdate` 在托盘里也检查；已知有新版时重启后会再查一次，红点不会丢。对局中不检查。`ShowUpdateBadge` 管托盘图标、任务栏角标和每个版本一次的 Windows 通知。
-- 开启自动更新且距上次检查满 12 小时，静默请求 `api.github.com/repos/BlackWarderZZ/LoL-Optimizer/releases/latest`，结果只显示在「设置 → 更新」，发现新版时右下角提示一次。
+- 开启自动更新且距上次检查满 3 小时（1.1.2 起；之前是 12 小时），静默请求 `api.github.com/repos/BlackWarderZZ/LoL-Optimizer/releases/latest`，结果只显示在「设置 → 更新」，发现新版时右下角提示一次。
 - 用户点「下载」：先取 `.sha256`，再下载 zip 到 `%LOCALAPPDATA%\LoLOptimize\update`，校验哈希、拦截路径穿越，解压到 `update\files`。
 - 用户点「重启并安装」：写一个临时 cmd，等本进程退出后用 robocopy 覆盖程序目录，再启动新的 `LoL-Optimize.exe`。不会运行安装向导，配置目录不动。预读进行中会拒绝重启。
 - 测试时可以设 `LOLOPTIMIZE_UPDATE_FEED` 指向本地的 release JSON，`LOLOPTIMIZE_UPDATE_MIRRORS`（分号分隔的目录地址）代替镜像。
+
+## 对局帧数记录
+
+- 对局程序出现后，`FrameRecorder` 开一个固定名字的 ETW 会话 `LoLOptimizer_Frames`，只订阅 DXGI 提供程序的 Present 开始/结束事件，由 Windows 按进程和事件编号先过滤。每帧存两个 int：到下一帧的时间、在 Present 里等待的时间。对局中不计算、不写盘。
+- ETW 会话在程序崩溃后仍会留着，所以启动时遇到同名会话先结束它再重开。没有管理员权限时返回错误 5，改用游戏日志。
+- 游戏退出后在低优先级线程里统计并存到 `配置目录\matches\<对局文件夹名>.json`，最多 400 个。只算加载完成 2 秒后到退出前、且游戏在前台的帧。录到的时间不足一半时改用游戏日志（`*_netstats.csv`，10 秒一个平均值，没有 1% Low）。
+- 1% Low / 0.1% Low：最慢那 1% / 0.1% 的帧的平均帧时间换算成帧率。卡顿：一帧超过 16.7 ms 且超过中位帧的 2.5 倍，一秒内算一次。
+- 「平时」是同一张图最近最多 10 局（不含 8 分钟以内的对局和回放）平均帧率的中位数，少于 3 局不显示。
+- 处理器频率用性能计数器 `% Processor Performance`，Windows 自己累计，每 20 秒只读一次两次读数之间的平均。后台占用取对局开始和结束两次进程累计时间的差，中间不采样；对局中途启动又退出的程序算不进去。
+- 滤镜名从 NVIDIA Overlay 的 `console.log`（`"slotFilters"`）里按对局时间找，格式没有公开文档，找不到就不显示。画质只读 `Game\Config\game.cfg`。
+- 网络延迟和丢包来自 `*_netstats.csv`，每 10 秒一个值，旧对局也有。
+- 不轮询显卡的功耗和温度：有些笔记本上查询会引起卡顿，而且目前的瓶颈不在显卡。
+- 预留：每份存档的 `on` 记着当局的预读、绑核是否成功、核心、提优先级、显示模式、驱动帧率上限和低延迟模式；`hitch` 记着每次卡顿的时刻和长度。以后做开关对比、卡顿原因和长期趋势时直接用这些数据。
 
 ## 安全规则（开发时也必须遵守）
 
@@ -171,6 +195,24 @@ Tag 必须是 `v` 加版本号，不能标成 pre-release 或 draft，否则 `/r
 - 自动更新：不重复弹安装向导，日常静默检查，确认后下载、校验、替换、重启。（完成）
 
 ## 版本记录
+
+### 1.1.2（未发布）
+
+- 对局复盘重做：选中一局看整局帧数曲线、1% Low / 0.1% Low、卡顿时刻和与平时的对比；列表显示英雄头像和小曲线，共 12 局。主页最近 5 局的柱子可以点开对应那局。
+- 整局逐帧记录，默认打开，复盘页可以关。打完自动并进记录，不弹窗。
+- 以前的对局用游戏日志的 10 秒平均值画曲线。
+- 有新版本时标题栏右侧出现更新按钮（所有页面），点开是该版本的 GitHub 发布说明（`translate="no"`，不做逐词翻译），下载、校验、重启都在窗口里完成；下载进度显示在按钮本身。对局或预读中不重启（C# 的 `ApplyUpdate` 也会拒绝）。托盘「检查更新」在有新版本时直接打开这个窗口。旧版本只能按旧代码提示：1.1.0 托盘启动时不检查，1.1.1 只有红点和左上角文字。
+- 首次使用介绍：`ui.ini` 的 `tourSeen` 为 False 时，窗口可见后自动开始，共 12 步（欢迎、总览三处、侧栏各页、完成），Esc 跳过，← → 切换；设置 → 数据与支持 → 功能介绍可以重看。截图和冒烟测试用新的配置目录时会看到它，截图脚本要传 `tourSeen=True`。
+- 旧版本实测（2026-12-18）：把 `release\1.1.0` 和 `release\1.1.1` 的 zip 解压出来，用 `LOLOPTIMIZE_UPDATE_FEED` 指向本地的假 1.1.2 发布（与真实发布相同的三个附件），两个旧版本都能发现 1.1.2、下载、校验并解压出 1.1.2 的程序。1.1.0 只在打开窗口后检查。
+- 使用说明（设置 → 数据与支持，或 F1）：打开时从页面本身生成，每个 ⓘ 是一条，标题取旁边的文字，正文是 `HELP_TEXT`；挂在按钮上的提示用「行标题 · 按钮名」，标题是实时状态的几项写在 `MANUAL_TITLE`。系统优化和覆盖层两页的行要等数据到了才有，所以打开时缺数据会发 `manual`，C# 回 `system` 和 `tools`，说明书随后刷新。常见问题和「开始使用」是手写的，三种语言都在翻译表里。
+- README 截图来自演示模式，不含本机数据：`src/ui/index.html#shot&page=5&open=match`（参数 `page`、`theme`、`lang`、`open=match|manual|news`、`sec`），只在没有 C# 后台时生效。用无头 Edge 的调试协议拍（WebGL2 需要 `--use-angle=swiftshader --enable-unsafe-swiftshader`），1280×800、1.25 倍，放在 `docs/images`。硬件设备和一键优化两页在演示里没有驱动数据，所以没放。
+- CapShot 的每一步是先执行脚本、立刻取返回值、再等待和截图。检查异步结果时要在前面单独加一个等待步，否则会把「消息还没到」误当成丢消息。
+- 端到端更新测试：`LOLOPTIMIZE_UPDATE_FEED` 指向本地的假 1.1.3 发布，查到、下载、SHA-256 校验、解压都通过。CapShot 把程序加载进自己的进程，所以替换和重启那步不能用它测，由 `tests/Checks.cs` 覆盖。
+- 每局就地展开，可以同时打开几局；新增各帧数段占比、前中后期、延迟丢包、处理器频率、后台占用、滤镜和画质。
+- 系统优化页新增「处理器实际频率」。本机实测大核满载 4.0–4.4 GHz，主板上报上限约 5.5 GHz，与独立的乘法链计时结果一致。Windows 电源计划没有限制，厂商控制台已是性能模式。满载第一毫秒起就稳定在 4.29 GHz（43 倍频），没有先冲高再回落，1 核和 8 核相同，所以不是温度或功耗墙。事件 55 的 `IdleStateCount` 为 1，C2/C3 时间恒为 0（虚拟化层的计数器也是），即固件只提供 C1：其他核心不算休眠，只能跑全核倍频。2026-12-18 在 BIOS 开启 C-States 后，事件 55 变为 3 种休眠，空闲 C3 约 96%，空闲功耗 45 → 28 W；满载 1–2 核 5.2–5.4 GHz、4 核 4.9–5.0、8 核 4.4–4.6（之前都是 4.29）。游戏内帧数变化尚未测。按钮在 `IdleStateCount` ≤ 1 时直接提示 C-States。
+- `Process.GetProcessesByName` 每次约 2.5–10 ms，后台检查每半秒调用几次，合计占一个核心的 2.6%。换成 `ProcessTable` 后低于 0.3%。
+- 已验证（2026-12-18，假窗口对照，管理员权限）：5871 帧与窗口自己数的一致，99% 的帧长误差低于 0.09 ms，11 次 60 ms 长帧全部录到；200 FPS 时记录占一个核心的 0.10%，6 千帧占 0.27 MB；每帧多花约 2 µs，小于各轮之间的波动。接管崩溃留下的会话也通过。有一帧相差 35 ms，原因没有查（可能是首帧初始化）。
+- 没有验证：真实对局里的整局记录，以及反作弊运行时的表现。统计和存档用造出来的帧与日志测过。
 
 ### 1.1.1（2026-12-17）
 
