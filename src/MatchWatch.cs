@@ -149,7 +149,7 @@ internal sealed partial class PreloadWindow
         {
             m["report"] = await Task.Run(() =>
             {
-                var match = MatchLogs.Of(game, Path.Combine(game, @"Logs\GameLogs", id));
+                var match = MatchLogs.Of(game, Path.Combine(GameResources.Find(game, @"Logs\GameLogs"), id));
                 return match == null ? null : MatchReports.Of(DataDir, match);
             });
             Post(m);

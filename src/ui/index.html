@@ -1585,9 +1585,9 @@ const HELP_TEXT = {
   shaders: ["预读着色器资源包与 DX11 着色器缓存，减少特效第一次出现时的编译卡顿。\n会多读一些数据；内存小于 16 GB 时可以关闭。",
     "Preloads shader packs and the DX11 shader cache to reduce compile hitches when an effect first appears.\nReads more data; turn off on PCs with less than 16 GB of memory.",
     "シェーダーと DX11 キャッシュを先読みし、エフェクト初回表示時のカクつきを減らします。\n読み込み量が増えるため、メモリ 16 GB 未満ならオフでも構いません。"],
-  map: ["只预读你常玩的地图。两张都选时读取量约为单张的两倍，也会占用更多内存缓存。",
-    "Preload only the maps you play. Selecting both reads about twice as much and uses more cache memory.",
-    "よく遊ぶマップだけを先読みします。両方を選ぶと読み込み量とキャッシュ使用量がおよそ 2 倍になります。"],
+  map: ["进局时按客户端记录的本局地图自动预读，训练模式和其他模式也算，不用来回切换。这里的选择用于「立即预读」和找不到地图记录的时候（比如看回放）。两张都选时读取量约为单张的两倍。",
+    "When a match starts, the map the client recorded for it is preloaded automatically, Practice Tool and other modes included, so there is no need to switch here. This choice is used for Preload now and when no record is found (replays, for example). Both reads about twice as much as one map.",
+    "試合が始まると、クライアントが記録した今回のマップを自動で先読みします。練習ツールや他のモードも含むので、ここで切り替える必要はありません。この選択は「今すぐ先読み」と、記録が見つからないとき（リプレイなど）に使います。両方を選ぶと読み込み量はおよそ 2 倍です。"],
   inspect: ["按当前的地图和选项列出要预读的资源包，逐个确认文件存在且可以读取。只读文件开头，不做真正的预读。",
     "Lists the packs for the current maps and options and checks each one exists and is readable. Only the first bytes are read.",
     "現在の設定で先読みするパックを一覧にし、存在と読み取りを確認します。先頭のみを読み、先読みはしません。"],
@@ -1790,7 +1790,7 @@ for (const [zh, en, ja] of [
   ["欢迎使用 LoL Optimizer", "Welcome to LoL Optimizer", "LoL Optimizer へようこそ"],
   ["花一分钟认识一下每个页面是做什么的。可以随时跳过，以后在「设置」里还能再看。", "Take a minute to see what each page does. Skip any time; the tour is in Settings too.", "1 分ほどで各ページの役割を紹介します。いつでもスキップでき、設定からもう一度見られます。"],
   ["进局自动预读", "Preload on match start", "試合開始時に先読み"],
-  ["进入加载界面时，软件会把这张地图要用的资源提前读进内存，<b>加载更快，第一波团战少卡顿</b>。下面选大乱斗、峡谷或都预读；想马上读就点「立即预读」。", "When the loading screen appears, the resources of this map are read into memory ahead of time: <b>faster loading and fewer hitches in the first fights</b>. Pick ARAM, Rift or both below, or press Preload now.", "ロード画面に入ると、このマップのリソースを先にメモリへ読み込みます。<b>ロードが速くなり、序盤の集団戦でのカクつきが減ります</b>。下で ARAM・サモナーズリフト・両方を選ぶか、「今すぐ先読み」を押します。"],
+  ["进入加载界面时，软件会把本局地图要用的资源提前读进内存，<b>加载更快，第一波团战少卡顿</b>。地图按客户端的记录自动识别；下面的选择用于「立即预读」。", "When the loading screen appears, the resources of this match's map are read into memory ahead of time: <b>faster loading and fewer hitches in the first fights</b>. The map is detected from the client's record; the choice below is for Preload now.", "ロード画面に入ると、今回のマップのリソースを先にメモリへ読み込みます。<b>ロードが速くなり、序盤の集団戦でのカクつきが減ります</b>。マップはクライアントの記録から自動で判別します。下の選択は「今すぐ先読み」用です。"],
   ["这几项打开后<b>每局自动生效</b>，不用每次手动点。拿不准就先保持默认，每项旁边的 ⓘ 有详细说明。", "Once on, these <b>apply to every match by themselves</b>. When unsure keep the defaults; the ⓘ next to each one explains it.", "オンにすると<b>毎試合自動で適用</b>されます。迷ったら既定のままで大丈夫です。各項目の ⓘ に詳しい説明があります。"],
   ["每根柱子是一局的平均帧率，虚线是显示器刷新率。<b>点一根就能打开那一局的复盘</b>。", "Each bar is the average frame rate of a match; the dashed line is the display's refresh rate. <b>Click a bar to open that match</b>.", "各バーは 1 試合の平均フレームレート、点線はディスプレイのリフレッシュレートです。<b>バーをクリックするとその試合を開きます</b>。"],
   ["检查游戏画质、NVIDIA 驱动这些设置，按这台电脑的情况<b>一次套用推荐值</b>。每项改动都记下原值，随时能还原。", "Checks game quality, NVIDIA driver and other settings and <b>applies the recommended values for this PC at once</b>. Every change keeps the old value and can be undone.", "ゲーム画質や NVIDIA ドライバーなどを確認し、<b>この PC に合った推奨値をまとめて適用</b>します。変更前の値を記録するので、いつでも戻せます。"],
@@ -2130,6 +2130,13 @@ const textSources = new WeakMap();
 const attrSources = new WeakMap();
 // Newest first. Add an entry for every release: release.ps1 stops when the current version is missing.
 const CHANGES = [
+  { v: "1.1.3", items: [
+    ["预读进来的资源会一直留在内存里等游戏用：以前 Windows 会把它们最先清出去，游戏用到时还得重新从硬盘读，等于白读。", "Preloaded files now stay in memory until the game uses them. Before, Windows dropped them first, so the game often had to read them from disk again.", "先読みしたファイルが、ゲームが使うまでメモリに残るようになりました。以前は Windows が真っ先に破棄していたため、ゲームが再びディスクから読み込むことがありました。"],
+    ["自动预读按本局实际的地图读取：峡谷、大乱斗、训练模式都能认出来，不用再来回切换。手动预读和看回放时仍按你的选择。", "Automatic preloading reads the map of the match being started: Summoner's Rift, ARAM and Practice Tool are all recognised, so there is no need to switch. Preload now and replays still use your choice.", "自動先読みは、これから始まる試合のマップを読み込みます。サモナーズリフト、ARAM、練習ツールを判別するので切り替えは不要です。「今すぐ先読み」とリプレイでは選んだマップを使います。"],
+    ["外服（Riot 客户端）也能正常使用英雄预读、对局记录、帧数报告和画质读取。", "On Riot's own client, champion preloading, match history, frame reports and graphics settings now work too.", "Riot 版クライアントでも、チャンピオンの先読み、試合履歴、フレームレポート、画質の読み取りが使えるようになりました。"],
+    ["预读进度改为整体一个百分比，主页地图上的迷雾不会再一会儿散开一会儿盖回去。", "Preload progress is one percentage for the whole run, so the fog on the home map no longer clears and comes back again and again.", "先読みの進み具合を全体で 1 つの割合にしました。ホームのマップの霧が何度も戻らなくなりました。"],
+    ["修复：加载时查找本局日志快了几十倍；部分模式的英雄被误报「资源缺失」。", "Fixed: finding the match's log while loading is dozens of times faster; champions in some modes were wrongly reported as missing.", "修正：ロード中に試合のログを探す処理を数十倍高速化。一部のモードでチャンピオンが「リソース不足」と誤表示される問題。"],
+  ] },
   { v: "1.1.2", items: [
     ["对局复盘能看每局的帧数波动：整局曲线、平均、1% Low、0.1% Low 和每次卡顿的时间，打完自动并进对局记录，不弹窗。鼠标移到曲线上可以看任意时刻。", "Match history now shows the frame rate over each match: the whole curve, average, 1% and 0.1% low, and when each hitch happened. It is added by itself after a match, without pop-ups. Point at the curve to read any moment.", "試合履歴で試合ごとのフレームレート推移を確認できます。全体の曲線、平均、1% Low、0.1% Low、カクつきの時刻を試合後に自動で追加します。ポップアップは出ません。曲線にマウスを合わせると各時点の値が出ます。"],
     ["每局点一下就地展开，能同时打开几局对比：各帧数段占比、前中后期、网络延迟和丢包、处理器频率、后台占用和当时的滤镜画质。", "Each match opens in place, several at once to compare: time per frame-rate range, early to late game, network delay and loss, processor speed, background load, filter and quality settings.", "各試合をその場で開き、複数を並べて比較できます。フレームレート帯の割合、序盤から終盤、遅延とロス、CPU クロック、バックグラウンド負荷、フィルターと画質を表示します。"],
@@ -3879,7 +3886,7 @@ function manualClick(e) {
 const navOf = i => document.querySelector(`.nav [data-page="${i}"]`);
 const TOUR = [
   { welcome: true, title: "欢迎使用 LoL Optimizer", text: "花一分钟认识一下每个页面是做什么的。可以随时跳过，以后在「设置」里还能再看。" },
-  { page: 0, at: () => $("btnStart").closest(".scene-copy"), title: "进局自动预读", text: "进入加载界面时，软件会把这张地图要用的资源提前读进内存，<b>加载更快，第一波团战少卡顿</b>。下面选大乱斗、峡谷或都预读；想马上读就点「立即预读」。" },
+  { page: 0, at: () => $("btnStart").closest(".scene-copy"), title: "进局自动预读", text: "进入加载界面时，软件会把本局地图要用的资源提前读进内存，<b>加载更快，第一波团战少卡顿</b>。地图按客户端的记录自动识别；下面的选择用于「立即预读」。" },
   { page: 0, at: () => $("quick"), title: "进局时自动完成", text: "这几项打开后<b>每局自动生效</b>，不用每次手动点。拿不准就先保持默认，每项旁边的 ⓘ 有详细说明。" },
   { page: 0, at: () => $("trend"), title: "最近对局", text: "每根柱子是一局的平均帧率，虚线是显示器刷新率。<b>点一根就能打开那一局的复盘</b>。" },
   { at: () => navOf(7), title: "一键优化", text: "检查游戏画质、NVIDIA 驱动这些设置，按这台电脑的情况<b>一次套用推荐值</b>。每项改动都记下原值，随时能还原。" },

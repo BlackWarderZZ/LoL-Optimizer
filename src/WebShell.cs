@@ -20,7 +20,7 @@ using Microsoft.Web.WebView2.WinForms;
 // and changes them through the handlers below, so preload and binding logic are untouched.
 internal sealed partial class PreloadWindow
 {
-    internal const string Version = "1.1.2";
+    internal const string Version = "1.1.3";
     internal static readonly string DataDir = ResolveDataDir();
     internal static readonly List<string> WebLog = new List<string>();
 

@@ -11,9 +11,9 @@ using System.Windows.Forms;
 [assembly: AssemblyTitle("LoL Optimizer")]
 [assembly: AssemblyProduct("LoL Optimizer")]
 [assembly: AssemblyCopyright("GPL-3.0")]
-[assembly: AssemblyFileVersion("1.1.2.0")]
+[assembly: AssemblyFileVersion("1.1.3.0")]
 [assembly: AssemblyDescription("英雄联盟资源预读与出帧线程优化")]
-[assembly: AssemblyVersion("1.1.2.0")]
+[assembly: AssemblyVersion("1.1.3.0")]
 
 internal static class PreloadProgram
 {
@@ -648,8 +648,23 @@ internal sealed partial class PreloadWindow : Form
     {
         if (running != null) return;
         bool fromMonitor = processId != 0;
+        // A detected game preloads the map it was launched on (from the client log), not the chosen one:
+        // with "ARAM" chosen, 16 of 43 local games (practice tool, Rift, map 453) used to get the wrong map.
+        int launchedMap = 0;
+        if (fromMonitor)
+        {
+            try
+            {
+                var started = ProcessInspector.Read(processId);
+                if (started.Running) launchedMap = MatchResources.LaunchedMap(directory.Text, started.StartedUtc.ToLocalTime());
+                if (launchedMap != 0 && !File.Exists(MatchResources.MapFile(directory.Text, launchedMap))) launchedMap = 0;
+            }
+            catch (Win32Exception) { }
+            catch (InvalidOperationException) { }
+            catch (ArgumentException) { }
+        }
         string[] files;
-        try { files = MatchResources.BaseFiles(directory.Text, (MapSelection)maps.SelectedIndex, shared.Checked, shaders.Checked); }
+        try { files = MatchResources.BaseFiles(directory.Text, (MapSelection)maps.SelectedIndex, shared.Checked, shaders.Checked, launchedMap); }
         catch (IOException ex) { SetPreloadStatus(ex.Message, null); return; }
         bool manualPermissionDenied = false;
         if (processId == 0 && heroes.Checked)
@@ -667,7 +682,7 @@ internal sealed partial class PreloadWindow : Form
         running = request;
         SetBusy(true);
         progressBar.Value = 0;
-        string trigger = processId == 0 ? "手动预读" : "已检测到对局";
+        string trigger = processId == 0 ? "手动预读" : launchedMap != 0 ? "已检测到对局 · " + MatchResources.MapName(launchedMap) : "已检测到对局";
         SetPreloadStatus(trigger + "，正在打开资源文件…", 0);
         var updates = new Progress<PrefetchProgress>(value =>
         {
@@ -686,6 +701,7 @@ internal sealed partial class PreloadWindow : Form
                 bool complete = result.Files > 0 && result.Missing == 0 && result.Failed == 0;
                 progressBar.Value = complete ? 100 : 0;
                 SetPreloadStatus((complete ? "请求完成 · " : "部分资源缺失或读取失败 · ") + "已请求 " + (result.Bytes / 1048576) + " MiB · " + result.Files + " 个文件；" +
+                    (fromMonitor ? (launchedMap != 0 ? "按本局地图（" + MatchResources.MapName(launchedMap) + "）；" : "没找到本局地图记录，按设置的地图；") : "") +
                     (includeHeroes ? (manualPermissionDenied || result.HeroPermissionDenied ? "进程访问被拒，未识别英雄；" : (pid == 0 ? "未检测到对局，未预读英雄；" : (result.Heroes == 0 ? "未识别到本局英雄；" : "识别 " + result.Heroes + " 位英雄；"))) : "") +
                     (result.Missing > 0 ? "缺失 " + result.Missing + " 个文件；" : "") +
                     (result.Failed > 0 ? "读取失败 " + result.Failed + " 个文件；" : "") +

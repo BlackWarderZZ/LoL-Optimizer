@@ -9,6 +9,22 @@ using System.Security.Cryptography;
 
 class Checks
 {
+    [System.Runtime.InteropServices.DllImport("kernel32.dll")]
+    static extern IntPtr GetCurrentThread();
+    [System.Runtime.InteropServices.DllImport("kernel32.dll")]
+    static extern bool GetThreadInformation(IntPtr thread, int informationClass, out int information, int size);
+    [System.Runtime.InteropServices.DllImport("ntdll.dll")]
+    static extern int NtQueryInformationThread(IntPtr thread, int informationClass, out int information, int size, IntPtr returned);
+
+    // Memory priority (1 very low .. 5 normal) and I/O priority (0 very low, 1 low, 2 normal) of the calling thread.
+    static int[] ThreadPriorities()
+    {
+        int memory, io;
+        GetThreadInformation(GetCurrentThread(), 0, out memory, 4);
+        NtQueryInformationThread(GetCurrentThread(), 22, out io, 4, IntPtr.Zero);
+        return new[] { memory, io };
+    }
+
     static void Check(bool x, string name)
     {
         if (!x)
@@ -58,6 +74,83 @@ class Checks
         {
         });
         Check(result.Files == 1 && result.Bytes == new FileInfo(p).Length && result.Missing == 1, "prefetch + dedup");
+        string launchGame = Path.Combine(path, "launch", "Game");
+        string shipping = Path.Combine(launchGame, @"DATA\FINAL\Maps\Shipping");
+        string clientLogs = Path.Combine(launchGame, @"Logs\LeagueClient Logs");
+        Directory.CreateDirectory(shipping);
+        Directory.CreateDirectory(clientLogs);
+        File.WriteAllText(Path.Combine(launchGame, "League of Legends.exe"), "");
+        foreach (string pack in new[] { "Map11", "Map11.zh_CN", "Map12", "Map453", "Map453.zh_CN", "Common" }) File.WriteAllText(Path.Combine(shipping, pack + ".wad.client"), "x");
+        File.WriteAllText(Path.Combine(launchGame, @"DATA\FINAL\Global.wad.client"), "x");
+        var clientStart = new DateTime(2026, 12, 19, 22, 54, 45);
+        File.WriteAllText(Path.Combine(clientLogs, "2026-12-19T22-54-45_792_LeagueClient.log"),
+            "000100.000| ALWAYS|        rcp-be-lol-gameflow| Launching with queue: {\"gameMode\":\"KIWI\",\"id\":2400,\"mapId\":12}\r\n" +
+            "000440.000| ALWAYS|        rcp-be-lol-gameflow| UpdateQueueData: {\"mapId\":11}\r\n" +
+            "000445.562| ALWAYS|        rcp-be-lol-gameflow| Launching with queue: {\"gameMode\":\"JADE\",\"id\":3140,\"mapId\":453}\r\n");
+        File.WriteAllText(Path.Combine(clientLogs, "2026-12-18T10-00-00_1_LeagueClient.log"), "000010.000| ALWAYS| x| Launching with queue: {\"mapId\":11}\r\n");
+        Check(MatchResources.LaunchedMap(launchGame, clientStart.AddSeconds(449)) == 453, "map of the launched game from the client log");
+        Check(MatchResources.LaunchedMap(launchGame, clientStart.AddSeconds(104)) == 12, "an earlier game finds its own launch");
+        Check(MatchResources.LaunchedMap(launchGame, clientStart.AddSeconds(1000)) == 0, "no launch close enough: map unknown");
+        string followed = String.Join(",", MatchResources.BaseFiles(launchGame, MapSelection.Aram, true, false, 453).Select(Path.GetFileName));
+        Check(followed == "Map453.wad.client,Common.wad.client,Map453.zh_CN.wad.client,Global.wad.client", "preload follows the launched map (" + followed + ")");
+        Check(Path.GetFileName(MatchResources.BaseFiles(launchGame, MapSelection.Aram, true, false, 0)[0]) == "Map12.wad.client", "unknown map keeps the chosen one");
+        Check(GameResources.Find(launchGame, @"Logs\LeagueClient Logs") == clientLogs, "国服 layout: logs inside the game folder");
+        Directory.Delete(Path.Combine(path, "launch"), true);
+
+        // Riot's international layout: logs and settings one level above Game (League of Legends\Logs, \Config).
+        string riotRoot = Path.Combine(path, "riot-install", "League of Legends");
+        string riotGame = Path.Combine(riotRoot, "Game");
+        string riotMaps = Path.Combine(riotGame, @"DATA\FINAL\Maps\Shipping");
+        string riotLogs = Path.Combine(riotRoot, @"Logs\GameLogs");
+        string riotMatch = Path.Combine(riotLogs, "2026-12-19T23-26-47");
+        Directory.CreateDirectory(riotMaps);
+        Directory.CreateDirectory(riotMatch);
+        Directory.CreateDirectory(Path.Combine(riotRoot, @"Logs\LeagueClient Logs"));
+        Directory.CreateDirectory(Path.Combine(riotRoot, "Config"));
+        File.WriteAllText(Path.Combine(riotGame, "League of Legends.exe"), "");
+        foreach (string pack in new[] { "Map11", "Map11.en_GB", "Map11.en_US", "Map12", "Common" }) File.WriteAllText(Path.Combine(riotMaps, pack + ".wad.client"), "x");
+        File.WriteAllText(Path.Combine(riotGame, @"DATA\FINAL\Global.wad.client"), "x");
+        File.WriteAllText(Path.Combine(riotRoot, @"Config\LeagueClientSettings.yaml"), "install:\r\n    globals:\r\n        locale: \"en_GB\"\r\n");
+        File.WriteAllText(Path.Combine(riotRoot, @"Config\game.cfg"), "[Performance]\r\nEnvironmentQuality=4\r\nEffectsQuality=3\r\nCharacterQuality=2\r\nShadowQuality=1\r\n");
+        File.WriteAllText(Path.Combine(riotMatch, "2026-12-19T23-26-47_r3dlog.txt"),
+            "000002.000| ALWAYS| ROST| CONNECTION READY | TeamOrder 1) 'Someone' **LOCAL** - Champion(Ahri) SkinID(0) TeamBuilderRole(MIDDLE)\r\n");
+        File.WriteAllText(Path.Combine(riotRoot, @"Logs\LeagueClient Logs\2026-12-19T22-54-45_1_LeagueClient.log"),
+            "001918.518| ALWAYS|        rcp-be-lol-gameflow| Launching with queue: {\"gameMode\":\"CLASSIC\",\"id\":420,\"mapId\":11}\r\n");
+        var riotStart = new DateTime(2026, 12, 19, 23, 26, 46);
+        Check(GameResources.Find(riotGame, @"Logs\GameLogs") == riotLogs, "Riot layout: game logs beside the game folder");
+        Check(MatchResources.FindLog(riotGame, riotStart) == Path.Combine(riotMatch, "2026-12-19T23-26-47_r3dlog.txt"), "Riot layout: this match's log for the hero list");
+        Check(MatchLogs.Recent(riotGame, 5).Count == 1, "Riot layout: match history");
+        Check(MatchResources.LaunchedMap(riotGame, riotStart) == 11, "Riot layout: launched map from the client log");
+        Check(MatchResources.ResourceLocale(riotGame) == "en_GB", "Riot layout: language from LeagueClientSettings.yaml");
+        string riotFiles = String.Join(",", MatchResources.BaseFiles(riotGame, MapSelection.Aram, true, false, 11).Select(Path.GetFileName));
+        Check(riotFiles == "Map11.wad.client,Common.wad.client,Map11.en_GB.wad.client,Global.wad.client", "Riot layout: preload files (" + riotFiles + ")");
+        int[] riotQuality = MatchMachine.Quality(riotGame);
+        Check(riotQuality != null && String.Join(",", riotQuality) == "4,3,2,1", "Riot layout: graphics settings from Config\\game.cfg");
+        DateTime justStarted = DateTime.Now.AddSeconds(-1);
+        string newMatch = Path.Combine(riotLogs, justStarted.AddSeconds(1).ToString("yyyy-MM-dd'T'HH-mm-ss"));
+        Directory.CreateDirectory(newMatch);
+        File.WriteAllText(Path.Combine(newMatch, Path.GetFileName(newMatch) + "_r3dlog.txt"), "");
+        Check(MatchResources.FindLog(riotGame, justStarted) == Path.Combine(newMatch, Path.GetFileName(newMatch) + "_r3dlog.txt") &&
+            MatchResources.FindLog(riotGame, justStarted) == Path.Combine(newMatch, Path.GetFileName(newMatch) + "_r3dlog.txt"), "log of a game that just started, looked up by its hour, twice");
+        string packs = Path.Combine(riotGame, @"DATA\FINAL\Champions");
+        Directory.CreateDirectory(packs);
+        File.WriteAllText(Path.Combine(packs, "Irelia.wad.client"), "x");
+        Check(MatchResources.ChampionPack(packs, "Jade_Irelia") == "Irelia" && MatchResources.ChampionPack(packs, "Irelia") == "Irelia" &&
+            MatchResources.ChampionPack(packs, "Nope_Zed") == "Nope_Zed", "renamed champions use their own pack");
+        Directory.Delete(Path.Combine(path, "riot-install"), true);
+        string packA = Path.Combine(path, "pack-a.wad.client"), packB = Path.Combine(path, "pack-b.wad.client");
+        File.WriteAllBytes(packA, new byte[3 << 20]);
+        File.WriteAllBytes(packB, new byte[1 << 20]);
+        var steps = new System.Collections.Generic.List<int>();
+        var whole = MatchResources.Run(path, new[] { packA, packB }, 0, CancellationToken.None, false, (x, y) => steps.Add(y));
+        bool rising = steps.Count >= 4 && steps.Zip(steps.Skip(1), (a1, b1) => b1 >= a1).All(ok => ok);
+        Check(whole.Files == 2 && rising && steps.Max() == 99, "one rising percentage for the whole preload (" + String.Join(",", steps) + ")");
+        File.Delete(packA); File.Delete(packB);
+        int[] during = null;
+        CachePreloader.Run(new[] { p }, CancellationToken.None, false, (x, y, z) => { if (during == null) during = ThreadPriorities(); });
+        int[] after = ThreadPriorities();
+        Check(during != null && during[0] == 5 && during[1] == 0, "preload reads at very low I/O priority and keeps normal memory priority (" + (during == null ? "none" : during[0] + "/" + during[1]) + ")");
+        Check(after[0] == 5 && after[1] == 2, "preload gives the thread back at normal priorities (" + after[0] + "/" + after[1] + ")");
         var locked = File.Open(p, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
         var release = new Thread(() =>
         {

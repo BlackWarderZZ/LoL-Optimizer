@@ -22,6 +22,39 @@ internal static class GameResources
             Directory.Exists(Path.Combine(path, @"DATA\FINAL\Maps\Shipping"));
     }
 
+    // The game's own logs and settings: 国服 (WeGame) keeps them inside the game folder (Game\Logs, Game\Config),
+    // Riot's client one level up, beside it (League of Legends\Logs, League of Legends\Config; see Riot support,
+    // "League of Legends Logs" and "Reset configuration files"). Returns the one that exists, the one changed last
+    // if both do, and the inside path if neither does.
+    internal static string Find(string game, string relative)
+    {
+        string inside = Path.Combine(game, relative);
+        string above;
+        try
+        {
+            string parent = Path.GetDirectoryName(Path.GetFullPath(game).TrimEnd('\\', '/'));
+            if (String.IsNullOrEmpty(parent)) return inside;
+            above = Path.Combine(parent, relative);
+        }
+        catch (ArgumentException) { return inside; }
+        catch (NotSupportedException) { return inside; }
+        catch (IOException) { return inside; }
+        DateTime insideTime = Changed(inside), aboveTime = Changed(above);
+        return aboveTime > insideTime ? above : inside;
+    }
+
+    private static DateTime Changed(string path)
+    {
+        try
+        {
+            if (Directory.Exists(path)) return Directory.GetLastWriteTimeUtc(path);
+            if (File.Exists(path)) return File.GetLastWriteTimeUtc(path);
+        }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
+        return DateTime.MinValue;
+    }
+
     internal static string[] Files(string path, MapSelection selection, bool shared, bool shaders)
     {
         if (!IsGameDirectory(path))
@@ -65,6 +98,8 @@ internal static class CachePreloader
     private const int ChunkSize = 32 * 1024 * 1024;
     private const int BackgroundBegin = 0x00010000;
     private const int BackgroundEnd = 0x00020000;
+    private const int ThreadMemoryPriority = 0;
+    private const int MemoryPriorityNormal = 5;
 
     [StructLayout(LayoutKind.Sequential)]
     private struct MemoryRange
@@ -87,6 +122,10 @@ internal static class CachePreloader
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool PrefetchVirtualMemory(IntPtr process, UIntPtr count, ref MemoryRange range, uint flags);
 
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetThreadInformation(IntPtr thread, int informationClass, ref int information, int size);
+
     internal static void Run(string[] paths, CancellationToken cancel, bool protect, Action<string, long, long> progress)
     {
         cancel.ThrowIfCancellationRequested();
@@ -101,6 +140,17 @@ internal static class CachePreloader
 
         IntPtr thread = GetCurrentThread();
         bool background = SetThreadPriority(thread, BackgroundBegin);
+        // Background mode lowers two things. The very low I/O priority is wanted: the game's own reads go first.
+        // The memory priority of 1 is not: it files every preloaded page on the standby list Windows reuses first,
+        // so once free memory has turned into cache (the normal state) the preload evicts its own earlier pages and
+        // the game's first allocations and reads evict the rest. Measured on 3 GB: at most 56% left right after the
+        // preload and 0% after one more read pass, against 100% at normal memory priority with the same I/O priority.
+        // Normal (5) is the level the game's own file data gets, so the preload competes on equal terms, no higher.
+        if (background)
+        {
+            int normal = MemoryPriorityNormal;
+            SetThreadInformation(thread, ThreadMemoryPriority, ref normal, sizeof(int));
+        }
         try
         {
             long done = 0;

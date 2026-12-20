@@ -77,7 +77,7 @@ internal static class MatchLogs
     // Newest first.
     private static List<string> Folders(string game)
     {
-        string dir = Path.Combine(game, @"Logs\GameLogs");
+        string dir = GameResources.Find(game, @"Logs\GameLogs");
         DateTime stamp;
         return !Directory.Exists(dir) ? new List<string>() : Directory.GetDirectories(dir)
             .Where(d => DateTime.TryParseExact(Path.GetFileName(d), "yyyy-MM-dd'T'HH-mm-ss", CultureInfo.InvariantCulture, DateTimeStyles.None, out stamp))

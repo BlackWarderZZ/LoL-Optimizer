@@ -83,7 +83,7 @@ internal sealed class MatchMachine : IDisposable
     {
         try
         {
-            string text = ReadShared(Path.Combine(game, @"Config\game.cfg"));
+            string text = ReadShared(GameResources.Find(game, @"Config\game.cfg"));
             var found = new[] { "EnvironmentQuality", "EffectsQuality", "CharacterQuality", "ShadowQuality" }.Select(k => Regex.Match(text, @"^" + k + @"=(\d)\s*$", RegexOptions.Multiline)).ToArray();
             return found.All(m => m.Success) ? found.Select(m => Int32.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture)).ToArray() : null;
         }

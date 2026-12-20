@@ -11,6 +11,7 @@ internal static class MatchResources
 {
     internal sealed class Result { internal long Bytes; internal int Files, Heroes, Missing, Failed; internal bool HeroPermissionDenied; }
     private static readonly Regex Champion = new Regex(@"Champion\(([A-Za-z0-9_]+)\)", RegexOptions.Compiled);
+    private static readonly Regex Launch = new Regex(@"^\s*(\d+\.\d+)\|.*?Launching with queue:.*?""mapId"":(\d+)", RegexOptions.Compiled);
 
     internal static string[] BaseFiles(string game, MapSelection map, bool shared, bool shaders)
     {
@@ -23,6 +24,90 @@ internal static class MatchResources
         files.Add(Path.Combine(final, "Global.wad.client"));
         if (shaders) files.Add(Path.Combine(final, "ShaderCache.dx11.wad.client"));
         return files.ToArray();
+    }
+
+    // Same files as above, but for the map the game was launched on (see LaunchedMap); 0 keeps the chosen maps.
+    internal static string[] BaseFiles(string game, MapSelection map, bool shared, bool shaders, int launchedMap)
+    {
+        if (launchedMap <= 0 || !GameResources.IsGameDirectory(game)) return BaseFiles(game, map, shared, shaders);
+        string final = Path.Combine(game, @"DATA\FINAL");
+        string maps = Path.Combine(final, @"Maps\Shipping");
+        var files = new List<string> { MapFile(game, launchedMap) };
+        if (shared) files.Add(Path.Combine(maps, "Common.wad.client"));
+        if (shaders) files.Add(Path.Combine(final, @"Shaders\Shaders.wad.client"));
+        AddLocalized(files.Add, maps, "Map" + launchedMap, ResourceLocale(game));
+        files.Add(Path.Combine(final, "Global.wad.client"));
+        if (shaders) files.Add(Path.Combine(final, "ShaderCache.dx11.wad.client"));
+        return files.ToArray();
+    }
+
+    internal static string MapFile(string game, int map)
+    {
+        return Path.Combine(game, @"DATA\FINAL\Maps\Shipping\Map" + map + ".wad.client");
+    }
+
+    internal static string MapName(int map)
+    {
+        return map == 11 ? "峡谷" : map == 12 ? "大乱斗" : "地图 " + map;
+    }
+
+    // The map of the game being started, from the client's own log. When it starts the game the client writes
+    // "Launching with queue: {...}" with the queue's map, 3–8 s before the game's log appears (all 43 launches in
+    // the local logs, at most 65 KB written in the 15 s after one; replays write no such line). Only the number is
+    // read. 0 when the newest client log has no launch from 120 s before to 10 s after the game process started.
+    internal static int LaunchedMap(string game, DateTime processStart)
+    {
+        string full = Path.GetFullPath(game), root = Path.GetDirectoryName(full);
+        string newestLog = null;
+        DateTime newestStart = DateTime.MinValue;
+        foreach (string folder in new[] { Path.Combine(full, @"Logs\LeagueClient Logs"), root == null ? null : Path.Combine(root, @"Logs\LeagueClient Logs") })
+        {
+            string[] logs;
+            try
+            {
+                if (folder == null || !Directory.Exists(folder)) continue;
+                logs = Directory.GetFiles(folder, "*_LeagueClient.log");
+            }
+            catch (IOException) { continue; }
+            catch (UnauthorizedAccessException) { continue; }
+            foreach (string log in logs)
+            {
+                DateTime began;
+                string name = Path.GetFileName(log);
+                if (name.Length < 19 || !DateTime.TryParseExact(name.Substring(0, 19), "yyyy-MM-dd'T'HH-mm-ss", CultureInfo.InvariantCulture, DateTimeStyles.None, out began)) continue;
+                if (began > processStart.AddSeconds(10) || began <= newestStart) continue;
+                newestLog = log; newestStart = began;
+            }
+        }
+        if (newestLog == null) return 0;
+        int map = 0;
+        foreach (string line in Tail(newestLog, 512 * 1024))
+        {
+            if (line.IndexOf("Launching with queue:", StringComparison.Ordinal) < 0) continue;
+            var launch = Launch.Match(line);
+            double seconds;
+            int id;
+            if (!launch.Success || !Double.TryParse(launch.Groups[1].Value, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out seconds) ||
+                !Int32.TryParse(launch.Groups[2].Value, NumberStyles.None, CultureInfo.InvariantCulture, out id)) continue;
+            DateTime at = newestStart.AddSeconds(seconds);
+            if (at >= processStart.AddSeconds(-120) && at <= processStart.AddSeconds(10)) map = id;
+        }
+        return map;
+    }
+
+    private static string[] Tail(string path, int bytes)
+    {
+        try
+        {
+            using (var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+            {
+                if (file.Length > bytes) file.Position = file.Length - bytes;
+                using (var reader = new StreamReader(file)) return reader.ReadToEnd().Split('\n');
+            }
+        }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
+        return new string[0];
     }
 
     internal static string ResourceLocale(string game)
@@ -113,7 +198,7 @@ internal static class MatchResources
         var processed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var champions = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var pending = new Queue<string>();
-        DateTime start = DateTime.MaxValue;
+        DateTime start = DateTime.MaxValue, startUtc = DateTime.MinValue;
         string selectedLog = null;
         var roster = new RosterReader();
         string locale = pid == 0 ? null : ResourceLocale(game);
@@ -127,13 +212,29 @@ internal static class MatchResources
                 {
                     var info = ProcessInspector.Read(process.Id);
                     if (!info.Running || !String.Equals(Path.GetFullPath(info.Path), Path.GetFullPath(Path.Combine(game, GameResources.Executable)), StringComparison.OrdinalIgnoreCase)) pid = 0;
-                    else start = info.StartedUtc.ToLocalTime();
+                    else { startUtc = info.StartedUtc; start = startUtc.ToLocalTime(); }
                 }
             }
             catch (Win32Exception ex) { result.HeroPermissionDenied = ex.NativeErrorCode == 5; pid = 0; }
             catch (ArgumentException) { pid = 0; }
             catch (InvalidOperationException) { pid = 0; }
         }
+        // One percentage for the whole run. It used to be per file, so the bar, the home page's fog and the stop
+        // button's ring went back to 0 for every one of the 20 to 30 files. Before the hero list is known (about 2 s
+        // in) ten heroes are assumed to be about 1 GB; the value never goes down, and stays below 100 until the end.
+        long planned = 0;
+        var counted = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        Action<string> plan = delegate(string path) { if (counted.Add(path)) planned += SizeOf(path); };
+        foreach (string path in baseFiles) plan(path);
+        int shown = 0;
+        Func<int> percent = delegate
+        {
+            long expected = planned + (pid != 0 && champions.Count == 0 ? HeroGuess : 0);
+            int value = expected <= 0 ? 99 : (int)Math.Min(99, result.Bytes * 100 / expected);
+            if (value > shown) shown = value;
+            return shown;
+        };
+        Action<string> queue = delegate(string path) { pending.Enqueue(path); plan(path); };
         Action poll = delegate
         {
             if (pid == 0 || rosterClock.ElapsedMilliseconds - lastCheck < 200) return;
@@ -145,8 +246,9 @@ internal static class MatchResources
                 if (!champions.Add(name)) continue;
                 lastNewHero = rosterClock.ElapsedMilliseconds;
                 string folder = Path.Combine(game, @"DATA\FINAL\Champions");
-                pending.Enqueue(Path.Combine(folder, name + ".wad.client"));
-                AddLocalized(pending.Enqueue, folder, name, locale);
+                string pack = ChampionPack(folder, name);
+                queue(Path.Combine(folder, pack + ".wad.client"));
+                AddLocalized(queue, folder, pack, locale);
             }
             result.Heroes = champions.Count;
         };
@@ -166,8 +268,7 @@ internal static class MatchResources
                         result.Bytes += done - submitted;
                         submitted = done;
                         if (!hero) { poll(); drain(); }
-                        progress((hero ? "英雄资源 · " : "地图及共用 · ") + name,
-                            total == 0 ? 100 : (int)(done * 100 / total));
+                        progress((hero ? "英雄资源 · " : "地图及共用 · ") + name, percent());
                     });
                     result.Files++;
                     return;
@@ -201,24 +302,60 @@ internal static class MatchResources
                 cancel.ThrowIfCancellationRequested();
                 poll(); drain();
                 if (champions.Count > 0 && rosterClock.ElapsedMilliseconds - lastNewHero >= 3000) break;
-                try { var current = ProcessInspector.Read(pid); if (!current.Running || current.StartedUtc != start.ToUniversalTime()) break; }
+                try { var current = ProcessInspector.Read(pid); if (!current.Running || current.StartedUtc != startUtc) break; }
                 catch (ArgumentException) { break; }
                 catch (InvalidOperationException) { break; }
                 catch (Win32Exception) { break; }
-                progress("等待本局英雄名单…", 100);
+                progress("等待本局英雄名单…", percent());
                 cancel.WaitHandle.WaitOne(200);
             }
         }
         return result;
     }
 
+    private const long HeroGuess = 1L << 30;
+
+    private static long SizeOf(string path)
+    {
+        try { var file = new FileInfo(path); return file.Exists ? file.Length : 0; }
+        catch (IOException) { return 0; }
+        catch (UnauthorizedAccessException) { return 0; }
+        catch (ArgumentException) { return 0; }
+    }
+
+    // Some modes rename champions ("Jade_Irelia" in the custom classic Rift on map 453) without shipping a pack of
+    // that name; Ruby_ and Strawberry_ packs exist only as ja_JP / ko_KR voice files. Use the champion's own pack then,
+    // instead of counting it as missing.
+    internal static string ChampionPack(string folder, string name)
+    {
+        if (File.Exists(Path.Combine(folder, name + ".wad.client"))) return name;
+        int cut = name.LastIndexOf('_');
+        string plain = cut > 0 && cut < name.Length - 1 ? name.Substring(cut + 1) : null;
+        return plain != null && File.Exists(Path.Combine(folder, plain + ".wad.client")) ? plain : name;
+    }
+
+    // Log folders are named after the moment the game started logging, and the folder keeps every match ever played:
+    // with 3,196 of them, listing all took 3–5 ms, and this runs several times a second while a game loads (preload,
+    // thread binding). Ask Windows only for the hours from the process start until now (0.02 ms), and remember the answer.
+    private static readonly Dictionary<string, string> FoundLogs = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
     internal static string FindLog(string game, DateTime processStart)
     {
-        string folder = Path.Combine(game, @"Logs\GameLogs");
+        string folder = GameResources.Find(game, @"Logs\GameLogs");
         if (!Directory.Exists(folder)) return null;
+        string key = folder + "|" + processStart.Ticks.ToString(CultureInfo.InvariantCulture), kept;
+        lock (FoundLogs) if (FoundLogs.TryGetValue(key, out kept) && File.Exists(kept)) return kept;
+        DateTime from = processStart.AddSeconds(-2), to = DateTime.Now.AddSeconds(2);
+        var candidates = new List<string>();
+        if (to >= from && (to - from).TotalHours < 6)
+        {
+            for (var hour = new DateTime(from.Year, from.Month, from.Day, from.Hour, 0, 0); hour <= to; hour = hour.AddHours(1))
+                candidates.AddRange(Directory.GetDirectories(folder, hour.ToString("yyyy-MM-dd'T'HH", CultureInfo.InvariantCulture) + "*"));
+        }
+        else candidates.AddRange(Directory.GetDirectories(folder));
         string chosen = null;
         DateTime chosenTime = DateTime.MaxValue;
-        foreach (string dir in Directory.GetDirectories(folder))
+        foreach (string dir in candidates)
         {
             DateTime stamp;
             if (!DateTime.TryParseExact(Path.GetFileName(dir), "yyyy-MM-dd'T'HH-mm-ss", CultureInfo.InvariantCulture, DateTimeStyles.None, out stamp)) continue;
@@ -227,6 +364,7 @@ internal static class MatchResources
             if (files.Length != 1) continue;
             chosen = files[0]; chosenTime = stamp;
         }
+        if (chosen != null) lock (FoundLogs) { if (FoundLogs.Count > 32) FoundLogs.Clear(); FoundLogs[key] = chosen; }
         return chosen;
     }
 
