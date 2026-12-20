@@ -1,0 +1,21 @@
+{
+  "tag_name": "v1.1.3",
+  "draft": false,
+  "prerelease": false,
+  "body": "这一版集中修了资源预读：以前预读进来的数据大多没等到游戏用就被清掉了，地图也常常读错。\n\n### 改进\n\n- **预读的数据会留到游戏用上**：以前 Windows 会把预读进来的资源最先清出内存，游戏用到时还得重新从硬盘读。实测 3 GB 预读，以前读完最多剩一半、再有别的读取就全没了；现在全部保留。读取仍然让游戏优先，不影响加载。\n- **自动认出本局地图**：自动预读按客户端记录的本局地图读取，峡谷、大乱斗、训练模式都能认出来，不用再来回切换。手动预读和看回放时仍按你的选择。\n- **外服客户端**：Riot 客户端把日志和设置放在游戏文件夹的上一级，以前找不到，所以英雄预读、对局记录、帧数报告和画质读取在外服上都不起作用；现在国服和外服都能用。\n- **预读进度**：改为整次预读一个百分比，主页地图上的迷雾不会再一会儿散开一会儿盖回去。\n\n### 修复\n\n- 加载时查找本局日志快了几十倍（对局记录多的电脑以前每次要几毫秒）。\n- 部分模式的英雄被误报「资源缺失」，也没有预读。\n- 外服有夏令时的地区，在时钟回拨的那一小时里，等待英雄名单可能提前结束。\n\n### 已知情况\n\n- 这些改动已用本机记录和模拟的外服目录测过，还没在外服真机上跑过，欢迎反馈。\n- 1.1.0 只在打开窗口后检查更新，而且只走 GitHub；实在连不上，可以下载[镜像 zip](https://testingcf.jsdelivr.net/gh/BlackWarderZZ/LoL-Optimizer@mirror/LoL-Optimize.zip) 解压覆盖。1.1.1 及以后会自动换备用线路。\n\n首次使用请下载 `LoL-Optimize-Setup-1.1.3.exe`；已安装的用户可在「设置」里检查更新，或点右上角的「新版本」。\n",
+  "html_url": "https://github.com/BlackWarderZZ/LoL-Optimizer/releases/tag/v1.1.3",
+  "assets": [
+    {
+      "name": "LoL-Optimize-1.1.3.zip",
+      "size": 817681,
+      "digest": "sha256:abffcc16a4ec8a0aa51b7ef089fa0489ccf60d4f53420899a4b882b47863e8d1",
+      "browser_download_url": "https://github.com/BlackWarderZZ/LoL-Optimizer/releases/download/v1.1.3/LoL-Optimize-1.1.3.zip"
+    },
+    {
+      "name": "LoL-Optimize-1.1.3.zip.sha256",
+      "size": 89,
+      "digest": "sha256:053eabf6242d57d7313e51a576d54ce85bed934ad5747b460c5e15cfaf94f54f",
+      "browser_download_url": "https://github.com/BlackWarderZZ/LoL-Optimizer/releases/download/v1.1.3/LoL-Optimize-1.1.3.zip.sha256"
+    }
+  ]
+}
