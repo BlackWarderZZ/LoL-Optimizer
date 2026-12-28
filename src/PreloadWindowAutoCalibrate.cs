@@ -11,9 +11,9 @@ using System.Windows.Forms;
 [assembly: AssemblyTitle("LoL Optimizer")]
 [assembly: AssemblyProduct("LoL Optimizer")]
 [assembly: AssemblyCopyright("GPL-3.0")]
-[assembly: AssemblyFileVersion("1.1.4.0")]
+[assembly: AssemblyFileVersion("1.1.5.0")]
 [assembly: AssemblyDescription("英雄联盟资源预读与出帧线程优化")]
-[assembly: AssemblyVersion("1.1.4.0")]
+[assembly: AssemblyVersion("1.1.5.0")]
 
 internal static class PreloadProgram
 {
@@ -217,6 +217,7 @@ internal sealed partial class PreloadWindow : Form
         {
             if (!bindThread.Checked)
             {
+                if (recorder != null) recorder.Presenter.Mark(0, SelectedCoreIndex());
                 GameThreadAffinity.Cancel();
                 waitingPendingRestore = GameThreadAffinity.HasPendingRestores();
             }

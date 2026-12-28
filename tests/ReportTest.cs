@@ -80,7 +80,16 @@ internal static class ReportTest
             var marks = new Dictionary<int, double> { { 57000, 60 }, { 207000, 40 }, { 207500, 50 }, { 120000, 500 } };
             var pending = new List<int>(marks.Keys.OrderBy(k => k));
             Func<double, double> course = t => { if (pending.Count != 0 && t * 1000 >= pending[0]) { double v = marks[pending[0]]; pending.RemoveAt(0); return v; } return t < 457 ? 5 : 10; };
-            object r = Build(folder, Frames(day.AddSeconds(5), 615, course));
+            object recorded = Frames(day.AddSeconds(5), 615, course);
+            int[] steps = (int[])recorded.GetType().GetField("Step", B).GetValue(recorded);
+            int longest = Array.IndexOf(steps, 500000);
+            byte[] cpus = Enumerable.Repeat((byte)12, steps.Length + 1).ToArray();
+            cpus[longest + 1] = 128 + 14;
+            recorded.GetType().GetField("Cpu", B).SetValue(recorded, cpus);
+            recorded.GetType().GetField("BindingEvents", B).SetValue(recorded, new List<Tuple<DateTime, int, int>> {
+                Tuple.Create(day.AddSeconds(212.5).ToUniversalTime(), 2, 12)
+            });
+            object r = Build(folder, recorded);
             Check("every frame recorded", "frames", Get(r, "source"));
             Near("length of play", 600, Get(r, "length"), .01);
             Check("a point per second", 600, List(r, "fps").Count);
@@ -95,6 +104,13 @@ internal static class ReportTest
             Near("0.1% low", 1000 * 98 / (95 * 10 + 150.0), Get(r, "low01"), 3);
             Check("hitches: two within a second count once, none from another window", 2, Get(r, "hitches"));
             Near("a hitch keeps its longest frame", 50, ((List<double[]>)Get(r, "hitch"))[1][1], .01);
+            Near("merged hitch points to the longest frame", 200.5, ((List<double[]>)Get(r, "hitch"))[1][0], .02);
+            var longFrame = ((List<double[]>)Get(r, "hitch"))[1];
+            Check("longest frame carries wait, both CPUs and thread switch", true,
+                longFrame.Skip(2).SequenceEqual(new double[] { 1, 12, 14, 1 }));
+            Check("one changed presenter", 1, Get(r, "presenterChanges"));
+            Check("CPU 14 used once", 1, ((int[])Get(r, "presentCpu"))[14]);
+            Near("conflict time shares the chart origin", 200.5, ((List<double[]>)Get(r, "bindingEvents"))[0][0], .001);
             Near("time of a hitch", 50, ((List<double[]>)Get(r, "hitch"))[0][0], .05);
             Near("wait inside Present", 1, Get(r, "wait"), .001);
             Near("time of the graphics card", 1.5, Get(r, "gpu"), .001);
@@ -118,6 +134,7 @@ internal static class ReportTest
             Check("log: phases and their slowest ten seconds", "200 200 100", String.Join(" ", new[] { ((List<double?[]>)Get(plain, "parts"))[0][0], ((List<double?[]>)Get(plain, "parts"))[0][1], ((List<double?[]>)Get(plain, "parts"))[2][1] }.Select(v => Math.Round(v.Value))));
             Near("log: delay", 14, Get(plain, "delay"), .01);
             Check("log: no hitches", null, Get(plain, "hitches"));
+            Check("log: no invented CPU samples", null, Get(plain, "presentCpu"));
             Check("log: points in another window are left out", true, List(plain, "fps")[10] == null && List(plain, "fps")[11] == null);
             Check("a recording of the last minutes only: the game's log", "log", Get(Build(folder, Frames(day.AddSeconds(450), 160, t => 5)), "source"));
             Check("a recording of a few seconds: the game's log", "log", Get(Build(folder, Frames(day.AddSeconds(12), 20, t => 5)), "source"));

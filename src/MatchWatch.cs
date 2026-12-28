@@ -111,6 +111,7 @@ internal sealed partial class PreloadWindow
         if (ended != null)
         {
             with["presentChecks"] = ended.Presenter.Confirmations;
+            with["fullScans"] = ended.Presenter.FullScans;
             with["maskConflicts"] = ended.Presenter.Conflicts;
             with["lastConfirmedCpu"] = ended.Presenter.LastConfirmedCpu;
             using (ended) frames = ended.Stop();

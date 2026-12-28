@@ -11,6 +11,10 @@ internal sealed class FrameLog
     // Step[i] is the time from the start of frame i to the start of the next one, Wait[i] the part of it spent inside Present.
     // The wait is where a frame limiter or a busy graphics card holds the game back.
     internal int[] Step, Wait;
+    // One byte per Present. Low 7 bits are CPU (127 unknown), bit 7 means
+    // a different thread than the previous Present on this swap chain.
+    internal byte[] Cpu;
+    internal List<Tuple<DateTime, int, int>> BindingEvents;
 }
 
 // Evidence for an already identified thread only. Never choose a new binding from
@@ -22,12 +26,30 @@ internal sealed class RecentPresenter
     private int tid, next, count;
     private long last;
     // Written by the window timer only. Read once after the recorder is detached.
-    internal int Confirmations, Conflicts, LastConfirmedCpu = -1;
+    internal int Confirmations, Conflicts, FullScans, LastConfirmedCpu = -1;
+    internal readonly List<Tuple<DateTime, int, int>> Events = new List<Tuple<DateTime, int, int>>();
+    private bool conflict;
 
-    internal void Checked(int cpu, bool matches)
+    // UI thread only. Bound memory even when another tool keeps changing the mask.
+    internal void Mark(int kind, int cpu)
     {
-        if (matches) { Confirmations++; LastConfirmedCpu = cpu; }
-        else Conflicts++;
+        if (Events.Count < 256) Events.Add(Tuple.Create(DateTime.UtcNow, kind, cpu));
+        conflict = kind == 2;
+    }
+
+    internal void Checked(int cpu, bool matches, bool presenterConfirmed = true)
+    {
+        if (!matches)
+        {
+            if (!conflict) Mark(2, cpu);
+            Conflicts++;
+            return;
+        }
+        if (conflict) Mark(3, cpu);
+        // The recorder can start after the first binding tick. Record the
+        // first readback separately, without inventing a commit timestamp.
+        if (Events.Count == 0) Mark(4, cpu);
+        if (presenterConfirmed) { Confirmations++; LastConfirmedCpu = cpu; }
     }
 
     internal RecentPresenter(int pid) { this.pid = pid; }
@@ -70,10 +92,15 @@ internal sealed class FrameRecorder : IDisposable
     private sealed class Chain
     {
         internal long First, Last;
+        internal uint LastTid;
+        internal readonly List<byte> Cpu = new List<byte>();
         internal readonly List<int> Step = new List<int>(), Wait = new List<int>();
     }
 
     private readonly int pid;
+    [DllImport("kernel32.dll")]
+    private static extern ushort GetActiveProcessorGroupCount();
+    private readonly bool singleGroup = GetActiveProcessorGroupCount() == 1;
     internal readonly RecentPresenter Presenter;
     private readonly string name;
     private readonly Dictionary<ulong, Chain> chains = new Dictionary<ulong, Chain>();
@@ -124,7 +151,9 @@ internal sealed class FrameRecorder : IDisposable
         try
         {
             Marshal.WriteInt32(properties, 0x28, 1); // the precise clock
-            Marshal.WriteInt32(properties, 0x44, 5); // hand over every 5 seconds: nothing is shown live, and fewer wake-ups are better
+            // ProcessTrace may buffer more than one interval before delivery.
+            // A 5 s flush often exhausted the presenter's 6 s freshness limit.
+            Marshal.WriteInt32(properties, 0x44, 1);
             uint status = DxgiEtwCalibrator.StartTraceW(out session, name, properties);
             if (status == AlreadyExists)
             {
@@ -133,7 +162,7 @@ internal sealed class FrameRecorder : IDisposable
                 Marshal.FreeHGlobal(properties);
                 properties = DxgiEtwCalibrator.AllocTracePropertiesBuffer(out size);
                 Marshal.WriteInt32(properties, 0x28, 1);
-                Marshal.WriteInt32(properties, 0x44, 5);
+                Marshal.WriteInt32(properties, 0x44, 1);
                 status = DxgiEtwCalibrator.StartTraceW(out session, name, properties);
             }
             if (status != DxgiEtwCalibrator.ErrorSuccess) { session = 0; return status; }
@@ -205,7 +234,14 @@ internal sealed class FrameRecorder : IDisposable
         if (!chains.TryGetValue(key, out chain)) chains[key] = chain = new Chain { First = now };
         else chain.Step.Add(Clip(now - chain.Last));
         chain.Last = now;
-        chain.Wait.Add(0);
+        // EVENT_RECORD.BufferContext starts at offset 0x50 on x64. Group-local
+        // processor numbers are ambiguous across groups, so omit them there.
+        int processor = singleGroup ? *((byte*)record + 0x50) : 127;
+        if (processor >= 64) processor = 127;
+        if (chain.LastTid != 0 && chain.LastTid != header->ThreadId) processor |= 128;
+        chain.Cpu.Add((byte)processor);
+        chain.LastTid = header->ThreadId;
+        chain.Wait.Add(-1);
         inside[header->ThreadId] = chain;
     }
 
@@ -225,7 +261,8 @@ internal sealed class FrameRecorder : IDisposable
         if (!End()) return null;
         var chain = chains.Values.OrderByDescending(c => c.Step.Count).FirstOrDefault();
         if (chain == null || chain.Step.Count == 0) return null;
-        return new FrameLog { Start = DateTime.FromFileTimeUtc(chain.First).ToLocalTime(), Step = chain.Step.ToArray(), Wait = chain.Wait.Take(chain.Step.Count).ToArray() };
+        return new FrameLog { Start = DateTime.FromFileTimeUtc(chain.First).ToLocalTime(), Step = chain.Step.ToArray(),
+            Wait = chain.Wait.Take(chain.Step.Count).ToArray(), Cpu = chain.Cpu.ToArray(), BindingEvents = Presenter.Events };
     }
 
     // True when the reader has finished, so its lists may be read.

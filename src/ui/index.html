@@ -1864,6 +1864,10 @@ for (const [zh, en, ja] of [
   ["驱动上限 ", "driver limit ", "ドライバー上限 "],
   ["最慢一帧 ", "longest frame ", "最長フレーム "],
   ["卡顿 ", "hitch ", "カクつき "],
+  ["提交画面最多的核心 ", "Most frequent presenting CPU ", "画面を最も多く送信した CPU "],
+  ["检测到绑核冲突", "Affinity conflict detected", "CPU 固定の競合を検出"],
+  ["提交线程变化", "Presenting thread changed", "描画スレッド変更"],
+  ["提交时长 ", "Present duration ", "Present 時間 "],
   ["切到了别的窗口", "Another window was in front", "別のウィンドウを表示中"],
   ["回放", "Replay", "リプレイ"],
   [" 分钟", " min", " 分"],
@@ -2139,6 +2143,10 @@ const textSources = new WeakMap();
 const attrSources = new WeakMap();
 // Newest first. Add an entry for every release: release.ps1 stops when the current version is missing.
 const CHANGES = [
+  { v: "1.1.5", items: [
+    ["逐帧记录更快送达，减少稳定绑核后的重复扫描。保留原来的目标核心和开关。", "Faster frame event delivery reduces repeated thread scans. Your CPU and switches are preserved.", "フレーム記録の遅れを減らし、固定が安定した後の再スキャンを削減しました。選択した CPU と設定は引き継がれます。"],
+    ["修正连续卡顿的峰值时间。悬停查看卡顿前后的提交核心和提交耗时，复盘中会提示绑核冲突。", "Fixed peak timing for clustered hitches. Hover to see presenting CPUs and Present duration. Match reports flag affinity conflicts.", "連続するカクつきのピーク時刻を修正しました。グラフにカーソルを合わせると前後の CPU と処理時間を確認できます。固定の競合も表示します。"]
+  ] },
   { v: "1.1.4", items: [
     ["出帧线程现在会核对 Windows 的实际绑定。其他工具改动绑核时，软件会提示冲突。", "Thread binding is checked against Windows. The app warns you if another tool changes it.", "Windows の実際のスレッド固定状態を確認し、他のツールが変更した場合にお知らせします。"],
     ["开启逐帧记录时，绑定稳定后会减少重复扫描。发现出帧线程变化时，另行采样确认后再切换。", "Frame recording reduces repeat scans while the binding is stable. A separate trace confirms a thread change before switching.", "フレーム記録中は固定が安定すると再スキャンを減らします。描画スレッドの変更は別の計測で確認してから切り替えます。"],
@@ -3441,6 +3449,11 @@ function reportDetail(r, x) {
   const worst = [...(r.hitch || [])].sort((a, b) => b[1] - a[1]).slice(0, 8).sort((a, b) => a[0] - b[0]);
   const hits = !full ? "" : `<div class="rep-hits">${r.hitches ? `<span>${esc(`卡顿次数 ${r.hitches}`)}</span>` + worst.map(h => `<button data-at="${h[0]}">${clock(h[0])} · ${Math.round(h[1])} ms</button>`).join("") : "<span>这局没有明显卡顿</span>"}</div>`;
   const facts = [], gap = x.usual && Math.round(r.avg - x.usual);
+  if (full && r.presentCpu && r.presentCpu.length) {
+    const total = r.presentCpu.reduce((a, v) => a + v, 0), top = Math.max(...r.presentCpu);
+    if (total > 0) facts.push(["i-cpu", `提交画面最多的核心 ${r.presentCpu.indexOf(top)} · ${(100 * top / total).toFixed(2)}%`]);
+  }
+  if (on.maskConflicts > 0) facts.push(["i-warn", "检测到绑核冲突"]);
   if (x.usual) facts.push(["i-chart", Math.abs(gap) < x.usual * .04 ? `和同地图平时差不多（${Math.round(x.usual)} FPS）` : `比同地图平时${gap > 0 ? "高" : "低"} ${Math.abs(gap)} FPS`]);
   if (r.late != null) facts.push(["i-clock", r.late >= 8 ? `后期比开局低 ${r.late}%` : "前后期帧率稳定"]);
   if (r.avg > (on.cap > 20 ? on.cap : r.highest) * .96) facts.push(["i-gauge", "基本顶着帧率上限"]);
@@ -3448,7 +3461,7 @@ function reportDetail(r, x) {
   if (r.clock && r.clock.length > 11) { const n = Math.floor(r.clock.length / 4), first = mean(r.clock.slice(0, n).map(c => c[1])), last = mean(r.clock.slice(-n).map(c => c[1])); if (last < first * .92) facts.push(["i-warn", `处理器后期降频 ${first.toFixed(1)} → ${last.toFixed(1)} GHz`]); }
   const load = r.load || [], all = load.reduce((a, b) => a + b[1], 0);
   if (all >= .1) facts.push(["i-layers", `后台占 ${all.toFixed(1)} 个核心：${list(load.slice(0, 3).filter(l => l[1] >= .03).map(l => `${l[0]} ${l[1].toFixed(2)}`))}`]);
-  const used = [on.preload && "自动预读", on.bound ? `已绑核 CPU ${on.core}` : on.bind && "绑核未成功", on.bound && on.boost && "提升优先级", on.latency === 2 && "超高低延迟", on.cap > 20 && `驱动上限 ${on.cap}`, r.filter && `NVIDIA 滤镜 ${r.filter}`].filter(Boolean);
+  const used = [on.preload && "自动预读", on.bound ? `已绑核 CPU ${on.lastConfirmedCpu >= 0 ? on.lastConfirmedCpu : on.core}` : on.bind && "绑核未成功", on.bound && on.boost && "提升优先级", on.latency === 2 && "超高低延迟", on.cap > 20 && `驱动上限 ${on.cap}`, r.filter && `NVIDIA 滤镜 ${r.filter}`].filter(Boolean);
   if (on.quality) used.push(`画质：环境${QUALITY[on.quality[0]]}`, `特效${QUALITY[on.quality[1]]}`, `角色${QUALITY[on.quality[2]]}`, on.quality[3] ? `阴影${QUALITY[on.quality[3]]}` : "阴影关");
   return grid + hits + `<div class="rep-facts">${facts.map(([i, f]) => `<span>${icon(i)}${esc(f)}</span>`).join("")}<span class="with">${esc(!full ? "这局没有逐帧记录，曲线来自游戏日志，每 10 秒一个平均值。" : used.length ? "这局开着：" + list(used) : "这局没有开启预读和绑核。")}${helpMark(full ? "reportFrames" : "reportLog")}</span></div>`;
 }
@@ -3494,7 +3507,13 @@ function probe(id, t, pick) {
   const near = (r.hitch || []).filter(h => pick ? h[0] === t : Math.abs(c.X(h[0]) - px) < 5).sort((a, b) => b[1] - a[1])[0], delay = c.delays.find(d => Math.abs(d.t - t) <= 5 && d.v != null);
   if (!p.f && !gone) { unprobe(); return; }
   const html = `<b>${clock(near ? near[0] : Math.max(0, p.f ? p.t : t))}</b> · ` + (p.f ? `<b>${Math.round(p.f)}</b> FPS` + (near ? ` · 卡顿 ${near[1].toFixed(0)} ms` : p.ms ? ` · 最慢一帧 ${p.ms.toFixed(1)} ms` : "") : "切到了别的窗口") + (delay ? ` · 延迟 ${Math.round(delay.v)} ms` : "");
-  if (tip.dataset.k !== html) { tip.dataset.k = html; tip.innerHTML = html; }
+  const detail = near && near.length >= 6 ? [
+    near[3] >= 0 && near[4] >= 0 && `CPU ${+near[3]} → ${+near[4]}`,
+    near[5] && "提交线程变化",
+    near[2] >= 0 && `提交时长 ${(+near[2]).toFixed(2)} ms`
+  ].filter(Boolean).join(" · ") : "";
+  const content = html + (detail ? "<br>" + esc(detail) : "");
+  if (tip.dataset.k !== content) { tip.dataset.k = content; tip.innerHTML = content; }
   if (tip.hidden) { unprobe(); tip.hidden = false; }
   const wide = box.getBoundingClientRect().width, at = (p.f ? c.X(p.t) : px) * wide / c.W;
   tip.style.left = Math.max(0, Math.min(wide - tip.offsetWidth, at - tip.offsetWidth / 2)) + "px";

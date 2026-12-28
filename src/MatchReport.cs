@@ -27,6 +27,10 @@ internal sealed class MatchReport
     // Frames that stood out: seconds into the match and length in milliseconds.
     public int? hitches;
     public List<double[]> hitch;
+    public int[] presentCpu;
+    public int presenterChanges;
+    // Seconds from the chart origin, action (0 off, 1 bind, 2 conflict, 3 clear, 4 already bound), requested CPU.
+    public List<double[]> bindingEvents;
     // One value per point: frames per second, the longest frame in ms. Null while another window was in front.
     public List<double?> fps, peak;
     public List<double[]> away;
@@ -69,6 +73,13 @@ internal static class MatchReports
         foreach (var a in match.Away)
             if (a[1] > from && a[0] < from + r.length) r.away.Add(new[] { Math.Max(0, a[0] - from), Math.Min(r.length, a[1] - from) });
         bool made = frames != null && match.LogStart != null && FromFrames(r, frames, (frames.Start - match.LogStart.Value).TotalSeconds - from);
+        if (made && frames.BindingEvents != null)
+        {
+            DateTime zero = match.LogStart.Value.AddSeconds(from);
+            r.bindingEvents = frames.BindingEvents.Select(e => new[] {
+                Math.Round((e.Item1.ToLocalTime() - zero).TotalSeconds, 3), (double)e.Item2, e.Item3
+            }).ToList();
+        }
         var stats = Stats(match.Folder);
         if (!made && !FromLog(r, stats)) return null;
         Network(r, stats);
@@ -91,6 +102,9 @@ internal static class MatchReports
         var peak = new double[seconds];
         var kept = new List<float>(log.Step.Length);
         var slow = new List<double[]>();
+        var cpuCounts = new int[64];
+        bool hasCpu = log.Cpu != null && log.Cpu.Length == log.Step.Length + 1;
+        int switches = 0;
         double waited = 0, total = 0;
         var parts = new[] { new List<float>(), new List<float>(), new List<float>() };
         var share = new double[Steps.Length + 1];
@@ -107,8 +121,17 @@ internal static class MatchReports
                 kept.Add((float)(step * 1000));
                 parts[Math.Min(2, (int)(at * 3 / r.length))].Add((float)(step * 1000));
                 total += step;
-                waited += log.Wait[i] / 1e7;
-                if (step * 1000 > HitchMs) slow.Add(new[] { Math.Round(at, 2), Math.Round(step * 1000, 1) });
+                int wait = log.Wait[i];
+                if (wait >= 0 && wait <= log.Step[i]) waited += wait / 1e7;
+                int before = hasCpu ? log.Cpu[i] & 127 : 127;
+                int after = hasCpu ? log.Cpu[i + 1] & 127 : 127;
+                bool changed = hasCpu && (log.Cpu[i + 1] & 128) != 0;
+                if (before < 64) cpuCounts[before]++;
+                if (changed) switches++;
+                if (step * 1000 > HitchMs)
+                    slow.Add(new[] { Math.Round(at, 3), Math.Round(step * 1000, 1),
+                        wait < 0 || wait > log.Step[i] ? -1 : Math.Round(wait / 1e4, 2),
+                        before < 64 ? before : -1, after < 64 ? after : -1, changed ? 1 : 0 });
                 // Seconds inside one long frame show that frame.
                 for (int k = s + 1; k < (int)end && k < seconds; k++) { count[k]++; time[k] += step; peak[k] = step; }
             }
@@ -118,6 +141,8 @@ internal static class MatchReports
         if (total < Math.Max(60, (r.length - r.away.Sum(a => Math.Min(a[1], r.length) - a[0])) / 2)) return false;
         kept.Sort();
         r.source = "frames";
+        r.presentCpu = cpuCounts.Sum() > 0 ? cpuCounts : null;
+        r.presenterChanges = switches;
         r.every = 1;
         r.fps = new List<double?>();
         r.peak = new List<double?>();
@@ -143,11 +168,16 @@ internal static class MatchReports
         Range(r);
         // At a low frame rate 16.7 ms is nothing unusual, so a hitch also has to be well above the usual frame.
         r.hitch = new List<double[]>();
+        double groupStart = -1;
         foreach (var s in slow.Where(s => s[1] > r.frame * 2.5))
         {
             // Several long frames within a second are felt as one.
-            if (r.hitch.Count != 0 && s[0] - r.hitch.Last()[0] < 1) { if (s[1] > r.hitch.Last()[1]) r.hitch.Last()[1] = s[1]; }
-            else r.hitch.Add(s);
+            if (s[0] - groupStart >= 1)
+            {
+                groupStart = s[0];
+                r.hitch.Add(s);
+            }
+            else if (s[1] > r.hitch.Last()[1]) r.hitch[r.hitch.Count - 1] = s;
         }
         r.hitches = r.hitch.Count;
         r.hitch = r.hitch.OrderByDescending(s => s[1]).Take(200).OrderBy(s => s[0]).ToList();

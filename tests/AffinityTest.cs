@@ -11,6 +11,7 @@ internal static class AffinityTest
 {
     [DllImport("kernel32.dll")] static extern IntPtr GetCurrentThread();
     [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
+    [DllImport("kernel32.dll")] static extern uint GetCurrentProcessorNumber();
     [DllImport("kernel32.dll")] static extern bool GetThreadTimes(IntPtr thread, out long created, out long exit, out long kernel, out long user);
     [DllImport("kernel32.dll")] static extern UIntPtr SetThreadAffinityMask(IntPtr thread, UIntPtr mask);
     [DllImport("ntdll.dll")] static extern int NtQueryInformationThread(IntPtr thread, int kind, out IntPtr value, int length, IntPtr returned);
@@ -72,8 +73,33 @@ internal static class AffinityTest
             }
         }
     }
+    static void TestTopology()
+    {
+        var hybrid = Enumerable.Range(0, 24).Select(i => new CpuCoreDescriptor {
+            EfficiencyClass = (byte)(i < 8 ? 1 : 0),
+            Group0Mask = i < 8 ? 3UL << (2 * i) : 1UL << (i + 8)
+        }).ToArray();
+        var intel = CpuTopology.Build(hybrid, null);
+        Check(intel.RecommendedCore == 14 && intel.PhysicalCoreCount == 24 &&
+            intel.Choices.Count(c => c.IsPerformanceCore && !c.IsSmtSibling) == 8, "8P SMT + 16E");
+        var plain = Enumerable.Range(0, 8).Select(i => new CpuCoreDescriptor { Group0Mask = 1UL << i }).ToArray();
+        Check(CpuTopology.Build(plain, null).Choices.All(c => !c.IsSmtSibling && !c.IsHybrid), "8 cores without SMT");
+        var smt = Enumerable.Range(0, 16).Select(i => new CpuCoreDescriptor { Group0Mask = (1UL << i) | (1UL << (i + 16)) }).ToArray();
+        var dual = CpuTopology.Build(smt, new[] {
+            new CpuCacheDescriptor { Level = 3, CacheSizeBytes = 96 << 20, Group0Mask = 0x00ff00ff },
+            new CpuCacheDescriptor { Level = 3, CacheSizeBytes = 32 << 20, Group0Mask = 0xff00ff00 }
+        });
+        Check(dual.RecommendedCore == 7 && dual.Choices.Count(c => c.HasLargeL3) == 16 &&
+            dual.Choices.Single(c => c.Index == 23).CoreIndex == dual.Choices[0].CoreIndex,
+            "dual CCD asymmetric L3 and nonadjacent SMT");
+        var sparse = CpuTopology.Build(new[] { new CpuCoreDescriptor { Group0Mask = 1UL << 63 },
+            new CpuCoreDescriptor { Group0Mask = 3 } }, null);
+        Check(sparse.ContainsCore(63) && !sparse.ContainsCore(2) && !sparse.ContainsCore(64), "sparse group 0 and upper boundary");
+    }
+
     static void Main()
     {
+        TestTopology();
         using (var self = Process.GetCurrentProcess())
         {
             var thread = GetCurrentThread();
@@ -98,6 +124,15 @@ internal static class AffinityTest
             Check(original != UIntPtr.Zero && SetThreadAffinityMask(thread, original) == target, "test affinity access");
             try
             {
+                foreach (int index in cpus)
+                {
+                    var result = GameThreadAffinity.Tick(dir, index, false);
+                    Check(result.StartsWith("已绑定出帧线程 ") && GetCurrentProcessorNumber() == index &&
+                        SetThreadAffinityMask(thread, new UIntPtr(1UL << index)).ToUInt64() == (1UL << index),
+                        "live test thread runs on CPU " + index);
+                }
+                GameThreadAffinity.Cancel();
+                Check(SetThreadAffinityMask(thread, original) == original, "restore after all logical cores");
                 var evidence = new RecentPresenter(self.Id);
                 int tid = (int)GetCurrentThreadId();
                 long now = DateTime.UtcNow.ToFileTimeUtc(), first;
@@ -123,6 +158,20 @@ internal static class AffinityTest
                 Check(GameThreadAffinity.ThreadStartScanAttempts > scans, "no recorder keeps full validation");
                 var external = new UIntPtr(1UL << other);
                 Check(SetThreadAffinityMask(thread, external) == target, "simulate external change");
+                var late = new RecentPresenter(self.Id);
+                status = GameThreadAffinity.TickWithFrames(dir, cpu, false, late);
+                GameThreadAffinity.TickWithFrames(dir, cpu, false, late);
+                Check(!status.StartsWith("已绑定") && late.FullScans == 2 && late.Conflicts == 2 &&
+                      late.Events.Count == 1 && late.Events[0].Item2 == 2, "stale evidence still records one conflict transition");
+                Check(SetThreadAffinityMask(thread, target) == external, "restore test target");
+                GameThreadAffinity.TickWithFrames(dir, cpu, false, late);
+                Check(late.Confirmations == 0 && late.Events.Count == 2 && late.Events[1].Item2 == 3,
+                    "mask recovery without claiming Present evidence");
+                var startedLate = new RecentPresenter(self.Id);
+                GameThreadAffinity.TickWithFrames(dir, cpu, false, startedLate);
+                Check(startedLate.Events.Count == 1 && startedLate.Events[0].Item2 == 4,
+                    "late recorder distinguishes existing binding from new binding");
+                Check(SetThreadAffinityMask(thread, external) == target, "repeat external change");
                 status = GameThreadAffinity.TickWithFrames(dir, cpu, false, evidence);
                 Check(!status.StartsWith("已绑定") && evidence.Conflicts == 1, "detect conflict with recorder");
                 status = GameThreadAffinity.Tick(dir, cpu, false);

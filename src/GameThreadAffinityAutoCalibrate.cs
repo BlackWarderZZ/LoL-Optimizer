@@ -139,7 +139,7 @@ internal static class GameThreadAffinity
     private static readonly object StoreOpLock = new object();
     private static readonly object ThreadMutationLock = new object();
     private static readonly object StateLock = new object();
-    private static readonly int Group0ProcessorLimit = Math.Min(CpuTopology.Detect().Group0ProcessorCount, 64);
+    private static readonly CpuTopologyInfo Group0Topology = CpuTopology.Detect();
 
     private static readonly Dictionary<string, BoundThreadRecord> sessionThreads =
         new Dictionary<string, BoundThreadRecord>(StringComparer.Ordinal);
@@ -236,14 +236,14 @@ internal static class GameThreadAffinity
         finally { CloseHandle(thread); }
     }
 
-    private static string BindingProblem(int pid, int tid, long expectedCreation, int cpu, RecentPresenter confirmed = null)
+    private static string BindingProblem(int pid, int tid, long expectedCreation, int cpu, RecentPresenter frames, bool presenterConfirmed)
     {
         long creation;
         GroupAffinity affinity;
         if (!ReadBinding(pid, tid, out creation, out affinity) || creation != expectedCreation)
             return "无法确认出帧线程当前绑定，等待重新检查。";
         string problem = MaskProblem(affinity, cpu);
-        if (confirmed != null) confirmed.Checked(cpu, problem == null);
+        if (frames != null) frames.Checked(cpu, problem == null, presenterConfirmed);
         return problem;
     }
 
@@ -502,7 +502,7 @@ internal static class GameThreadAffinity
 
     internal static string TickWithFrames(string gameDirectory, int cpu, bool boostPriority, RecentPresenter frames)
     {
-        if (cpu < 0 || cpu >= 64 || cpu >= Group0ProcessorLimit)
+        if (cpu < 0 || cpu >= 64 || !Group0Topology.ContainsCore(cpu))
             return "线程绑定未执行：所选 CPU 不存在。";
 
         string expected = Path.GetFullPath(Path.Combine(gameDirectory, GameResources.Executable));
@@ -808,6 +808,7 @@ internal static class GameThreadAffinity
 #endif
                                     bool committed = CommitBoundThread(processKey, currentGeneration, currentTargetEpoch, game.Id, startUtc.Ticks, currentDirectTid, currentDirectCreationTime,
                                         cpu, boostPriority, bindKey, prevMask, origPrio, appliedPrioOut, prioModifiedThisCall, prioResetDone, prioFailedNow);
+                                    if (committed && frames != null) frames.Mark(1, cpu);
                                     FlushPendingRestoresUnlocked(true);
                                     if (!committed) staleTarget = true;
                                 }
@@ -872,7 +873,7 @@ internal static class GameThreadAffinity
                         if (!confirmed)
                             MaybeScheduleDirectEtwReverify(processKey, currentGeneration, game.Id, startUtc, currentDirectTid, currentDirectCreationTime,
                                 currentDirectVerifyInFlight, workerBusy, currentDirectLastVerifyUtc);
-                        string problem = BindingProblem(game.Id, currentDirectTid, currentDirectCreationTime, cpu, confirmed ? frames : null);
+                        string problem = BindingProblem(game.Id, currentDirectTid, currentDirectCreationTime, cpu, frames, confirmed);
                         if (problem != null) return problem;
                         if (presenter > 0 && presenter != currentDirectTid)
                             return "出帧线程可能已变化，等待重新确认。";
@@ -947,6 +948,7 @@ internal static class GameThreadAffinity
                         int unknownAlive = 0;
                         try
                         {
+                            if (frames != null) frames.FullScans++;
                             foreach (ProcessThread item in game.Threads)
                             {
                                 using (item)
@@ -1146,6 +1148,7 @@ internal static class GameThreadAffinity
 #endif
                                             bool committed = CommitBoundThread(processKey, currentGeneration, currentTargetEpoch, game.Id, startUtc.Ticks, tid, tidCreation,
                                                 cpu, boostPriority, bindKey, prevMask, origPrio, appliedPrioOut, prioModifiedThisCall, prioResetDone, prioFailedNow);
+                                            if (committed && frames != null) frames.Mark(1, cpu);
                                             FlushPendingRestoresUnlocked(true);
                                             if (!committed) staleTarget = true;
                                         }
@@ -1180,7 +1183,7 @@ internal static class GameThreadAffinity
                                 StartSilentEtwUpgrade(processKey, currentGeneration, game.Id, startUtc, gameDirectory, version, sha256, record.Clone());
                             }
 
-                            string bindingError = BindingProblem(game.Id, tid, tidCreation, cpu);
+                            string bindingError = BindingProblem(game.Id, tid, tidCreation, cpu, frames, presenter == tid && firstPresent >= tidCreation);
                             if (bindingError != null) return bindingError;
 
                             // The old thread may still be alive after the game moved Present elsewhere.
