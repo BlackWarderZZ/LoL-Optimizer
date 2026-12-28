@@ -1432,6 +1432,15 @@ const translations = {
   "正在恢复线程设置": ["正在恢復線程設置", "スレッド設定を復元中", "Restoring thread settings"],
   "自动绑定已开启 · 等待进局": ["自動綁定已開啟 · 等待進局", "自動固定オン · 試合待ち", "Auto-bind on · waiting for match"],
   "已绑定": ["已綁定", "固定済み", "Bound"],
+  "出帧线程可能已变化，等待重新确认。": ["出幀執行緒可能已變更，等待重新確認。", "描画スレッドが変わった可能性があります。再確認を待っています。", "The presenting thread may have changed. Waiting for confirmation."],
+  "无法确认出帧线程当前绑定，等待重新检查。": ["無法確認出幀執行緒目前的綁定，等待重新檢查。", "描画スレッドの固定を確認できません。再確認を待っています。", "Cannot verify the current binding. Waiting to check again."],
+  "出帧线程的亲和性已变化，无法确认绑定至 CPU ": ["出幀執行緒的親和性已變更，無法確認綁定至 CPU ", "描画スレッドの設定が変わりました。固定を確認できない CPU ", "Thread affinity changed. Cannot confirm binding to CPU "],
+  "。请检查其他调度工具，或重新识别线程。": ["。請檢查其他排程工具，或重新識別執行緒。", "。他のスケジューラを確認するか、スレッドを再識別してください。", ". Check other scheduling tools or identify the thread again."],
+  "本局出帧线程已切换": ["本局出幀執行緒已切換", "この試合で描画スレッドが切り替わりました", "Presenting thread changed during this match"],
+  "已通过 ETW 实时绑定出帧线程 ": ["已透過 ETW 即時綁定出幀執行緒 ", "ETW で固定した描画スレッド ", "ETW pinned presenting thread "],
+  "已绑定出帧线程 ": ["已綁定出幀執行緒 ", "固定した描画スレッド ", "Pinned presenting thread "],
+  " 至 CPU ": [" 至 CPU ", " → CPU ", " to CPU "],
+  "ETW 自动验证": ["ETW 自動驗證", "ETW 自動確認", "verified by ETW"],
   "识别出帧线程中": ["識別出幀線程中", "描画スレッドを識別中", "Identifying frame thread"],
   "绑定成功后将出帧线程设为高于正常，不改变其他线程": ["綁定成功后將出幀線程設為高于正常，不改變其他線程", "固定した描画スレッドのみを通常以上の優先度に設定", "Use Above Normal priority for the bound frame thread only"],
   "自动绑定已关闭。这里只保存偏好，不改变线程优先级": ["自動綁定已關閉。這里只保存偏好，不改變線程優先級", "自動固定はオフです。優先度の設定のみ保存します。", "Auto-bind is off. This saves a priority preference."],
@@ -2130,6 +2139,11 @@ const textSources = new WeakMap();
 const attrSources = new WeakMap();
 // Newest first. Add an entry for every release: release.ps1 stops when the current version is missing.
 const CHANGES = [
+  { v: "1.1.4", items: [
+    ["出帧线程现在会核对 Windows 的实际绑定。其他工具改动绑核时，软件会提示冲突。", "Thread binding is checked against Windows. The app warns you if another tool changes it.", "Windows の実際のスレッド固定状態を確認し、他のツールが変更した場合にお知らせします。"],
+    ["开启逐帧记录时，绑定稳定后会减少重复扫描。发现出帧线程变化时，另行采样确认后再切换。", "Frame recording reduces repeat scans while the binding is stable. A separate trace confirms a thread change before switching.", "フレーム記録中は固定が安定すると再スキャンを減らします。描画スレッドの変更は別の計測で確認してから切り替えます。"],
+    ["保留原来的目标核心和开关设置。", "Your selected CPU and switches are preserved.", "選択した CPU とスイッチの設定は引き継がれます。"]
+  ] },
   { v: "1.1.3", items: [
     ["预读进来的资源会一直留在内存里等游戏用：以前 Windows 会把它们最先清出去，游戏用到时还得重新从硬盘读，等于白读。", "Preloaded files now stay in memory until the game uses them. Before, Windows dropped them first, so the game often had to read them from disk again.", "先読みしたファイルが、ゲームが使うまでメモリに残るようになりました。以前は Windows が真っ先に破棄していたため、ゲームが再びディスクから読み込むことがありました。"],
     ["自动预读按本局实际的地图读取：峡谷、大乱斗、训练模式都能认出来，不用再来回切换。手动预读和看回放时仍按你的选择。", "Automatic preloading reads the map of the match being started: Summoner's Rift, ARAM and Practice Tool are all recognised, so there is no need to switch. Preload now and replays still use your choice.", "自動先読みは、これから始まる試合のマップを読み込みます。サモナーズリフト、ARAM、練習ツールを判別するので切り替えは不要です。「今すぐ先読み」とリプレイでは選んだマップを使います。"],

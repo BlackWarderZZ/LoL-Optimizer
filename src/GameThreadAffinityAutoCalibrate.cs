@@ -126,6 +126,7 @@ internal static class GameThreadAffinity
     internal static int BindOpenAttempts = 0;
     internal static int IdentityOpenAttempts = 0;
     internal static int ThreadStartScanAttempts = 0;
+    internal static bool TestOwnProcess;
     internal static Action OnBeforeBindInsideMutationLock = null;
     internal static Action OnAfterBindBeforeCommit = null;
 #endif
@@ -210,6 +211,47 @@ internal static class GameThreadAffinity
 
     [DllImport("kernel32.dll", SetLastError = true)]
     private static extern UIntPtr SetThreadAffinityMask(IntPtr thread, UIntPtr mask);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct GroupAffinity
+    {
+        internal UIntPtr Mask;
+        internal ushort Group, Reserved0, Reserved1, Reserved2;
+    }
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool GetThreadGroupAffinity(IntPtr thread, out GroupAffinity affinity);
+
+    private static bool ReadBinding(int pid, int tid, out long creation, out GroupAffinity affinity)
+    {
+        creation = 0;
+        affinity = new GroupAffinity();
+        IntPtr thread = OpenThread(ThreadQueryLimitedInformation, false, (uint)tid);
+        if (thread == IntPtr.Zero) return false;
+        try
+        {
+            return QueryHandleIdentity(thread, pid, out creation) == HandleIdentityStatus.AliveMatchPid &&
+                GetThreadGroupAffinity(thread, out affinity);
+        }
+        finally { CloseHandle(thread); }
+    }
+
+    private static string BindingProblem(int pid, int tid, long expectedCreation, int cpu, RecentPresenter confirmed = null)
+    {
+        long creation;
+        GroupAffinity affinity;
+        if (!ReadBinding(pid, tid, out creation, out affinity) || creation != expectedCreation)
+            return "无法确认出帧线程当前绑定，等待重新检查。";
+        string problem = MaskProblem(affinity, cpu);
+        if (confirmed != null) confirmed.Checked(cpu, problem == null);
+        return problem;
+    }
+
+    private static string MaskProblem(GroupAffinity affinity, int cpu)
+    {
+        if (affinity.Group == 0 && affinity.Mask.ToUInt64() == (1UL << cpu)) return null;
+        return "出帧线程的亲和性已变化，无法确认绑定至 CPU " + cpu + "。请检查其他调度工具，或重新识别线程。";
+    }
 
     [DllImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
@@ -455,16 +497,32 @@ internal static class GameThreadAffinity
 
     internal static string Tick(string gameDirectory, int cpu, bool boostPriority)
     {
+        return TickWithFrames(gameDirectory, cpu, boostPriority, null);
+    }
+
+    internal static string TickWithFrames(string gameDirectory, int cpu, bool boostPriority, RecentPresenter frames)
+    {
         if (cpu < 0 || cpu >= 64 || cpu >= Group0ProcessorLimit)
             return "线程绑定未执行：所选 CPU 不存在。";
 
         string expected = Path.GetFullPath(Path.Combine(gameDirectory, GameResources.Executable));
+        string processName = GameResources.ProcessName;
+#if TEST
+        if (TestOwnProcess)
+        {
+            using (var self = Process.GetCurrentProcess())
+            {
+                expected = self.MainModule.FileName;
+                processName = self.ProcessName;
+            }
+        }
+#endif
         var matches = new List<Process>();
         var matchStarts = new List<DateTime>();
         bool sawAccessDenied = false;
         try
         {
-            foreach (Process p in ProcessTable.ByName(GameResources.ProcessName))
+            foreach (Process p in ProcessTable.ByName(processName))
             {
                 try
                 {
@@ -621,6 +679,8 @@ internal static class GameThreadAffinity
                 }
             }
 
+            long firstPresent = 0;
+            int presenter = frames == null ? 0 : frames.Read(game.Id, DateTime.UtcNow.ToFileTimeUtc(), out firstPresent);
             if (!forceActive && currentDirectTid != 0)
             {
                 string bindKey = processKey + ":" + cpu + ":" + (boostPriority ? "1" : "0") + ":etw-direct:" + currentDirectTid + ":" + currentDirectCreationTime;
@@ -808,8 +868,14 @@ internal static class GameThreadAffinity
                     }
                     if (ok)
                     {
-                        MaybeScheduleDirectEtwReverify(processKey, currentGeneration, game.Id, startUtc, currentDirectTid, currentDirectCreationTime,
-                            currentDirectVerifyInFlight, workerBusy, currentDirectLastVerifyUtc);
+                        bool confirmed = presenter == currentDirectTid && firstPresent >= currentDirectCreationTime;
+                        if (!confirmed)
+                            MaybeScheduleDirectEtwReverify(processKey, currentGeneration, game.Id, startUtc, currentDirectTid, currentDirectCreationTime,
+                                currentDirectVerifyInFlight, workerBusy, currentDirectLastVerifyUtc);
+                        string problem = BindingProblem(game.Id, currentDirectTid, currentDirectCreationTime, cpu, confirmed ? frames : null);
+                        if (problem != null) return problem;
+                        if (presenter > 0 && presenter != currentDirectTid)
+                            return "出帧线程可能已变化，等待重新确认。";
                         string reason = string.IsNullOrEmpty(currentDirectReason) ? "启动地址非唯一，下局自动重新定位" : currentDirectReason;
                         return "已通过 ETW 实时绑定出帧线程 " + currentDirectTid + " 至 CPU " + cpu +
                             "（" + reason + BoostSuffix(boostPriority, prioFailedNow) + "）。";
@@ -834,6 +900,23 @@ internal static class GameThreadAffinity
                     string cachedScopeKey = processKey + ":" + cpu + ":" + (boostPriority ? "1" : "0") + ":cached:" + recordKey;
                     if (currentDeniedKey == cachedScopeKey && DateTime.UtcNow < currentDeniedUntil)
                         return currentDeniedStatus;
+
+                    // Only reuse the exact committed target. A change of core, boost,
+                    // record, process or thread lifetime takes the normal validation path.
+                    if (presenter > 0 && currentApplied.Length != 0 &&
+                        (!currentAppliedPriorityFailed || DateTime.UtcNow < currentPriorityRetryUntil) &&
+                        !string.Equals(record.Source, "behavior", StringComparison.OrdinalIgnoreCase))
+                    {
+                        long creation;
+                        GroupAffinity affinity;
+                        if (ReadBinding(game.Id, presenter, out creation, out affinity) && creation <= firstPresent &&
+                            currentApplied == cachedScopeKey + ":" + presenter + ":" + creation)
+                        {
+                            string problem = MaskProblem(affinity, cpu);
+                            frames.Checked(cpu, problem == null);
+                            return problem ?? FormatBoundStatus(presenter, cpu, record.Source, boostPriority, currentAppliedPriorityFailed);
+                        }
+                    }
 
                     bool modDenied;
                     long modBase = FindModuleBase(game, record.ModuleName, out modDenied);
@@ -988,7 +1071,7 @@ internal static class GameThreadAffinity
                         {
                             int tid = candidateIds[0];
                             long tidCreation = candidateCreations[0];
-                            string bindKey = processKey + ":" + cpu + ":" + (boostPriority ? "1" : "0") + ":" + record.Source + ":" + tid + ":" + tidCreation;
+                            string bindKey = cachedScopeKey + ":" + tid + ":" + tidCreation;
                             bool prioFailedNow = currentAppliedPriorityFailed;
 
                             lock (StateLock)
@@ -1097,6 +1180,25 @@ internal static class GameThreadAffinity
                                 StartSilentEtwUpgrade(processKey, currentGeneration, game.Id, startUtc, gameDirectory, version, sha256, record.Clone());
                             }
 
+                            string bindingError = BindingProblem(game.Id, tid, tidCreation, cpu);
+                            if (bindingError != null) return bindingError;
+
+                            // The old thread may still be alive after the game moved Present elsewhere.
+                            // A recorder sample can request a fresh trace, never authorize a switch.
+                            long observedCreation;
+                            if (alreadyApplied && presenter > 0 && presenter != tid &&
+                                !currentUpgradeInFlight &&
+                                TryQueryThreadIdentityStatus(game.Id, presenter, out observedCreation) == ThreadIdentityQueryStatus.Alive &&
+                                observedCreation <= firstPresent)
+                            {
+                                if (!currentDirectVerifyInFlight &&
+                                    (DateTime.UtcNow - currentDirectLastVerifyUtc).TotalMilliseconds >= DirectEtwVerifyIntervalMs &&
+                                    (IsElevated() || HasEtwOverride()))
+                                    StartDirectEtwReverify(processKey, currentGeneration, game.Id, startUtc, tid, tidCreation,
+                                        new CachedRecheck { Key = bindKey, Record = recordKey, Epoch = currentTargetEpoch,
+                                            Tid = presenter, Creation = observedCreation });
+                                return "出帧线程可能已变化，等待重新确认。";
+                            }
                             return FormatBoundStatus(tid, cpu, record.Source, boostPriority, prioFailedNow);
                         }
                     }
@@ -2038,20 +2140,36 @@ internal static class GameThreadAffinity
         if (!string.IsNullOrEmpty(rvaKey)) etwNegatedRvaKeys.Add(rvaKey);
     }
 
+    private sealed class CachedRecheck
+    {
+        internal string Key, Record;
+        internal long Epoch, Creation;
+        internal int Tid;
+    }
+
+    private static bool CachedTargetCurrentLocked(CachedRecheck target)
+    {
+        return directEtwTid == 0 && targetEpoch == target.Epoch && appliedKey == target.Key &&
+            !forceRecalibrateActive && activeUpgradeId == 0 && activeCalibId == 0 &&
+            !invalidatedRecordKeys.Contains(target.Record);
+    }
+
     private static void StartDirectEtwReverify(
         string processKey,
         long generation,
         int pid,
         DateTime startUtc,
         int boundTid,
-        long boundCreationTime)
+        long boundCreationTime,
+        CachedRecheck cached = null)
     {
         CancellationTokenSource cts = new CancellationTokenSource();
         CancellationToken token = cts.Token;
         long myId;
         lock (StateLock)
         {
-            if (activeProcessKey != processKey || calibGeneration != generation || activeReverifyId != 0)
+            if (activeProcessKey != processKey || calibGeneration != generation || activeReverifyId != 0 ||
+                (cached != null && !CachedTargetCurrentLocked(cached)))
             {
                 cts.Dispose();
                 return;
@@ -2086,6 +2204,8 @@ internal static class GameThreadAffinity
                         return;
                     if (etw.FirstEventFileTimeUtc > 0 && newCreation > etw.FirstEventFileTimeUtc)
                         return;
+                    if (cached != null && (etw.ThreadId != cached.Tid || newCreation != cached.Creation ||
+                        etw.FirstEventFileTimeUtc <= 0)) return;
                     if (!IsTargetProcessAlive(pid, startUtc))
                         return;
 
@@ -2093,10 +2213,16 @@ internal static class GameThreadAffinity
                     {
                         lock (StateLock)
                         {
-                            if (IsCurrentGenerationLocked(processKey, generation, token) &&
-                                directEtwTid == boundTid &&
-                                directEtwCreationTime == boundCreationTime)
+                            bool stillBound = cached == null
+                                ? directEtwTid == boundTid && directEtwCreationTime == boundCreationTime
+                                : CachedTargetCurrentLocked(cached);
+                            if (IsCurrentGenerationLocked(processKey, generation, token) && stillBound)
                             {
+                                if (cached != null)
+                                {
+                                    invalidatedRecordKeys.Add(cached.Record);
+                                    directEtwReason = "本局出帧线程已切换";
+                                }
                                 targetEpoch++;
                                 MarkProcessThreadsForRestoreLocked(pid, etw.ThreadId, newCreation, true);
                                 directEtwTid = etw.ThreadId;
@@ -2117,6 +2243,9 @@ internal static class GameThreadAffinity
                     {
                         if (activeReverifyId == myId)
                         {
+                            // A failed capture must not relaunch a new ETW session every tick.
+                            if (activeProcessKey == processKey && calibGeneration == generation)
+                                directEtwLastVerifyUtc = DateTime.UtcNow;
                             activeReverifyId = 0;
                             reverifyTask = null;
                         }
@@ -2926,6 +3055,9 @@ internal static class GameThreadAffinity
             {
                 return false;
             }
+            // CPU indices offered by the app refer exclusively to processor group zero.
+            GroupAffinity group;
+            if (!GetThreadGroupAffinity(thread, out group) || group.Group != 0) return false;
             if (expectedStartAddress != 0 && !limitedHandle)
             {
                 IntPtr addr;
@@ -3180,6 +3312,11 @@ internal static class GameThreadAffinity
                 return true;
 
             bool affinityDone = true;
+            GroupAffinity current;
+            // Do not briefly move a thread back and forth if another scheduler now owns the mask.
+            if (prev.AffinityModified && GetThreadGroupAffinity(thread, out current) &&
+                (current.Group != 0 || current.Mask.ToUInt64() != prev.AppliedAffinityMask))
+                prev.AffinityModified = false;
             if (prev.AffinityModified && prev.OriginalAffinityMask != 0 && prev.OriginalAffinityMask != prev.AppliedAffinityMask)
             {
                 ulong procMask;

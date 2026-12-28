@@ -13,6 +13,51 @@ internal sealed class FrameLog
     internal int[] Step, Wait;
 }
 
+// Evidence for an already identified thread only. Never choose a new binding from
+// the recorder. ETW delivers events in batches, so use event time, not delivery time.
+internal sealed class RecentPresenter
+{
+    private readonly int pid;
+    private readonly long[] times = new long[120];
+    private int tid, next, count;
+    private long last;
+    // Written by the window timer only. Read once after the recorder is detached.
+    internal int Confirmations, Conflicts, LastConfirmedCpu = -1;
+
+    internal void Checked(int cpu, bool matches)
+    {
+        if (matches) { Confirmations++; LastConfirmedCpu = cpu; }
+        else Conflicts++;
+    }
+
+    internal RecentPresenter(int pid) { this.pid = pid; }
+
+    internal void Observe(int thread, long time)
+    {
+        lock (times)
+        {
+            if (thread != tid || time < last || time - last > TimeSpan.TicksPerSecond / 2)
+                next = count = 0;
+            tid = thread;
+            last = times[next] = time;
+            next = (next + 1) % times.Length;
+            if (count < times.Length) count++;
+        }
+    }
+
+    internal int Read(int process, long now, out long first)
+    {
+        lock (times)
+        {
+            first = times[next];
+            if (process != pid || count != times.Length || now < last ||
+                now - last > 6 * TimeSpan.TicksPerSecond || last - first > 5 * TimeSpan.TicksPerSecond)
+                return 0;
+            return tid;
+        }
+    }
+}
+
 // Listens to the "a frame was handed over" events Windows publishes for the game, from the start of a match to its end.
 // The same events the thread calibration uses for a few seconds. Nothing is opened, read or changed in the game.
 internal sealed class FrameRecorder : IDisposable
@@ -29,6 +74,7 @@ internal sealed class FrameRecorder : IDisposable
     }
 
     private readonly int pid;
+    internal readonly RecentPresenter Presenter;
     private readonly string name;
     private readonly Dictionary<ulong, Chain> chains = new Dictionary<ulong, Chain>();
     private readonly Dictionary<uint, Chain> inside = new Dictionary<uint, Chain>();
@@ -55,6 +101,7 @@ internal sealed class FrameRecorder : IDisposable
     private unsafe FrameRecorder(int pid, string name)
     {
         this.pid = pid;
+        Presenter = new RecentPresenter(pid);
         this.name = name;
         onBuffer = delegate { return 1; };
         onEvent = Read;
@@ -154,6 +201,7 @@ internal sealed class FrameRecorder : IDisposable
             if ((*(uint*)(data + 8) & TestPresent) != 0) return;
         }
         long now = header->TimeStamp;
+        Presenter.Observe((int)header->ThreadId, now);
         if (!chains.TryGetValue(key, out chain)) chains[key] = chain = new Chain { First = now };
         else chain.Step.Add(Clip(now - chain.Last));
         chain.Last = now;

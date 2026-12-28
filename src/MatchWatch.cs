@@ -108,7 +108,13 @@ internal sealed partial class PreloadWindow
     {
         Thread.CurrentThread.Priority = ThreadPriority.BelowNormal;
         FrameLog frames = null;
-        if (ended != null) using (ended) frames = ended.Stop();
+        if (ended != null)
+        {
+            with["presentChecks"] = ended.Presenter.Confirmations;
+            with["maskConflicts"] = ended.Presenter.Conflicts;
+            with["lastConfirmedCpu"] = ended.Presenter.LastConfirmedCpu;
+            using (ended) frames = ended.Stop();
+        }
         using (computer) SaveMatch(game, started, frames, with, computer);
     }
 

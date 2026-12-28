@@ -13,6 +13,7 @@ try {
     if (-not $PanelOnly -and (Get-Process 'League of Legends','LoL-Preloader','LoL-Optimize' -ErrorAction SilentlyContinue)) {
         throw '请先退出对局和预读器。'
     }
+    & "$PSScriptRoot\RunAffinity.ps1"
     & $compiler -nologo -platform:x64 "-out:$dir\CrossRecordingTest.exe" src\CrossRecording.cs tests\CrossRecordingTest.cs
     if ($LASTEXITCODE) { throw "Cross 测试编译失败" }
     & "$dir\CrossRecordingTest.exe"

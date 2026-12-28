@@ -2,7 +2,7 @@
 #   LoL-Optimize-<version>.zip          the program folder; the in-app updater downloads this
 #   LoL-Optimize-<version>.zip.sha256   its SHA-256; the updater refuses a zip without a matching hash
 #   LoL-Optimize-Setup-<version>.exe    the installer, for first installs
-# Usage: .\release.ps1            then: gh release create v<version> release\<version>\* --title ... --notes ...
+# Usage: .\release.ps1  then: gh release create v<version> release\<version>\* --repo BlackWarderZZ/LoL-Optimizer --title ... --notes ...
 $ErrorActionPreference = 'Stop'
 Push-Location $PSScriptRoot
 try {

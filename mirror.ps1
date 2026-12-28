@@ -31,7 +31,10 @@ try {
     if (-not $id) { throw 'git mktree 失败' }
     $commit = git commit-tree $id -m "Mirror of $Version"
     if ($LASTEXITCODE) { throw 'git commit-tree 失败' }
-    git push --force origin "${commit}:refs/heads/mirror"
+    # Only replace the mirror we have already seen. Never overwrite a concurrent release.
+    $previous = git rev-parse --verify refs/remotes/origin/mirror
+    if ($LASTEXITCODE) { throw '请先获取 origin/mirror 并核对当前镜像版本' }
+    git push "--force-with-lease=refs/heads/mirror:$previous" origin "${commit}:refs/heads/mirror"
     if ($LASTEXITCODE) { throw '推送失败' }
     foreach ($file in 'latest.json', 'LoL-Optimize.zip', $zip, "$zip.sha256") {
         $answer = Invoke-RestMethod "https://purge.jsdelivr.net/gh/$repo@mirror/$file"
