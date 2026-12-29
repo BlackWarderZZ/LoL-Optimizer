@@ -323,6 +323,55 @@ internal static class MatchReports
     // What was saved when the match ended, otherwise what the game's log still tells. Null for a match without either.
     internal static MatchReport Of(string data, MatchLogs.Match match) { return Load(data, match.Id) ?? Build(match, null); }
 
+    // History is a veto, never a way to select a CPU that failed the live test.
+    // Only compare matching game versions, maps, display and performance options.
+    internal static void CheckCoreHistory(string data, CoreProbe score, int current, System.Threading.CancellationToken token)
+    {
+        score.Summary += " · 暂无可比实战";
+        if (!Directory.Exists(Folder(data))) return;
+        var groups = new Dictionary<string,List<MatchReport>>();
+        var json = Json();
+        foreach (string path in Directory.EnumerateFiles(Folder(data), "*.json")
+            .OrderByDescending(p => p, StringComparer.Ordinal).Take(40))
+        {
+            token.ThrowIfCancellationRequested();
+            var r = Load(data, Path.GetFileNameWithoutExtension(path));
+            if (r == null || r.replay || r.source != "frames" || r.length < 480 || !(r.low1 > 0) ||
+                !(r.low01 > 0) || !(r.hitches >= 0) || r.on == null || r.presentCpu == null ||
+                r.presenterChanges != 0 || String.IsNullOrEmpty(r.map) || String.IsNullOrEmpty(r.game)) continue;
+            var on = r.on;
+            if (!on.ContainsKey("core") || !(on["core"] is int) || !on.ContainsKey("bound") ||
+                !Object.Equals(on["bound"], true) || !on.ContainsKey("maskConflicts") || !Object.Equals(on["maskConflicts"],0)) continue;
+            int cpu = (int)on["core"];
+            if ((cpu != current && cpu != score.Core) || cpu < 0 || cpu >= r.presentCpu.Length ||
+                r.presentCpu[cpu] < 1000 || r.presentCpu[cpu] < .99 * r.presentCpu.Sum(n => (long)n)) continue;
+            var keys = new[] { "display", "quality", "cap", "latency", "preload", "boost" };
+            if (keys.Any(k => !on.ContainsKey(k) || on[k] == null)) continue;
+            string key = json.Serialize(new object[] { r.game, r.map, r.filter, keys.Select(k => on[k]).ToArray() });
+            List<MatchReport> set;
+            if (!groups.TryGetValue(key, out set)) groups[key] = set = new List<MatchReport>();
+            set.Add(r);
+        }
+        bool compared = false;
+        foreach (var set in groups.Values)
+        {
+            var a = set.Where(r => (int)r.on["core"] == current).Take(3).ToArray();
+            var b = set.Where(r => (int)r.on["core"] == score.Core).Take(3).ToArray();
+            if (a.Length < 3 || b.Length < 3) continue;
+            compared = true;
+            Func<MatchReport,double> rate = r => r.hitches.Value * 600.0 / r.length;
+            if (b.OrderBy(r => r.low1).ElementAt(1).low1 <= a.OrderBy(r => r.low1).ElementAt(1).low1 ||
+                b.OrderBy(r => r.low01).ElementAt(1).low01 < a.OrderBy(r => r.low01).ElementAt(1).low01 ||
+                b.Select(rate).OrderBy(x => x).ElementAt(1) > a.Select(rate).OrderBy(x => x).ElementAt(1))
+            {
+                score.Core = current;
+                score.Summary = "实战数据不支持换核，保留当前核心。";
+                return;
+            }
+        }
+        if (compared) score.Summary = score.Summary.Replace("暂无可比实战", "实战对照通过");
+    }
+
     // The usual frame rate on the same map: the middle of up to ten other matches. Null with fewer than three.
     // Matches that were called off early never reach the heavy part and would raise it.
     internal static double? Usual(IEnumerable<MatchReport> all, MatchReport r)

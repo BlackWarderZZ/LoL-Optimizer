@@ -199,6 +199,7 @@ internal sealed partial class PreloadWindow : Form
             directory.Text = GameDirectoryLocator.Detect("");
         }
 
+        if (ui.CoreMode == "hardware") SelectCore(cpuTopology.RecommendedCore);
         browse.Click += ChooseDirectory;
         start.Click += delegate { BeginPreload(0); };
         stop.Click += delegate { StopPreload(); };
@@ -243,6 +244,7 @@ internal sealed partial class PreloadWindow : Form
         Shown += delegate { UpdateMonitoring(); };
         FormClosing += delegate
         {
+            CancelProbe();
             timer.Stop();
             if (running != null) running.Cancel();
             StopFollowing();
@@ -561,7 +563,6 @@ internal sealed partial class PreloadWindow : Form
 
     private void UpdateMonitoring()
     {
-        if (probeRunning) return;
         timer.Stop();
         monitoring = false;
         bool validDir = GameResources.IsGameDirectory(directory.Text);
@@ -601,6 +602,7 @@ internal sealed partial class PreloadWindow : Form
             {
                 int newProcess = watcher.Observe(!monitoring);
                 if (automatic.Checked && newProcess == 0) newProcess = MatchResources.FindCurrentProcess(directory.Text);
+                if (newProcess != 0) CancelProbe();
                 if (!monitoring && running == null && automatic.Checked) SetPreloadStatus("正在监测下一次对局启动。窗口可最小化。", null);
                 else if (!monitoring && running == null) SetPreloadStatus("自动预读已关闭。", null);
                 monitoring = true;
@@ -637,7 +639,6 @@ internal sealed partial class PreloadWindow : Form
 
     private void CheckAffinity()
     {
-        if (probeRunning) return;
         try
         {
             SetAffinityStatus(GameThreadAffinity.TickWithFrames(directory.Text, SelectedCoreIndex(), boostPriority.Checked,
@@ -649,6 +650,7 @@ internal sealed partial class PreloadWindow : Form
     private async void BeginPreload(int processId)
     {
         if (running != null) return;
+        CancelProbe();
         bool fromMonitor = processId != 0;
         // A detected game preloads the map it was launched on (from the client log), not the chosen one:
         // with "ARAM" chosen, 16 of 43 local games (practice tool, Rift, map 453) used to get the wrong map.
@@ -751,6 +753,7 @@ internal sealed partial class PreloadWindow : Form
     {
         if (disposing)
         {
+                CancelProbe();
             liveTimer.Dispose();
             revealTimer.Dispose();
             releaseTimer.Dispose();

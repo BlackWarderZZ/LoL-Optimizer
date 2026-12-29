@@ -403,6 +403,9 @@ html[data-page="0"] .news-pill { margin-left: 8px; }
 .legend i { width: 8px; height: 8px; border-radius: 3px; display: inline-block; }
 .probe { display: none; align-items: center; gap: 14px; margin-top: 6px; padding: 12px 16px; }
 .probe.show { display: flex; animation: fadeIn .2s both; }
+.core-mode-hint { color: var(--text-2); font-size: 12px; line-height: 1.6; margin-bottom: 10px; }
+.cores .probe pre { overflow-x: auto; font-variant-numeric: tabular-nums; }
+.cores .probe .txt { min-width: 0; }
 .cores .probe { margin: 0 0 12px; background: var(--sunken); }
 .probe .txt { flex: 1; color: var(--text-2); font-size: 12.5px; }
 .probe .txt b { color: var(--text); }
@@ -849,7 +852,8 @@ html[data-motion="reduced"] *, html[data-motion="reduced"] *::before, html[data-
         <div id="affRows" class="rows"></div>
         <div class="label" id="coreHint">选择核心只保存偏好</div>
         <div class="card cores">
-          <div class="cores-head"><h3>核心选择</h3><span class="sel" id="coreSel"></span><div class="core-probe-actions"><button class="btn" id="btnProbe" data-help="probe"><svg class="i"><use href="#i-gauge"/></svg>比较核心</button><button class="btn pri" id="btnAdopt" hidden>采用</button></div><button class="btn" id="btnRecommend" data-help="recommend"><svg class="i"><use href="#i-undo"/></svg>恢复默认推荐</button></div>
+          <div class="cores-head"><h3>核心选择</h3><span class="sel" id="coreSel"></span><div class="core-probe-actions"><button class="btn" id="btnProbe" data-help="probe"><svg class="i"><use href="#i-gauge"/></svg>比较核心</button><button class="btn pri" id="btnAdopt" hidden>采用</button></div><select id="coreMode" aria-label="选核方式"><option value="manual">手动指定</option><option value="hardware">硬件推荐</option><option value="smart">智能选核</option></select></div>
+          <div id="coreModeHint" class="core-mode-hint"></div>
           <div class="card probe" id="probe" aria-live="polite"><span class="spinner" id="probeSpin"></span><div class="txt" id="probeTxt"></div></div>
           <div id="coreMap"></div>
           <div class="legend"><span><i style="background:var(--a-fg)"></i>目标核心</span><span><i style="background:var(--warn)"></i>同一物理核的两个线程</span><span><i style="background:transparent;color:var(--a-fg);font-size:10px;width:auto">★</i>按硬件推荐</span></div>
@@ -1246,6 +1250,21 @@ const translations = {
   "选择核心只保存偏好": ["選擇核心只保存偏好", "コア選択は設定の保存のみ", "Core selection saves a preference"],
   "核心选择": ["核心選擇", "コア選択", "Core selection"],
   "按拓扑推荐：性能核、物理核首线程、避开 CPU 0": ["按拓撲推薦：性能核、物理核首線程、避開 CPU 0", "推奨順：P コア、各コアの先頭スレッド、CPU 0 を回避", "Topology preference: P-cores, first thread per core, avoid CPU 0"],
+  "选核方式": ["選核方式","コア選択","Core selection"],
+  "手动指定": ["手動指定","手動","Manual"],
+  "智能选核": ["智慧選核","自動選択","Automatic"],
+  "硬件推荐": ["硬體推薦","構成に基づく推奨","Hardware"],
+  "本次开机已比较，重开软件不重复测。": ["本次開機已比較，重開軟體不重測。","今回の起動時の比較を再利用します。","Already compared this boot. Restarting the app will reuse the result."],
+  "开机后低负载时比较一次，两次结果都明显领先才自动换核。": ["開機後低負載時比較一次，兩次結果都明顯領先才自動換核。","起動後の低負荷時に比較し、再測定でも明確に速い場合のみ変更します。","Tests once per boot under low load. Only switches after a clear lead in both tests."],
+  "按处理器拓扑选核。点击任意核心可改为手动指定。": ["按處理器拓撲選核。點選核心可改為手動。","CPU 構成から選択します。コアを選ぶと手動に戻ります。","Uses the CPU layout. Pick a core to switch to manual."],
+  "记住你选的核心。点击比较只给建议，采用后才更换。": ["記住你選的核心。比較只給建議，採用後才更換。","選択したコアを保持します。比較結果は採用するまで適用しません。","Keeps your choice. Compare suggests a core and waits for you to adopt it."],
+  "没有稳定领先的核心。": ["沒有穩定領先的核心。","安定して速いコアはありません。","No consistent advantage."],
+  "复测未确认优势，保留当前核心。": ["複測未確認優勢，保留目前核心。","再測定で優位性を確認できず、現在のコアを維持します。","Repeat test was inconclusive. Keeping the current CPU."],
+  "实战数据不支持换核，保留当前核心。": ["實戰資料不支持換核，保留目前核心。","試合記録から変更を見送りました。","Match results favor keeping the current CPU."],
+  "暂无可比实战": ["暫無可比實戰","比較できる試合なし","No comparable matches yet"],
+  "实战对照通过": ["實戰對照通過","試合での比較も良好","Match comparison passed"],
+  "可用核心不足，已保留原目标。": ["可用核心不足，保留原目標。","比較対象が不足しています。","Insufficient cores. Keeping your target."],
+  "系统繁忙，已保留原目标。": ["系統忙碌，保留原目標。","高負荷のため変更しません。","System busy. Keeping your target."],
   "恢复默认推荐": ["恢復默認推薦", "推奨コアに戻す", "Use recommended core"],
   "目标核心": ["目標核心", "対象コア", "Target core"],
   "同一物理核的两个线程": ["同一物理核的兩個線程", "同一物理コアの 2 スレッド", "Two threads on one physical core"],
@@ -1497,7 +1516,7 @@ const translations = {
   "正在轮流测试候选核心…": ["正在輪流測試候選核心…", "候補コアを順番に比較中…", "Testing candidate cores in turn…"],
   "建议": ["建議", "推奨", "Suggested"],
   "查看各核心耗时和推荐依据": ["查看各核心耗時和推薦依據", "各コアの時間と選定基準", "View core times and selection criteria"],
-  "每核 144 次。P95 表示 95% 的任务在该时间内完成，越短越好。与最快核心相差 5% 以内时，优先按硬件排序。": ["每核 144 次。P95 表示 95% 的任務在該時間內完成，越短越好。與最快核心相差 5% 以內時，優先按硬件排序。", "各コア 144 回。P95 は 95% が完了する時間で、短いほど優秀です。最速との差が 5% 以内では構成による優先順位を使います。", "144 samples per core. 95% finish within P95. Lower is faster. Within 5% of the best score, hardware priority breaks the tie."],
+  "左侧为五轮 P95 中位数，右侧是每轮耗时（微秒）。至少四轮和中位数都比当前核心快 8% 才复测。": ["左側為五輪 P95 中位數，右側是每輪耗時（微秒）。至少四輪和中位數都比目前核心快 8% 才複測。","左は P95 の中央値、右は各回の時間（μs）。中央値と 4 回以上で 8% 速い場合に再測定します。","Median P95 on the left, five rounds in µs on the right. A lead of 8% in the median and four rounds triggers a retest."],
   "正在检查更新…": ["正在檢查更新…", "更新を確認中…", "Checking for updates…"],
   "已是最新版本": ["已是最新版本", "最新版です", "Up to date"],
   "发现新版本": ["發現新版本", "更新があります", "Update available"],
@@ -1618,9 +1637,9 @@ const HELP_TEXT = {
   recommend: ["按 CPU 拓扑重新推荐：优先性能核，使用物理核的第一个线程，避开系统常用的 CPU 0。",
     "Picks the recommended core from the CPU layout: a performance core, the first thread of a physical core, never CPU 0.",
     "CPU 構成から推奨コアを選び直します。性能コアの最初のスレッドを使い、CPU 0 は避けます。"],
-  probe: ["在每个候选核心上运行同一段短计算任务（每核 144 次），比较 P95 耗时，约需十几秒。\n只给出建议，点「采用」才更换目标核心。结果反映本工具的计算任务，不等于游戏帧率。",
-    "Runs the same short task 144 times on each candidate core and compares the P95 time. Takes about 15 seconds.\nIt only suggests a core; press Adopt to change the target. It measures this app's task, not game FPS.",
-    "各候補コアで同じ短い処理を 144 回実行し P95 を比較します（約 15 秒）。\n提案のみで、「採用」を押すまで目標は変わりません。ゲームの FPS ではありません。"],
+  probe: ["每核 5 轮，每轮 32 次。比较短计算耗时，无法代表游戏帧率。手动比较只给建议，智能选核在局外自动复测并应用。",
+    "Five rounds of 32 short tasks per core. This measures computation time, not game FPS. Manual comparisons only suggest. Automatic mode retests and applies outside matches.",
+    "コアごとに 32 回ずつ 5 セット計測します。ゲームの FPS は測りません。手動比較は提案のみ、自動選択は試合外に再測定して適用します。"],
   fso: ["相当于在游戏程序的「属性 → 兼容性」里勾选「禁用全屏优化」。\n部分电脑上可以减少独占全屏的输入延迟或切屏黑屏；新版 Windows 上收益因机器而异。\n保留原有的 DPI 等兼容性标记，可随时还原。",
     "Same as ticking Disable fullscreen optimizations under the game's Properties → Compatibility.\nOn some PCs it lowers input lag or fixes black screens when switching; on recent Windows the gain varies.\nOther flags such as DPI are kept. Can be restored at any time.",
     "ゲームのプロパティ → 互換性の「全画面表示の最適化を無効にする」と同じです。\n入力遅延や切り替え時の暗転が減る場合がありますが、効果は PC によって異なります。\nDPI など他のフラグは保持され、いつでも元に戻せます。"],
@@ -2992,7 +3011,7 @@ function buildStatic() {
     $("btnAdopt").hidden=true;
     $("btnProbe").hidden=false;
   };
-  $("btnRecommend").onclick = () => S.init && send("core", { value: S.init.recommended });
+  $("coreMode").onchange = e => send("coreMode", {value:e.target.value});
   $("btnRestoreAll").onclick = () => send("restoreAll");
   $("applyGraphicsPreset").onclick = () => requestGraphicsPreset(false);
   $("undoGraphicsPreset").onclick = () => requestGraphicsPreset(true);
@@ -3075,6 +3094,10 @@ function onState(s) {
   $("affState").querySelector(".ico").innerHTML = `<span class="dot"></span>`;
   $("btnRecal").dataset.tip = !s.bind ? "先开启自动绑定，再重新识别" : !s.dirValid ? "请先定位游戏目录。" : HELP.recal;
   setText($("coreHint"), !s.bind ? "预选核心 · 关闭自动绑定时只保存选择" : waiting ? "目标核心 · 识别成功后应用" : "目标核心 · 切换后请核对上方状态");
+  $("coreMode").value=s.coreMode || "manual";
+  setText($("coreModeHint"), s.coreMode==="smart" ?
+    (s.probeCached ? "本次开机已比较，重开软件不重复测。" : "开机后低负载时比较一次，两次结果都明显领先才自动换核。") :
+    s.coreMode==="hardware" ? "按处理器拓扑选核。点击任意核心可改为手动指定。" : "记住你选的核心。点击比较只给建议，采用后才更换。");
   $("btnProbe").dataset.tip = s.running ? "预读正在运行，请停止后再测。" : HELP.probe;
   $("btnProbe").disabled=!!(S.probing || s.running || s.probing);
   if(S.probeResult) showProbeResult();
@@ -3575,12 +3598,17 @@ function onInspect(m) {
 function showProbeResult(){
   const m=S.probeResult, same=m.core===S.state.core;
   setText($("probeChoice"), same ? "与当前目标一致，无需更改。" : "采用只更换目标，不会开启自动绑定。");
-  $("btnProbe").hidden=!same;
+  $("btnProbe").hidden=false;
   $("btnAdopt").hidden=same;
   setText($("btnAdopt"),"采用 CPU "+m.core);
 }
 function onProbe(m) {
   const box=$("probe");
+  if(m.state==="clear"){
+    S.probing=false; S.probeResult=null;
+    box.classList.remove("show"); $("btnAdopt").hidden=true; $("btnProbe").hidden=false;
+    return;
+  }
   box.classList.add("show");
   S.probing=m.state==="running";
   S.probeResult=m.state==="done"?m:null;
@@ -3589,9 +3617,9 @@ function onProbe(m) {
   $("btnAdopt").hidden=true;
   $("probeTxt").innerHTML=S.probing?"正在轮流测试候选核心…":S.probeResult?
     '<b>建议 CPU '+Number(m.core)+'</b> · '+esc(m.summary)+'<br><span id="probeChoice"></span>'+
-    '<details><summary>查看各核心耗时和推荐依据</summary><pre>'+esc(m.report)+'</pre>每核 144 次。P95 表示 95% 的任务在该时间内完成，越短越好。与最快核心相差 5% 以内时，优先按硬件排序。</details>':esc(m.summary);
+    '<details><summary>查看各核心耗时和推荐依据</summary><pre>'+esc(m.report)+'</pre>左侧为五轮 P95 中位数，右侧是每轮耗时（微秒）。至少四轮和中位数都比当前核心快 8% 才复测。</details>':esc(m.summary);
   onState(S.state);
-  if(S.page===2) box.scrollIntoView({block:"nearest"});
+  if(!m.auto && S.page===2) box.scrollIntoView({block:"nearest"});
 }
 
 /* ---------- ui settings ---------- */

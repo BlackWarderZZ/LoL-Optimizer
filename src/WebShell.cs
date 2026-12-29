@@ -97,6 +97,7 @@ internal sealed partial class PreloadWindow
         Activated += delegate { if (page == 3 || page == 4 || page == 8) RefreshPage(page); };
         liveTimer.Tick += delegate { WatchUpdate(); TrackActiveClient(); WatchFrames(); WatchFilterChannel(); WatchSide(); if (page == 8 && Visible) RefreshLiveNvidia(); };
         Shown += delegate { TrackActiveClient(); liveTimer.Start(); };
+        liveTimer.Tick += delegate { CheckAutoProbe(); };
     }
 
     private bool revealed;
@@ -532,6 +533,8 @@ internal sealed partial class PreloadWindow
         s["autoEnabled"] = automatic.Enabled;
         s["bindEnabled"] = bindThread.Enabled;
         s["probing"] = probeRunning;
+        s["coreMode"] = ui.CoreMode;
+        s["probeCached"] = ui.CoreMode == "smart" && probeCached;
         Post(s);
     }
 
@@ -700,6 +703,7 @@ internal sealed partial class PreloadWindow
                 webReady = true;
                 Post(InitData());
                 SendState();
+                if (lastProbe != null) Post(lastProbe);
                 foreach (object[] t in pendingToasts) Notify((string)t[0], (bool)t[1]);
                 pendingToasts.Clear();
                 RefreshPage(page);
@@ -761,8 +765,10 @@ internal sealed partial class PreloadWindow
                 break;
             case "core":
                 int cpu = Int(m, "value");
-                if (cpu != SelectedCoreIndex()) SelectCore(cpu);
-                Push();
+                SetCoreMode("manual", cpu);
+                break;
+            case "coreMode":
+                SetCoreMode(Str(m, "value"), -1);
                 break;
             case "start":
                 if (start.Enabled) BeginPreload(0);
@@ -777,10 +783,10 @@ internal sealed partial class PreloadWindow
                 PostInspect();
                 break;
             case "probe":
-                RunProbe();
+                RunProbe(false);
                 break;
             case "adopt":
-                if (probeCore >= 0 && probeCore != SelectedCoreIndex()) SelectCore(probeCore);
+                if (!probeRunning && probeCore >= 0 && probeCore != SelectedCoreIndex()) SetCoreMode("manual", probeCore);
                 Push();
                 break;
             case "recalibrate":
@@ -841,7 +847,7 @@ internal sealed partial class PreloadWindow
             case "ui":
                 object value;
                 m.TryGetValue("value", out value);
-                if (Str(m, "key") == "filterGuard") break;
+                if (new[] { "filterGuard", "coreMode", "probeBoot", "manualCore", "smartCore" }.Contains(Str(m, "key"))) break;
                 ui.Set(Str(m, "key"), value);
                 if (Str(m, "key") == "zoom") ApplyZoom(web);
                 if (Str(m, "key") == "window") ApplyWindowSize();
@@ -1038,53 +1044,6 @@ internal sealed partial class PreloadWindow
         }
         msg["files"] = files;
         Post(msg);
-    }
-
-    // ---------- frame-thread page ----------
-
-    private async void RunProbe()
-    {
-        if (probeRunning) return;
-        if (running != null || GameThreadAffinity.HasPendingRestores() || InstalledApps.Running(GameResources.ProcessName))
-        {
-            Notify("请在对局外、预读和恢复完成后运行测试。", true);
-            return;
-        }
-        probeRunning = true;
-        timer.Stop();
-        automatic.Enabled = bindThread.Enabled = start.Enabled = browse.Enabled = false;
-        Push();
-        var started = Msg("probe");
-        started["state"] = "running";
-        Post(started);
-        var result = Msg("probe");
-        try
-        {
-            var score = await Task.Factory.StartNew(() => CoreProbe.Run(cpuTopology.Choices),
-                CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
-            if (IsDisposed) return;
-            probeCore = score.Core;
-            result["state"] = "done";
-            result["core"] = score.Core;
-            result["summary"] = "P95 " + score.Report.Split('\n').First(line => line.StartsWith("CPU " + score.Core + " ", StringComparison.Ordinal)).Substring(("CPU " + score.Core).Length).Trim();
-            result["report"] = score.Report;
-        }
-        catch (Exception ex)
-        {
-            result["state"] = "error";
-            result["summary"] = ex.GetBaseException().Message;
-        }
-        finally
-        {
-            if (!IsDisposed)
-            {
-                probeRunning = false;
-                automatic.Enabled = bindThread.Enabled = true;
-                SetBusy(false);
-                UpdateMonitoring();
-            }
-        }
-        Post(result);
     }
 
     // ---------- system page ----------
@@ -1620,6 +1579,9 @@ internal sealed class UiSettings
     // Record the frames of every match for the report on the review page.
     internal bool RecordFrames = true;
     internal bool TourSeen;
+    internal string CoreMode = "manual";
+    internal int ManualCore = -1, SmartCore = -1;
+    internal long ProbeBoot;
 
     internal bool IsDark
     {
@@ -1698,6 +1660,14 @@ internal sealed class UiSettings
             case "filterGuard": FilterGuard = flag; break;
             case "recordFrames": RecordFrames = flag; break;
             case "tourSeen": TourSeen = flag; break;
+            case "coreMode": CoreMode = text == "smart" || text == "hardware" ? text : "manual"; break;
+            case "manualCore":
+            case "smartCore":
+                int core;
+                if (!Int32.TryParse(text, out core) || core < 0 || core >= 64) core = -1;
+                if (key == "manualCore") ManualCore = core; else SmartCore = core;
+                break;
+            case "probeBoot": Int64.TryParse(text, out ProbeBoot); break;
         }
     }
 
@@ -1706,6 +1676,7 @@ internal sealed class UiSettings
         Directory.CreateDirectory(Path.GetDirectoryName(path));
         File.WriteAllLines(path, new[]
         {
+            "coreMode=" + CoreMode, "manualCore=" + ManualCore, "smartCore=" + SmartCore, "probeBoot=" + ProbeBoot,
             "language=" + Language, "fpsCn=" + FpsCn, "fpsRiot=" + FpsRiot, "theme=" + Theme, "zoom=" + Zoom, "window=" + Window, "accent=" + Accent, "motion=" + Motion, "closeToTray=" + CloseToTray, "trayOnStartup=" + TrayOnStartup,
             "autoUpdate=" + AutoUpdate, "lastCheck=" + LastCheck, "filterGuard=" + FilterGuard, "seenVersion=" + SeenVersion, "foundVersion=" + FoundVersion, "toldVersion=" + ToldVersion, "recordFrames=" + RecordFrames, "tourSeen=" + TourSeen
         });

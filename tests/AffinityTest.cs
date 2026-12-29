@@ -97,8 +97,72 @@ internal static class AffinityTest
         Check(sparse.ContainsCore(63) && !sparse.ContainsCore(2) && !sparse.ContainsCore(64), "sparse group 0 and upper boundary");
     }
 
+    static void TestProbe()
+    {
+        var runs = new System.Collections.Generic.Dictionary<int,double[]> {
+            {12,new double[]{100,100,100,100,100}}, {2,new double[]{95,96,95,94,96}} };
+        Check(CoreProbe.Rank(runs,12).Core == 12, "near ties retain current CPU");
+        runs[2] = new double[]{80,80,80,150,150};
+        Check(CoreProbe.Rank(runs,12).Core == 12, "three wins cannot replace a core");
+        runs[2] = new double[]{80,80,80,80,150};
+        Check(CoreProbe.Rank(runs,12).Core == 2, "four strong wins pass the first comparison");
+        var suggestion = CoreProbe.Rank(runs,12);
+        suggestion.Confirm(new CoreProbe { Core = 4 }, 12);
+        Check(suggestion.Core == 12, "different retest winner keeps current target");
+        runs[4] = new double[]{81,81,81,81,81};
+        suggestion = CoreProbe.Rank(runs,12);
+        runs[2] = new double[]{90,90,90,150,150};
+        suggestion.Confirm(CoreProbe.Rank(runs,12),12);
+        Check(suggestion.Core == 4, "same strong candidate qualifies twice even when first place changes");
+        runs.Remove(4);
+        runs[2] = new double[]{80,80,80,80,150};
+        Check(PreloadWindow.SameBoot(1000,1001) && !PreloadWindow.SameBoot(1000,1200) &&
+            !PreloadWindow.SameBoot(0,1000), "boot cache invalidation");
+        string temp = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        try
+        {
+            for (int i = 0; i < 6; i++)
+            {
+                int target = i < 3 ? 12 : 2;
+                var r = new MatchReport { id = "test" + i, source = "frames", length = 600,
+                    game = "test", map = "aram", low1 = target == 12 ? 160 : 130, low01 = 100,
+                    hitches = 2, presentCpu = new int[64], replay = i == 5,
+                    on = new System.Collections.Generic.Dictionary<string,object> {
+                        {"core",target},{"bound",true},{"maskConflicts",0},{"display",new[]{3840,2160,180}},
+                        {"quality",new[]{4,4,4,0}},{"cap",240},{"latency",2},{"preload",true},{"boost",false}
+                    }};
+                r.presentCpu[target] = 90000;
+                MatchReports.Save(temp,r);
+                if (i != 5) continue;
+                suggestion = CoreProbe.Rank(runs,12);
+                MatchReports.CheckCoreHistory(temp,suggestion,12,CancellationToken.None);
+                Check(suggestion.Core == 2 && suggestion.Summary.Contains("暂无"), "replays cannot validate real-match history");
+                r.replay = false;
+                MatchReports.Save(temp,r);
+                MatchReports.CheckCoreHistory(temp,suggestion,12,CancellationToken.None);
+                Check(suggestion.Core == 12 && suggestion.Summary.Contains("实战"), "worse 1% low vetoes synthetic win");
+                var better = new CoreProbe { Core=12, Summary="test" };
+                MatchReports.CheckCoreHistory(temp,better,2,CancellationToken.None);
+                Check(better.Core == 12 && better.Summary.Contains("通过"), "comparable stable low frames pass");
+            }
+        }
+        finally
+        {
+            if (Directory.Exists(temp)) Directory.Delete(temp,true);
+        }
+        runs.Remove(12);
+        Check(CoreProbe.Rank(runs,12).Core == 12, "missing reference never changes target");
+        var choices = CpuTopology.Detect().Choices;
+        var cpu = choices[0].Index;
+        var token = new CancellationTokenSource();
+        token.Cancel();
+        try { CoreProbe.Measure(choices,cpu,token.Token,0); throw new Exception("ignored cancellation"); }
+        catch (OperationCanceledException) { Check(true,"cancelled comparison"); }
+    }
+
     static void Main()
     {
+        TestProbe();
         TestTopology();
         using (var self = Process.GetCurrentProcess())
         {
