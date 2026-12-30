@@ -5,6 +5,8 @@ using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
+using System.Threading;
+using System.Threading.Tasks;
 
 // What the computer was doing during a match: the speed of one processor core over time and the processor time of other programs.
 internal sealed class MatchMachine : IDisposable
@@ -29,10 +31,11 @@ internal sealed class MatchMachine : IDisposable
     // `core` counts logical processors from 0, within the first group.
     internal MatchMachine(int core)
     {
-        before = ProcessTable.Snapshot();
+        before = previous = Snapshot();
+        previousTime = began;
         string at = "\\Processor Information(0," + core.ToString(CultureInfo.InvariantCulture) + ")\\";
         if (PdhOpenQueryW(null, IntPtr.Zero, out query) != 0) { query = IntPtr.Zero; return; }
-        if (PdhAddEnglishCounterW(query, at + "% Processor Performance", IntPtr.Zero, out share) != 0 || PdhAddEnglishCounterW(query, at + "Processor Frequency", IntPtr.Zero, out nominal) != 0 || PdhCollectQueryData(query) != 0) Dispose();
+        if (PdhAddEnglishCounterW(query, at + "% Processor Performance", IntPtr.Zero, out share) != 0 || PdhAddEnglishCounterW(query, at + "Processor Frequency", IntPtr.Zero, out nominal) != 0 || PdhCollectQueryData(query) != 0) { PdhCloseQuery(query); query = IntPtr.Zero; }
     }
 
     // The average speed since the previous call, in GHz. Windows keeps the sums, so nothing is measured in between.
@@ -47,24 +50,84 @@ internal sealed class MatchMachine : IDisposable
         }
     }
 
-    // Other programs by the processor time they used, in cores (1 = one core busy all the time). The game has already ended.
+    private readonly MatchGpu gpu = new MatchGpu();
+    private readonly List<KeyValuePair<DateTime, MatchActivity>> activity = new List<KeyValuePair<DateTime, MatchActivity>>();
+    private List<ProcessTable.Entry> previous;
+    private DateTime previousTime;
+    private int pending;
+    private bool disposed;
+
+    private static List<ProcessTable.Entry> Snapshot()
+    {
+        try { return ProcessTable.Snapshot(); }
+        catch (System.ComponentModel.Win32Exception) { return null; }
+    }
+
+    // Skip ticks instead of accumulating work if the driver is slow.
+    internal void QueueSample(bool includeClock, Action<string> log)
+    {
+        if (Interlocked.Exchange(ref pending, 1) != 0) return;
+        Task.Run(() =>
+        {
+            try { SampleActivity(includeClock); }
+            catch (Exception ex) { log("match sample: " + ex.Message); }
+            finally { Interlocked.Exchange(ref pending, 0); }
+        });
+    }
+
+    internal void SampleActivity(bool includeClock)
+    {
+        lock (sync)
+        {
+            if (disposed || activity.Count >= 5760) return;
+            if (includeClock) Sample();
+            var current = Snapshot();
+            var now = DateTime.UtcNow;
+            double span = (now - previousTime).TotalSeconds;
+            if (previous != null && current != null && span >= .5 && span <= 5)
+            {
+                var point = MatchActivity.Summarize(MatchActivity.Usage(previous, current, previousTime, now), span);
+                gpu.Read(point);
+                if ((DateTime.UtcNow - now).TotalSeconds < .5)
+                    activity.Add(new KeyValuePair<DateTime, MatchActivity>(now, point));
+            }
+            previous = current;
+            previousTime = now;
+        }
+    }
+
+    internal List<MatchActivity> Activity(DateTime zero, double length, List<double[]> away)
+    {
+        var result = new List<MatchActivity>();
+        lock (sync)
+        {
+            foreach (var pair in activity)
+            {
+                var point = pair.Value;
+                point.t = Math.Round((pair.Key.ToLocalTime() - zero).TotalSeconds, 3);
+                double start = point.t - point.span;
+                if (start >= 0 && point.t <= length && !away.Any(a => point.t > a[0] - .3 && start < a[1] + 1))
+                    result.Add(point);
+            }
+        }
+        return result;
+    }
+
+    // A game process can still be present at the last snapshot.
     internal List<object[]> Background()
     {
-        double elapsed = (DateTime.UtcNow - began).Ticks;
-        var old = new Dictionary<int, ProcessTable.Entry>();
-        foreach (var e in before) old[e.Id] = e;
-        return ProcessTable.Snapshot().Where(e => e.Id != 0).Select(e =>
-        {
-            ProcessTable.Entry was;
-            return new { Name = e.Name.Length == 0 ? "System" : e.Name, Cpu = e.Cpu - (old.TryGetValue(e.Id, out was) && was.Started == e.Started ? was.Cpu : 0) };
-        }).GroupBy(e => e.Name, StringComparer.OrdinalIgnoreCase).Select(g => new { Name = g.Key, Cores = g.Sum(e => e.Cpu) / elapsed }).OrderByDescending(g => g.Cores)
-        .Where(g => g.Cores >= .005).Select(g => new object[] { g.Name, Math.Round(g.Cores, 3) }).ToList();
+        var current = Snapshot();
+        if (before == null || current == null) return null;
+        return MatchActivity.Usage(before, current, began, DateTime.UtcNow).Where(p => p.Value >= .005)
+            .OrderByDescending(p => p.Value).Select(p => new object[] { p.Key, Math.Round(p.Value, 3) }).ToList();
     }
 
     public void Dispose()
     {
         lock (sync)
         {
+            disposed = true;
+            gpu.Dispose();
             if (query != IntPtr.Zero) PdhCloseQuery(query);
             query = IntPtr.Zero;
         }

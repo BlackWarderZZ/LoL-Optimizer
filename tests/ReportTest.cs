@@ -94,6 +94,10 @@ internal static class ReportTest
             Near("length of play", 600, Get(r, "length"), .01);
             Check("a point per second", 600, List(r, "fps").Count);
             Near("frame rate at the start", 200, List(r, "fps")[10], .5);
+            Near("five second low, fast section", 200, List(r, "low5")[2], .1);
+            Near("five second low, slow section", 100, List(r, "low5")[118], .1);
+            Check("five second low excludes away and return", true, List(r, "low5").Skip(20).Take(7).All(v => v == null));
+            Check("local low captures isolated stalls", true, List(r, "low5").Take(12).Any(v => v < 150));
             Near("frame rate at the end", 100, List(r, "fps")[590], .5);
             Check("time in another window is left out", true, List(r, "fps").Skip(101).Take(28).All(f => f == null));
             Near("time in another window", 30, ((List<double[]>)Get(r, "away")).Sum(a => a[1] - a[0]), .01);
@@ -130,6 +134,7 @@ internal static class ReportTest
             object plain = Build(folder, null);
             Check("without a recording: the game's log", "log", Get(plain, "source"));
             Near("log: frame rate at the start", 200, List(plain, "fps")[3], .1);
+            Check("log: no local low", null, Get(plain, "low5"));
             Check("log: no 1% low", null, Get(plain, "low1"));
             Check("log: phases and their slowest ten seconds", "200 200 100", String.Join(" ", new[] { ((List<double?[]>)Get(plain, "parts"))[0][0], ((List<double?[]>)Get(plain, "parts"))[0][1], ((List<double?[]>)Get(plain, "parts"))[2][1] }.Select(v => Math.Round(v.Value))));
             Near("log: delay", 14, Get(plain, "delay"), .01);

@@ -32,9 +32,32 @@ class Checks
         Console.WriteLine("PASS " + name);
     }
 
+    static void CheckActivity()
+    {
+        var start = DateTime.UtcNow;
+        long stamp = start.ToFileTimeUtc();
+        Func<int,string,long,long,ProcessTable.Entry> item = (id,name,cpu,born) =>
+            new ProcessTable.Entry { Id = id, Name = name, Cpu = cpu, Started = stamp + born };
+        var before = new[] { item(15,"LeagueClient",10000000,-1), item(19,"old",80000000,-1) };
+        var after = new[] { item(0,"Idle",80000000,0), item(11,"League of Legends",60000000,0),
+            item(13,"LOL-OPTIMIZE",2000000,0), item(15,"LeagueClient",15000000,-1),
+            item(17,"LeagueClientUxRender",5000000,1), item(19,"leagueclientuxrender",10000000,1),
+            item(21,"NoBaseline",400000000,-1), item(23,"Tool",2500000,1) };
+        var usage = MatchActivity.Usage(before, after, start, start.AddSeconds(2));
+        var row = MatchActivity.Summarize(usage, 2);
+        Check(usage.Count == 3 && row.background == 1.12, "background excludes game, optimizer, idle and missing baseline");
+        Check(row.lobby == 1 && row.cores == .75 && row.top == "LeagueClientUxRender", "lobby, grouped processes and reused PID");
+        Check(row.watts == null && row.mhz == null && row.util == null && row.temp == null, "missing GPU metrics remain unknown");
+        var encoded = MatchReports.EncodeSamples(new System.Collections.Generic.List<MatchActivity> { row });
+        var decoded = new System.Web.Script.Serialization.JavaScriptSerializer().Deserialize<MatchActivity[]>(encoded);
+        Check(decoded.Length == 1 && decoded[0].top == row.top && decoded[0].watts == null, "chart samples round trip independently of list summaries");
+        Check(MatchActivity.Usage(before, after, start, start).Count == 0, "invalid sample interval");
+    }
+
     [STAThread]
     static void Main(string[] args)
     {
+        CheckActivity();
         string path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString());
         Directory.CreateDirectory(path);
         string p = path + "\\settings.ini";

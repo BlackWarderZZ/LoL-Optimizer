@@ -32,7 +32,9 @@ internal sealed class MatchReport
     // Seconds from the chart origin, action (0 off, 1 bind, 2 conflict, 3 clear, 4 already bound), requested CPU.
     public List<double[]> bindingEvents;
     // One value per point: frames per second, the longest frame in ms. Null while another window was in front.
-    public List<double?> fps, peak;
+    public List<double?> fps, peak, low5;
+    // Keep the sample stream opaque to list and history scans. Only an expanded chart parses it.
+    public string samples;
     public List<double[]> away;
     // Percent of the play time below 60, 100, 144 and 200 frames per second, and above.
     public List<double> share;
@@ -58,6 +60,10 @@ internal static class MatchReports
     internal const double Settle = 2;
 
     private static JavaScriptSerializer Json() { return new JavaScriptSerializer { MaxJsonLength = Int32.MaxValue }; }
+    internal static string EncodeSamples(List<MatchActivity> points)
+    {
+        return points.Count == 0 ? null : Json().Serialize(points);
+    }
     private static string Folder(string data) { return Path.Combine(data, "matches"); }
 
     // `frames` may be null; the report is then made from what the game wrote down itself. Null when the match was too short for either.
@@ -101,6 +107,7 @@ internal static class MatchReports
         var time = new double[seconds];
         var peak = new double[seconds];
         var kept = new List<float>(log.Step.Length);
+        var windows = new int[(seconds + 4) / 5];
         var slow = new List<double[]>();
         var cpuCounts = new int[64];
         bool hasCpu = log.Cpu != null && log.Cpu.Length == log.Step.Length + 1;
@@ -119,6 +126,7 @@ internal static class MatchReports
                 time[s] += step;
                 peak[s] = Math.Max(peak[s], step);
                 kept.Add((float)(step * 1000));
+                windows[s / 5]++;
                 parts[Math.Min(2, (int)(at * 3 / r.length))].Add((float)(step * 1000));
                 total += step;
                 int wait = log.Wait[i];
@@ -139,7 +147,6 @@ internal static class MatchReports
         }
         // A recording that began late in the match says less than the game's own log.
         if (total < Math.Max(60, (r.length - r.away.Sum(a => Math.Min(a[1], r.length) - a[0])) / 2)) return false;
-        kept.Sort();
         r.source = "frames";
         r.presentCpu = cpuCounts.Sum() > 0 ? cpuCounts : null;
         r.presenterChanges = switches;
@@ -154,6 +161,24 @@ internal static class MatchReports
             r.peak.Add(known ? Math.Round(peak[s] * 1000, 1) : (double?)null);
             if (known) share[Step(count[s] / time[s])]++;
         }
+        // Keep chronological order until we have computed each local low from the actual frame intervals.
+        r.low5 = new List<double?>();
+        int offset = 0;
+        foreach (int size in windows)
+        {
+            int start = r.low5.Count * 5;
+            double? low = null;
+            if (size >= 100 && start + 5 <= r.length && !Away(r, start - 1, start + 5.3)
+                && r.fps.GetRange(start, 5).All(v => v.HasValue))
+            {
+                var local = kept.GetRange(offset, size);
+                local.Sort();
+                low = Low(local, 100);
+            }
+            r.low5.Add(low);
+            offset += size;
+        }
+        kept.Sort();
         r.share = share.Select(n => Math.Round(100 * n / share.Sum(), 1)).ToList();
         r.parts = parts.Select(p =>
         {

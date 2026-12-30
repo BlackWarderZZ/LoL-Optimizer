@@ -387,6 +387,26 @@ class WebSmoke
 
     static async Task CheckGraphicsPreset(object web, Form window)
     {
+        const string sample = @"(()=> {
+          const r={source:'frames',avg:180,from:0,every:1,length:29,away:[[8,9]],fps:Array(30).fill(200),peak:Array(30).fill(6),
+            load:[['League of Legends',2],['LoL-Optimize.exe',1],['Tool',.5],['LeagueClientUx',.33],['LeagueClientUxRender',.11]],low5:[190,null,null,80,120,20]};
+          r.fps[7]=5; r.fps[12]=null; r.fps[16]=80; r.fps[26]=2;
+          const html=reportDetail(r,{});
+          if (!html.includes('0:15 · 176 FPS') || !html.includes('1% Low 80') || html.includes('League of Legends') ||
+            html.includes('LoL-Optimize') || !html.includes('Tool 0.50') || !html.includes('大厅进程平均占用 0.44') || !html.includes('没有后台') ||
+            frameWindow(r,7) || frameWindow(r,12) || frameWindow(r,26) || lowWindows({...r,source:'log'})) return false;
+          r.activity=[{t:16,span:2.5,background:1.3,lobby:.8,top:'<tool>',cores:.5,watts:85.1,util:0,mhz:null},
+            {t:20,span:2.5,background:1,lobby:0,watts:120}];
+          r.activity[1].cores=0;
+          r.samples=JSON.stringify(r.activity); delete r.activity; readSamples(r);
+          const bad={samples:'bad'};readSamples(bad);
+          if (bad.activity || r.samples || r.activity.length!==2) return false;
+          const text=windowDetail(r,frameWindow(r,17));
+          return text.includes('85.1 W') && text.includes('0%') && !text.includes('MHz') && !text.includes('120 W')
+            && text.includes('&lt;tool&gt;') && text.includes('大厅合计 0.80') && !text.includes('前 15 秒均值');
+        })()";
+        await WaitForValue(web, sample,"true");
+        Console.WriteLine("PASS low windows, focus gaps, legacy background, GPU samples and escaped process names");
         // A measured peak is not an FPS cap. Count transitions, not repeated polls.
         const string detail = "reportDetail({source:'frames',avg:234,highest:240,lowest:90,low01:100," +
             "hitches:1,hitch:[[39.4,23]],bindingEvents:[[40,2,12],[40.5,3,12],[50,2,12],[50.5,3,12]]," +

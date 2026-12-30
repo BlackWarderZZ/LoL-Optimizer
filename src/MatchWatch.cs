@@ -7,7 +7,7 @@ using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 
-// Records the frames of a running match and keeps a report of it. Nothing is calculated while the game runs.
+// Records the frames of a running match and keeps a report of it. Frame statistics are calculated after play.
 internal sealed partial class PreloadWindow
 {
     private FrameRecorder recorder;
@@ -25,7 +25,7 @@ internal sealed partial class PreloadWindow
             {
                 // Binding succeeds some time after the start, so it is noted whenever it is seen.
                 var m = machine;
-                if (m != null && ++ticks % 8 == 0) Task.Run(() => m.Sample());
+                if (m != null && recorder != null && ui.RecordFrames) m.QueueSample(++ticks % 8 == 0, message => WebLog.Add(message));
                 if (bindThread.Checked && Tone(affinityStatus.DotColor) == "ok") followedWith["bound"] = true;
                 if (MatchResources.ProcessKey(Int32.Parse(followed.Split(':')[0]), followedGame) != followed) FinishMatch();
                 return;
@@ -99,6 +99,7 @@ internal sealed partial class PreloadWindow
             report.load = load;
             // The same zero as the curve: two seconds after the loading screen.
             DateTime zero = (match.LogStart ?? match.Start).AddSeconds((match.PlayFrom ?? 0) + MatchReports.Settle);
+            if (report.source == "frames") report.samples = MatchReports.EncodeSamples(computer.Activity(zero, report.length, report.away));
             report.clock = computer.Clock.Select(c => new[] { Math.Round((c.Key - zero).TotalSeconds), c.Value }).Where(c => c[0] > 0 && c[0] <= report.length).ToList();
         }
         MatchReports.Save(DataDir, report);

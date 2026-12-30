@@ -482,6 +482,12 @@ html[data-page="0"] .news-pill { margin-left: 8px; }
 .rep-hits { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 14px; font-size: 12px; color: var(--text-3); }
 .rep-hits button { padding: 3px 9px; border-radius: 7px; background: rgba(var(--warn-rgb), .1); color: var(--warn); font-size: 12px; font-variant-numeric: tabular-nums; transition: background .15s; }
 .rep-hits button:hover, .rep-hits button:focus-visible { background: rgba(var(--warn-rgb), .2); }
+.rep-slices button { color: var(--a-fg); background: rgba(var(--a-rgb),.08); }
+.rep-slices button:is(:hover,:focus-visible,[aria-pressed=true]) { background: rgba(var(--a-rgb),.19); }
+.rep-window { margin-top: 8px; padding: 10px 12px; background: rgba(var(--a-rgb),.045); border-radius: 9px; font-size: 12px; color: var(--text-2); font-variant-numeric: tabular-nums; line-height: 1.65; overflow-wrap: anywhere; }
+.rep-window small { display: block; color: var(--text-3); font-size: 11.5px; }
+.rep-window b { color: var(--text); }
+.rep-window .sample { display: flex; flex-wrap: wrap; gap: 0 12px; border-top: 1px solid var(--line); padding-block: 4px; }
 .rep-facts { display: flex; flex-wrap: wrap; gap: 6px 20px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 12.5px; color: var(--text-2); }
 .rep-facts > span { display: inline-flex; align-items: center; gap: 7px; }
 .rep-facts > span > svg { width: 15px; height: 15px; color: var(--text-3); }
@@ -1745,15 +1751,15 @@ const HELP_TEXT = {
   window: ["常用的几种大小，最高到 4K，只列出这台显示器放得下的。原始大小最紧凑，多数人够用；窗口越大，文字和地图也会跟着放大。拖动边缘或点最大化只影响这一次，拖乱了点「恢复原始大小」就能回来。", "Common sizes up to 4K; only those that fit this display are listed. The original size is compact and enough for most. Text and the map grow with the window. Dragging an edge or maximizing only affects the current session; Original size brings the window back.", "4K までの一般的な大きさのうち、この画面に収まるものを表示します。標準が最もコンパクトです。ウィンドウに合わせて文字とマップも大きくなります。端のドラッグや最大化はその回だけ有効で、「元のサイズに戻す」で戻せます。"],
   zoom: ["整体放大或缩小界面文字和控件。窗口拉大或最大化时界面会自动跟着放大一些，这里的比例在此基础上再乘。", "Scales text and controls. The interface already grows with a large or maximized window; this is applied on top.", "文字とコントロールを拡大・縮小します。ウィンドウを大きくすると自動でも拡大され、ここの倍率はその上に掛かります。"],
   update: ["从 GitHub 下载新版本；连不上或太慢时自动换到备用线路，不需要代理。SHA-256 校验通过后，在重启时替换程序文件，配置保留。", "Downloads new versions from GitHub and switches to alternative sources when it is unreachable or slow. After the SHA-256 check passes, files are replaced on restart and your settings stay.", "GitHub から新版をダウンロードし、つながらない・遅い場合は別のダウンロード元に切り替えます。SHA-256 の確認後、再起動時にファイルを置き換え、設定は残ります。"],
-  reportFrames: ["线是每秒的平均帧率，浅色带一直画到那一秒里最慢的一帧：带子越窄越稳。\n橙色短线是卡顿：一帧超过 16.7 ms 且比平时长 2.5 倍以上，一秒内的算一次，越高越久。\n灰色区域是切到别的窗口的时间，虚线是你在同一张图上平时的平均帧率。\n1% Low 是最慢那 1% 的帧对应的帧率，0.1% Low 同理。",
-    "The line is the average of each second. The shaded band reaches down to the slowest frame in that second: a narrow band means a steady picture.\nOrange marks are hitches: a frame over 16.7 ms and over 2.5 times the usual length, counted once per second. Taller means longer.\nGrey areas are time in another window. The dashed line is your usual average on this map.\n1% low is the frame rate over the slowest 1% of frames; 0.1% low likewise.",
-    "線は 1 秒ごとの平均、薄い帯はその 1 秒で最も遅いフレームまでを示します。帯が狭いほど安定しています。\nオレンジの印はカクつきです。16.7 ms を超え、普段の 2.5 倍以上のフレームを 1 秒につき 1 回と数えます。高いほど長い停止です。\n灰色は別のウィンドウを表示していた時間、破線は同じマップでの普段の平均です。\n1% Low は最も遅い 1% のフレームのレートで、0.1% Low も同様です。"],
+  reportFrames: ["线是每秒的平均帧率，浅色带一直画到那一秒里最慢的一帧：带子越窄越稳。\n橙色短线是卡顿：一帧超过 16.7 ms 且比平时长 2.5 倍以上，一秒内的算一次，越高越久。\n灰色区域是切到别的窗口的时间，虚线是你在同一张图上平时的平均帧率。\n1% Low 是最慢那 1% 的帧对应的帧率，0.1% Low 同理。\n提交外耗时为平均帧间隔减去平均提交时长的估算值，可能包含等待。低帧时段按 5 秒内的每秒帧率均值排序。",
+    "The line is the average of each second. The shaded band reaches down to the slowest frame in that second: a narrow band means a steady picture.\nOrange marks are hitches: a frame over 16.7 ms and over 2.5 times the usual length, counted once per second. Taller means longer.\nGrey areas are time in another window. The dashed line is your usual average on this map.\n1% low is the frame rate over the slowest 1% of frames; 0.1% low likewise.\nOutside Present estimates the average frame interval less time in Present. It may include waits. Five-second intervals are ranked by mean per-second FPS.",
+    "線は 1 秒ごとの平均、薄い帯はその 1 秒で最も遅いフレームまでを示します。帯が狭いほど安定しています。\nオレンジの印はカクつきです。16.7 ms を超え、普段の 2.5 倍以上のフレームを 1 秒につき 1 回と数えます。高いほど長い停止です。\n灰色は別のウィンドウを表示していた時間、破線は同じマップでの普段の平均です。\n1% Low は最も遅い 1% のフレームのレートで、0.1% Low も同様です。\nPresent 外の時間は平均フレーム間隔から平均 Present 時間を引いた推定値で、待機を含みます。5 秒区間は毎秒の FPS の平均で並べます。"],
   reportLog: ["旧对局没有逐帧数据，只能用游戏自己写的日志：每 10 秒一个平均值，看得出整体起伏，看不出瞬间卡顿和 1% Low。\n灰色区域是切到别的窗口的时间，虚线是你在同一张图上平时的平均帧率。",
     "Earlier matches have no frame data, only the game's own log with one average every 10 seconds. It shows the general course but no short hitches and no 1% low.\nGrey areas are time in another window. The dashed line is your usual average on this map.",
     "以前の試合にはフレーム単位のデータがなく、ゲームログの 10 秒ごとの平均だけです。全体の傾向は分かりますが、瞬間的なカクつきや 1% Low は分かりません。\n灰色は別のウィンドウを表示していた時間、破線は同じマップでの普段の平均です。"],
-  recordFrames: ["对局开始后记下每一帧的时间，打完自动算出平均、1% Low、卡顿和整局曲线，保存在配置目录的 matches 文件夹，最多留 400 局。\n数据来自 Windows 公开的画面提交事件，不打开、不读取、不修改游戏。\n切到别的窗口的时间不计入。关闭后仍能看到游戏日志里每 10 秒的平均帧率。",
-    "Notes the time of every frame during a match, then works out the average, 1% low, hitches and the curve. Reports are kept in the matches folder of the configuration directory, up to 400.\nThe data comes from the frame events Windows publishes; the game is not opened, read or changed.\nTime in other windows is not counted. When off, the 10-second averages in the game's log are still shown.",
-    "試合中の各フレームの時刻を記録し、終了後に平均、1% Low、カクつき、推移を計算します。設定フォルダーの matches に最大 400 試合を保存します。\nWindows が公開する描画イベントを使い、ゲームを開いたり読み書きしたりしません。\n別のウィンドウを表示していた時間は除きます。オフでもゲームログの 10 秒平均は表示されます。"],
+  recordFrames: ["对局开始后记下每一帧的时间，打完自动算出平均、1% Low、卡顿和整局曲线，保存在配置目录的 matches 文件夹，最多留 400 局。\n使用 Windows 画面提交事件。约每 2.5 秒在本地记录后台 CPU 用量、最忙的进程名和可用的 NVIDIA 显卡读数。\n切到别的窗口的时间不计入。关闭后仍能看到游戏日志里每 10 秒的平均帧率。",
+    "Notes the time of every frame during a match, then works out the average, 1% low, hitches and the curve. Reports are kept in the matches folder of the configuration directory, up to 400.\nUses Windows frame events. Stores background CPU usage, the busiest process name and available NVIDIA readings locally about every 2.5 seconds.\nTime in other windows is not counted. When off, the 10-second averages in the game's log are still shown.",
+    "試合中の各フレームの時刻を記録し、終了後に平均、1% Low、カクつき、推移を計算します。設定フォルダーの matches に最大 400 試合を保存します。\nWindows の描画イベントを使用し、約 2.5 秒ごとにバックグラウンド CPU 使用量、最も負荷の高いプロセス名と取得可能な NVIDIA の値をローカルに保存します。\n別のウィンドウを表示していた時間は除きます。オフでもゲームログの 10 秒平均は表示されます。"],
   autoUpdate: ["每 3 小时检查一次，挂在托盘时也会，对局中不检查。发现新版本时，右上角会出现更新按钮，托盘图标和任务栏会出现红点，Windows 通知每个版本只弹一次。下载和安装都需要你确认。", "Checks every 3 hours, also in the tray, and never during a match. An update button appears at the top right and a red dot on the tray icon and the taskbar button; Windows announces each version once. You confirm the download and install.", "3 時間ごとに確認します（トレイ常駐中も、試合中は除く）。新バージョンがあると右上に更新ボタン、トレイアイコンとタスクバーに赤い点が表示され、Windows 通知はバージョンごとに 1 回です。ダウンロードとインストールは確認後に行います。"],
   diag: ["把版本、Windows 版本、CPU、显卡、客户端路径和自检结果复制到剪贴板。不包含账号或个人信息。",
     "Copies the version, Windows build, CPU, GPU, client paths and self-check result to the clipboard. No account or personal data.",
@@ -1852,7 +1858,7 @@ for (const [zh, en, ja] of [
   ["前期", "Early", "序盤"], ["中期", "Mid", "中盤"], ["后期", "Late", "終盤"],
   ["60 以下", "Below 60", "60 未満"], ["200 以上", "Over 200", "200 以上"],
   ["最低 / 最高", "Lowest / highest", "最低 / 最高"],
-  ["处理器每帧", "Processor per frame", "CPU / フレーム"], ["平均每帧", "Average frame", "平均フレーム時間"], ["显卡每帧", "Graphics per frame", "GPU / フレーム"],
+  ["提交外耗时", "Outside Present", "Present 外の時間"], ["平均每帧", "Average frame", "平均フレーム時間"], ["显卡每帧", "Graphics per frame", "GPU / フレーム"],
   ["处理器频率", "Processor speed", "CPU クロック"], ["网络延迟", "Network delay", "ネットワーク遅延"], ["丢包", "Packet loss", "パケットロス"], ["延迟", "Delay", "遅延"], ["延迟 ", "delay ", "遅延 "],
   ["这局没有明显卡顿", "No noticeable hitches in this match", "目立ったカクつきはありません"], [" 次", " times", " 回"],
   ["瓶颈在处理器，显卡还有余量", "Limited by the processor; the graphics card has room to spare", "CPU がボトルネック。GPU には余裕があります"], ["瓶颈在显卡", "Limited by the graphics card", "GPU がボトルネック"],
@@ -2033,6 +2039,18 @@ for (const [zh, en, ja] of [
   ["。只改所选客户端，下次进局生效。", ". Applies to this client on next launch.", "。次回起動時にこのクライアントに適用されます。"],
   ["本次频率偏低，建议接电并在空闲时复测。", "Lower reading. Retest on AC while idle.", "低めの測定値です。電源接続後、アイドル時に再測定してください。"],
   ["设置或游戏目录已变化，请核对后再操作。", "Settings or game folder changed. Review and retry.", "設定またはゲームフォルダーが変わりました。再確認してください。"],
+  ["低帧时段", "Lowest FPS", "低 FPS 区間"],
+  ["点击曲线可查看其他时段", "Click the chart to inspect another interval", "グラフをクリックして別の区間を表示"],
+  ["该时段切出游戏或数据不全", "Out of focus or incomplete interval", "非アクティブまたはデータ不足"],
+  ["该时段没有后台和显卡采样", "No background or GPU samples here", "この区間の CPU・GPU サンプルなし"],
+  ["同期读数不能单独证明卡顿原因", "Concurrent readings alone cannot establish the cause", "同時刻の値だけでは原因を特定できません"],
+  ["前 15 秒均值", "Prior 15 s mean", "直前 15 秒平均"],
+  ["后台 CPU", "Background CPU", "バックグラウンド CPU"],
+  ["大厅进程平均占用", "Average lobby CPU usage", "ロビーの平均 CPU 使用量"],
+  [" 个逻辑核", " logical cores", " 論理コア"],
+  ["大厅合计", "Lobby total", "ロビー合計"],
+  ["最忙进程", "Top process", "最大負荷"],
+  ["CPU 按逻辑核折算，含大厅。显卡为区间末整卡读数。", "CPU in logical cores, including the lobby. GPU readings are device-wide at interval end.", "CPU はロビーを含む論理コア換算。GPU は区間末のデバイス全体の値です。"],
   ["项已开启", "enabled", "項目オン"],
   ["已全部开启", "All enabled", "すべてオン"],
   ["还原到原始设置", "Restore original settings", "元の設定に戻す"],
@@ -3565,8 +3583,18 @@ function toggleMatch(id) {
 }
 function onlyMatch(id) { S.open.forEach(o => { if (o !== id) toggleMatch(o); }); if (!S.open.has(id)) toggleMatch(id); S.auto = null; S.show = id; }
 function askReport(id) { if (S.reports[id]) drawReport(id); else send("report", { id }); }
+function readSamples(r) {
+  if (!r.samples) return;
+  try {
+    const rows = JSON.parse(r.samples);
+    if (Array.isArray(rows)) r.activity = rows.filter(p => p && Number.isFinite(p.t) && Number.isFinite(p.span) &&
+      Number.isFinite(p.background) && Number.isFinite(p.lobby) && Number.isFinite(p.cores));
+  } catch (_) { /* A broken sample stream must not hide the frame chart. */ }
+  delete r.samples;
+}
 function onReport(m) {
   if (!m.report) return;
+  readSamples(m.report);
   S.reports[m.id] = m.report; if (S.open.has(m.id)) drawReport(m.id, true);
 }
 const clock = s => Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0");
@@ -3582,10 +3610,62 @@ function drawReport(id, fresh) {
 }
 const list = items => items.join(["zh", "zh-Hant"].includes(S.ui.language) ? "、" : ", ");
 const QUALITY = ["很低", "低", "中", "高", "极高"];
+// Fixed intervals keep the five-second lows aligned with the original frame buckets.
+function frameWindow(r, t) {
+  const at = Math.floor(t / 5) * 5;
+  if (r.source !== "frames" || r.every !== 1 || r.from !== 0 || at < 0 || at + 5 > r.length ||
+      (r.away || []).some(([a,b]) => a - .3 < at + 5 && b + 1 > at)) return null;
+  const fps = (r.fps || []).slice(at, at + 5), peak = (r.peak || []).slice(at, at + 5).filter(Number.isFinite);
+  if (fps.length !== 5 || !fps.every(v => Number.isFinite(v) && v > 0)) return null;
+  return { at, avg: mean(fps), low: (r.low5 || [])[at / 5], peak: peak.length === 5 ? Math.max(...peak) : null };
+}
+function sampleRow(p, reference) {
+  const gpu = [["watts"," W"],["mhz"," MHz"],["temp"," °C"],["util","%"]]
+    .filter(([key]) => Number.isFinite(p[key])).map(([key,u]) => p[key]+u);
+  const cpu = ["后台 CPU "+p.background.toFixed(2), "大厅合计 "+p.lobby.toFixed(2)];
+  if (p.top) cpu.push("最忙进程 "+p.top+" "+p.cores.toFixed(2));
+  return '<div class="sample"><b>'+ (reference ? "前 15 秒均值" : clock(Math.max(0,p.t-p.span))+"–"+clock(p.t)) +'</b><span>'+esc(cpu.join(" · "))+'</span>'+
+    (gpu.length ? '<span>NVIDIA '+esc(gpu.join(" · "))+'</span>' : "")+'</div>';
+}
+function windowDetail(r, w) {
+  if (!w) return "该时段切出游戏或数据不全";
+  const summary = [clock(w.at)+"–"+clock(w.at+5), w.avg.toFixed(1)+" FPS"];
+  if (Number.isFinite(w.low)) summary.push("1% Low "+w.low.toFixed(1));
+  if (w.peak != null) summary.push("最慢一帧 "+w.peak.toFixed(1)+" ms");
+  const points = (r.activity || []).filter(p => p.span > 0 && p.span <= 5 && Number.isFinite(p.background) && Number.isFinite(p.lobby));
+  const here = points.filter(p => p.t >= w.at && p.t < w.at + 5);
+  let html = '<b>'+esc(summary.join(" · "))+'</b>';
+  if (!here.length) return html+'<small>该时段没有后台和显卡采样</small>';
+  const prev = points.filter(p => p.t >= w.at - 15 && p.t < w.at);
+  if (prev.length >= 5 && prev.every((p,i) => !i || p.t - prev[i-1].t < 4) &&
+      prev[0].t <= w.at-12 && prev[prev.length-1].t >= w.at-3) {
+    const ref = {};
+    for (const k of ["background","lobby","watts","mhz","temp","util"]) {
+      const values = prev.map(p => p[k]);
+      if (values.every(Number.isFinite)) ref[k] = +mean(values).toFixed(k === "background" || k === "lobby" ? 2 : 1);
+    }
+    html += sampleRow(ref, true);
+  }
+  return html + here.map(p => sampleRow(p, false)).join("") +
+    '<small>CPU 按逻辑核折算，含大厅。显卡为区间末整卡读数。同期读数不能单独证明卡顿原因</small>';
+}
+function lowWindows(r) {
+  if (r.source !== "frames" || r.every !== 1 || !r.fps) return "";
+  const slow = [];
+  for (let t=0; t+5<=r.fps.length; t+=5) {
+    const w=frameWindow(r,t);
+    if (w) slow.push(w);
+  }
+  if (!slow.length) return "";
+  slow.sort((a,b) => a.avg-b.avg);
+  return '<div class="rep-hits rep-slices"><span>低帧时段 · 5 s</span>'+
+    slow.slice(0,3).map((w,i) => '<button data-at="'+(w.at+2.5)+'" aria-pressed="'+(i===0)+'">'+clock(w.at)+' · '+Math.round(w.avg)+' FPS</button>').join("")+
+    '<span>点击曲线可查看其他时段</span></div><div class="rep-window" aria-live="polite">'+windowDetail(r,slow[0])+'</div>';
+}
 function reportDetail(r, x) {
   const full = r.source === "frames", on = r.on || {}, line = (name, value, hot) => value == null || value === "" ? "" : `<div class="rep-line"><span>${name}</span><b${hot ? ' class="hot"' : ""}>${esc(value)}</b></div>`;
   const ms = v => v == null ? null : v.toFixed(1) + " ms", speed = r.clock && r.clock.length ? mean(r.clock.map(c => c[1])) : null, busy = full && r.wait != null ? 1000 / r.avg - r.wait : null;
-  const numbers = (full ? line("0.1% Low", Math.round(r.low01)) : "") + line("最低 / 最高", Math.round(r.lowest) + " / " + Math.round(r.highest)) + line(busy ? "处理器每帧" : "平均每帧", ms(busy || 1000 / r.avg)) + line("显卡每帧", ms(r.gpu)) +
+  const numbers = (full ? line("0.1% Low", Math.round(r.low01)) : "") + line("最低 / 最高", Math.round(r.lowest) + " / " + Math.round(r.highest)) + line(busy > 0 ? "提交外耗时" : "平均每帧", ms(busy > 0 ? busy : 1000 / r.avg)) + line("显卡每帧", ms(r.gpu)) +
     line("处理器频率", speed && speed.toFixed(1) + " GHz") + line("网络延迟", r.delay == null ? null : Math.round(r.delay) + " ms") + line("丢包", r.lost == null ? null : r.lost + "%", r.lost >= 1);
   const names = ["60 以下", "60–100", "100–144", "144–200", "200 以上"], share = (r.share || []).map((v, i) => [names[i], v, i < 2]).reverse();
   const parts = (r.parts || []).map((p, i) => [["前期", "中期", "后期"][i], p[0], p[1]]), most = Math.max(...parts.map(p => p[1] || 0), 1);
@@ -3614,11 +3694,13 @@ function reportDetail(r, x) {
   if (on.cap>=20 && r.avg>=on.cap*.96 && r.avg<=on.cap*1.04)
     facts.push(["i-gauge", "平均帧率接近驱动上限"]);
   if (r.clock && r.clock.length > 11) { const n = Math.floor(r.clock.length / 4), first = mean(r.clock.slice(0, n).map(c => c[1])), last = mean(r.clock.slice(-n).map(c => c[1])); if (last < first * .92) facts.push(["i-warn", `处理器后期降频 ${first.toFixed(1)} → ${last.toFixed(1)} GHz`]); }
-  const load = r.load || [], all = load.reduce((a, b) => a + b[1], 0);
+  const load = (r.load || []).filter(([name]) => !/^(League of Legends|LoL-Optimize)(\.exe)?$/i.test(name)), all = load.reduce((a, b) => a + b[1], 0);
+  const lobby = load.reduce((sum, [name, cores]) => sum + (/^LeagueClient(?:Ux(?:Render)?)?(\.exe)?$/i.test(name) ? cores : 0), 0);
+  if (lobby >= .01) facts.push(["i-cpu", "大厅进程平均占用 "+lobby.toFixed(2)+" 个逻辑核"]);
   if (all >= .1) facts.push(["i-layers", `后台占 ${all.toFixed(1)} 个核心：${list(load.slice(0, 3).filter(l => l[1] >= .03).map(l => `${l[0]} ${l[1].toFixed(2)}`))}`]);
   const used = [on.driver && ("NVIDIA "+on.driver),on.preload && "自动预读", on.bound ? `已绑核 CPU ${on.lastConfirmedCpu >= 0 ? on.lastConfirmedCpu : on.core}` : on.bind && "绑核未成功", on.bound && on.boost && "提升优先级", Number.isInteger(on.latency) && ("低延迟 · "+latencyLabel(on.latency)), Number.isInteger(on.cap) && ("驱动最高帧率 · "+driverCap(on.cap)), r.filter && `NVIDIA 滤镜 ${r.filter}`].filter(Boolean);
   if (on.quality) used.push(`画质：环境${QUALITY[on.quality[0]]}`, `特效${QUALITY[on.quality[1]]}`, `角色${QUALITY[on.quality[2]]}`, on.quality[3] ? `阴影${QUALITY[on.quality[3]]}` : "阴影关");
-  return grid + hits + `<div class="rep-facts">${facts.map(([i, f]) => `<span>${icon(i)}${esc(f)}</span>`).join("")}<span class="with">${esc(!full ? "这局没有逐帧记录，曲线来自游戏日志，每 10 秒一个平均值。" : used.length ? "对局记录 · " + list(used) : "这局没有开启预读和绑核。")}${helpMark(full ? "reportFrames" : "reportLog")}</span></div>`;
+  return grid + hits + lowWindows(r) + `<div class="rep-facts">${facts.map(([i, f]) => `<span>${icon(i)}${esc(f)}</span>`).join("")}<span class="with">${esc(!full ? "这局没有逐帧记录，曲线来自游戏日志，每 10 秒一个平均值。" : used.length ? "对局记录 · " + list(used) : "这局没有开启预读和绑核。")}${helpMark(full ? "reportFrames" : "reportLog")}</span></div>`;
 }
 // Frame rate over the match: the line is the average, the band reaches down to the longest frame of that moment. Below it the delay to the server.
 function drawChart(id, r, x, box, fresh) {
@@ -3658,8 +3740,10 @@ function unprobe() { document.querySelectorAll("#matches .rep-tip:not([hidden])"
 function probe(id, t, pick) {
   const g = gameOf(id), c = S.charts[id], r = S.reports[id]; if (!g || !c || !r) return;
   const box = g.querySelector(".rep-chart"), tip = box.querySelector(".rep-tip"), mark = box.querySelector(".probe"), px = c.X(t);
-  const p = c.pts.reduce((a, b) => Math.abs(b.t - t) < Math.abs(a.t - t) ? b : a), gone = r.away.find(a => t >= a[0] && t <= a[1]);
-  const near = (r.hitch || []).filter(h => pick ? h[0] === t : Math.abs(c.X(h[0]) - px) < 5).sort((a, b) => b[1] - a[1])[0], delay = c.delays.find(d => Math.abs(d.t - t) <= 5 && d.v != null);
+  const gone = r.away.find(a => t >= a[0] && t <= a[1]);
+  const p = r.every === 1 && r.from === 0 ? { t, f: gone ? null : r.fps[Math.floor(t)], ms: r.peak[Math.floor(t)] }
+    : c.pts.reduce((a, b) => Math.abs(b.t - t) < Math.abs(a.t - t) ? b : a);
+  const near = (r.hitch || []).filter(h => pick ? h[0] === t : Math.floor(h[0]) === Math.floor(t) && Math.abs(c.X(h[0]) - px) < 5).sort((a, b) => b[1] - a[1])[0], delay = c.delays.find(d => Math.abs(d.t - t) <= 5 && d.v != null);
   if (!p.f && !gone) { unprobe(); return; }
   const html = `<b>${clock(near ? near[0] : Math.max(0, p.f ? p.t : t))}</b> · ` + (p.f ? `<b>${Math.round(p.f)}</b> FPS` + (near ? ` · 卡顿 ${near[1].toFixed(0)} ms` : p.ms ? ` · 最慢一帧 ${p.ms.toFixed(1)} ms` : "") : "切到了别的窗口") + (delay ? ` · 延迟 ${Math.round(delay.v)} ms` : "");
   const detail = near && near.length >= 6 ? [
@@ -3677,13 +3761,29 @@ function probe(id, t, pick) {
 }
 function watchReports() {
   const box = $("matches"), idOf = e => e.closest(".game").dataset.id;
-  box.addEventListener("click", e => { const row = e.target.closest("button.match"), hit = e.target.closest("[data-at]"); if (row) toggleMatch(idOf(row)); else if (hit) probe(idOf(hit), +hit.dataset.at, true); });
+  function chartTime(area, clientX) {
+    const c = S.charts[idOf(area)], rect = area.getBoundingClientRect();
+    return c && rect.width ? Math.max(0, Math.min(c.total - .001, ((clientX - rect.left) * c.W / rect.width - c.left) / (c.W - c.left - 4) * c.total)) : null;
+  }
+  box.addEventListener("click", e => {
+    const row = e.target.closest("button.match"), hit = e.target.closest("[data-at]"), area = e.target.closest(".rep-chart");
+    if (row) return toggleMatch(idOf(row));
+    if (!hit && !area) return;
+    const id = idOf(hit || area), t = hit ? +hit.dataset.at : chartTime(area, e.clientX);
+    if (t == null) return;
+    probe(id, t, true);
+    const game = gameOf(id), panel = game.querySelector(".rep-window");
+    if (!panel) return;
+    const r = S.reports[id], w = frameWindow(r, t);
+    panel.innerHTML = windowDetail(r, w);
+    game.querySelectorAll(".rep-slices button").forEach(b => b.setAttribute("aria-pressed", String(!!w && +b.dataset.at === w.at+2.5)));
+  });
   for (const type of ["pointerover", "focusin"]) box.addEventListener(type, e => { const hit = e.target.closest("[data-at]"); if (hit) probe(idOf(hit), +hit.dataset.at, true); });
   box.addEventListener("pointerleave", unprobe);
   box.addEventListener("pointermove", e => {
     const area = e.target.closest(".rep-chart"); if (!area) { if (!e.target.closest("[data-at]")) unprobe(); return; }
-    const c = S.charts[idOf(area)], rect = area.getBoundingClientRect(); if (!c) return;
-    probe(idOf(area), Math.max(0, Math.min(c.total, ((e.clientX - rect.left) * c.W / rect.width - c.left) / (c.W - c.left - 4) * c.total)));
+    const t = chartTime(area, e.clientX);
+    if (t != null) probe(idOf(area), t);
   });
   let width = 0; new ResizeObserver(() => { const w = Math.round(box.getBoundingClientRect().width); if (w && w !== width && S.page === 5) { width = w; S.open.forEach(id => { if (S.reports[id]) drawReport(id); }); } }).observe(box);
 }
