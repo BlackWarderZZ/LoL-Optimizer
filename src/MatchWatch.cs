@@ -126,11 +126,16 @@ internal sealed partial class PreloadWindow
         {
             using (var nv = new NvidiaProfiles())
             {
+                string driver = nv.DriverVersion();
+                if (driver != null) with["driver"] = driver;
                 var profile = nv.Read(GameExe(game));
                 if (profile == null) return;
                 with["cap"] = profile.Value;
-                int[] raw = LatencyIds.Select(id => nv.ReadValue(profile, id)).Select(v => v.Origin < 0 ? -1 : v.Effective).ToArray();
-                with["latency"] = LatencyMode(raw[0], raw[1], raw[2]);
+                if (NvidiaProfiles.SeesInternal)
+                {
+                    int[] raw = LatencyIds.Select(id => nv.ReadValue(profile, id)).Select(v => v.Origin < 0 ? -1 : v.Effective).ToArray();
+                    with["latency"] = LatencyMode(raw[0], raw[1], raw[2]);
+                }
             }
         }
         // No NVIDIA driver, or one that answers differently.

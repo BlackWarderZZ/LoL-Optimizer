@@ -94,7 +94,7 @@ internal sealed partial class PreloadWindow
         // The window stays cloaked until the first page is drawn; a slow start shows the loading text instead.
         revealTimer.Tick += delegate { Reveal(); };
         Shown += delegate { if (!revealed) revealTimer.Start(); };
-        Activated += delegate { if (page == 3 || page == 4 || page == 8) RefreshPage(page); };
+        Activated += delegate { if (page == 3 || page == 4 || page == 7 || page == 8) RefreshPage(page); };
         liveTimer.Tick += delegate { WatchUpdate(); TrackActiveClient(); WatchFrames(); WatchFilterChannel(); WatchSide(); if (page == 8 && Visible) RefreshLiveNvidia(); };
         Shown += delegate { TrackActiveClient(); liveTimer.Start(); };
         liveTimer.Tick += delegate { CheckAutoProbe(); };
@@ -589,7 +589,7 @@ internal sealed partial class PreloadWindow
         if (!webReady) return;
         if (index == 3) PostSystem();
         if (index == 7) PostGraphicsPreset();
-        if (index == 3 || index == 7 || index == 8) PostAdvanced();
+        if (index == 3 || index == 8) PostAdvanced();
         if (index == 4 || index == 8) RefreshTools();
         if (index == 1 || index == 6) ReportClients();
         if (index == 6) PostStartup();
@@ -823,6 +823,9 @@ internal sealed partial class PreloadWindow
                 break;
             case "graphicsPreset":
                 ApplyGraphicsPreset(Str(m,"path"),Bool(m,"undo"));
+                break;
+            case "presetDriver":
+                ApplyPresetDriver(m);
                 break;
             case "restoreAll":
                 RestoreAll();

@@ -339,18 +339,22 @@ html[data-page="0"] .news-pill { margin-left: 8px; }
 .segs { flex: 1; display: flex; gap: 4px; }
 .segs i { flex: 1; height: 6px; border-radius: 6px; background: rgba(var(--a-rgb), .18); transition: background .3s; }
 .segs i.on { background: var(--a-fg); }
-.plan { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 28px; min-height: 50px; padding: 8px 8px 8px 16px; margin-top: 8px; border: 1px solid var(--line); border-radius: var(--r); }
-.plan-title { font-weight: 500; }
-.plan ul { display: flex; flex-wrap: wrap; gap: 4px 28px; list-style: none; flex: 1; }
-.plan li { display: flex; align-items: baseline; gap: 8px; color: var(--text-3); font-size: 12.5px; white-space: nowrap; }
-.plan li b { font-weight: 600; color: var(--text); }
-.plan li.ok b { color: var(--ok); }
-.plan li svg { width: 14px; height: 14px; align-self: center; margin-right: -3px; color: var(--ok); }
-.preset-list > div { position: relative; display: flex; align-items: center; gap: 14px; padding: 10px 16px; }
-.preset-list > div + div::before { content: ""; position: absolute; left: 50px; right: 0; top: 0; height: 1px; background: var(--line); }
-.preset-list dt { flex: 1; font-size: 13.5px; font-weight: 500; }
-.preset-list dt small { display: block; font-weight: 400; color: var(--text-3); font-size: 12px; }
-.preset-list dd { font-weight: 600; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.driver-plan { padding: 14px 16px; }
+.driver-plan .driver-facts { display:flex; align-items:center; flex-wrap:wrap; gap:8px 22px; color:var(--text-2); }
+.driver-plan .driver-facts b { color:var(--text); font-weight:600; margin-left:6px; font-variant-numeric:tabular-nums; }
+.driver-plan .actions { margin-top:12px; }
+.driver-plan .note { margin:9px 0 0; line-height:1.55; }
+.driver-plan select { min-width:150px; }
+.recent-graphics { overflow-x:auto; }
+.recent-graphics table { width:100%; border-collapse:collapse; text-align:right; font-size:12px; font-variant-numeric:tabular-nums; }
+.recent-graphics td, .recent-graphics th { padding:10px 12px; white-space:nowrap; }
+.recent-graphics th { color:var(--text-2); font-size:11.5px; font-weight:500; background:var(--sunken); }
+.recent-graphics td { border-top:1px solid var(--line); }
+.recent-graphics :is(th,td):first-child { text-align:left; }
+#presetDriverRefresh { margin-left:auto; }
+#graphicsPresetHeader { padding:16px 20px; }
+#graphicsPresetHeader .score { margin-top:12px; }
+[data-page="7"] .label { margin-top:18px; }
 
 /* ---------- preload ---------- */
 .path { min-width: 0; min-height: 34px; display: flex; align-items: center; padding: 7px 12px; border-radius: 8px; background: var(--sunken); border: 1px solid var(--line); font: 12px "Cascadia Mono", Consolas, monospace; color: var(--text-2); overflow-wrap: anywhere; }
@@ -992,32 +996,30 @@ html[data-motion="reduced"] *, html[data-motion="reduced"] *::before, html[data-
             <div class="path" id="presetTargetPath">正在检测客户端…</div>
           </div>
           <div class="actions">
-            <button class="btn big pri" id="applyGraphicsPreset" disabled><svg class="i"><use href="#i-sparkle"/></svg>一键应用</button>
-            <button class="btn big" id="undoGraphicsPreset" disabled><svg class="i"><use href="#i-undo"/></svg>还原初始设置</button>
+            <button class="btn big pri" id="applyGraphicsPreset" disabled><svg class="i"><use href="#i-sparkle"/></svg>一键应用 Windows 设置</button>
+            <button class="btn big" id="undoGraphicsPreset" disabled><svg class="i"><use href="#i-undo"/></svg>还原 Windows 设置</button>
           </div>
           <div class="score"><span><b class="num" id="presetScore">0<small>/3</small></b> 项已开启</span><div class="segs" id="presetSegs"></div></div>
         </div>
-        <div class="plan" id="presetNvidia">
-          <div class="plan-title">NVIDIA 建议值</div>
-          <ul><li id="planLatency">低延迟模式<b>超高</b></li><li id="planFps">驱动最高帧率<b>240 FPS</b></li><li>Battery Boost<b>关闭</b></li></ul>
-          <button class="btn" id="planApply" disabled data-help="planApply"><svg class="i"><use href="#i-bolt"/></svg><span>应用前两项</span></button>
-          <button class="btn ghost" data-go="8">去设置<svg class="i"><use href="#i-arrow"/></svg></button>
-        </div>
         <div class="label">Windows 图形与兼容性 · 本机当前状态</div>
-        <p class="note">打开本页时读取的是本机现在的设置。第一次修改某一项之前，程序会把它的原始值单独保存；之后任何时候点「还原初始设置」，都会把这三项恢复成你第一次使用前的样子。</p>
         <div id="graphicsPresetRows" class="rows"></div>
-        <div class="label">作者推荐配置 · 玩 LOL 时这样设</div>
-        <p class="note">这是作者自己在用的组合（i9-13900HX + RTX 5070 Ti 笔记本，240 FPS 上限）。不同电脑效果不同，可以先照着设，再按自己的帧时间微调。</p>
-        <dl class="card preset-list recommend">
-          <div><span class="ico"><svg class="i"><use href="#i-power"/></svg></span><dt>开机自启 + 关闭到托盘<small>资源预读必须在进入游戏前就在后台运行</small></dt><dd>开启</dd></div>
-          <div><span class="ico"><svg class="i"><use href="#i-preload"/></svg></span><dt>资源预读<small>峡谷 + 大乱斗、共用资源、本局英雄、着色器缓存、进局自动开始、低内存保护</small></dt><dd>全部开启</dd></div>
-          <div><span class="ico"><svg class="i"><use href="#i-cpu"/></svg></span><dt>出帧线程<small>自动绑定到推荐的性能核，并提高该线程优先级</small></dt><dd>开启</dd></div>
-          <div><span class="ico"><svg class="i"><use href="#i-sparkle"/></svg></span><dt>Windows 三项<small>禁用全屏优化、窗口化游戏优化、高性能 GPU（本页一键应用）</small></dt><dd>开启</dd></div>
-          <div><span class="ico"><svg class="i"><use href="#i-bolt"/></svg></span><dt>NVIDIA 低延迟模式<small>本页或「硬件设备」页一键写入驱动</small></dt><dd>超高</dd></div>
-          <div><span class="ico"><svg class="i"><use href="#i-gauge"/></svg></span><dt>帧率上限<small>用驱动限帧，略低于你能稳定跑到的帧率；游戏内帧率设为不限制</small></dt><dd>240 FPS</dd></div>
-          <div><span class="ico"><svg class="i"><use href="#i-battery"/></svg></span><dt>Battery Boost（笔记本）<small>插电玩游戏，并关闭它以免用电池时被锁帧</small></dt><dd>关闭</dd></div>
-          <div><span class="ico"><svg class="i"><use href="#i-layers"/></svg></span><dt>覆盖层<small>只保留需要的一个监控浮窗，其他游戏内覆盖层尽量关闭</small></dt><dd>精简</dd></div>
-        </dl>
+        <div class="label">NVIDIA 驱动 · 单独调整<button id="presetDriverRefresh" class="btn ghost"><svg class="i"><use href="#i-refresh"/></svg>刷新状态</button></div>
+        <div class="card driver-plan" id="presetNvidia">
+          <div class="driver-facts">
+            <span>驱动版本<b id="planVersion">—</b></span>
+            <span>低延迟模式<b id="planLatency">—</b></span>
+            <span>驱动最高帧率<b id="planFps">—</b></span>
+          </div>
+          <p class="note" id="planScope">正在读取驱动配置…</p>
+          <div class="actions">
+            <select id="planChoice" aria-label="单项调整" disabled><option value="">保持当前设置</option></select>
+            <button class="btn" id="planApply" disabled data-help="planApply">应用所选项</button>
+            <button class="btn ghost" data-go="8">硬件设备<svg class="i"><use href="#i-arrow"/></svg></button>
+          </div>
+        </div>
+        <div class="label">最近对局 · 帧率与驱动</div>
+        <div id="presetRecent" class="card recent-graphics" hidden></div>
+        <p class="note" id="presetRecentNote">正在读取本机当前设置…</p>
       </section>
 
       <!-- 8 hardware -->
@@ -1031,19 +1033,19 @@ html[data-motion="reduced"] *, html[data-motion="reduced"] *::before, html[data-
                 <div class="txt"><b>驱动配置<i class="help" data-help="driverConfig"><svg class="i"><use href="#i-info"/></svg></i></b><span id="driverScope">驱动按游戏程序匹配配置。国服和国际服共用一个配置时，改动会同时影响两端。</span></div>
                 <div class="tail"><select id="driverClient" aria-label="选择 NVIDIA 目标客户端"><option value="cn">国服 WeGame</option><option value="riot">国际服 Riot</option></select>
                   </div></div>
-              <div class="row preset" id="fps-cn" data-driver-client="cn"><span class="ico"><svg class="i"><use href="#i-gauge"/></svg></span>
+              <div class="row" id="fps-cn" data-driver-client="cn"><span class="ico"><svg class="i"><use href="#i-gauge"/></svg></span>
                 <div class="txt"><b><span class="t">驱动最高帧率 · 国服</span><i class="help" data-help="fps"><svg class="i"><use href="#i-info"/></svg></i></b><span class="driver-state">正在读取驱动配置…</span></div>
                 <div class="tail"><input type="number" min="20" max="1000" value="240" aria-label="目标帧率"><span class="unit">FPS</span>
                   <button class="btn" data-fps="fpsTarget" disabled data-help="fpsTarget">保存目标</button>
                   <button class="btn pri" data-fps="fpsApply" disabled data-help="fpsApply">应用</button>
                   <button class="btn" data-fps="fpsUndo" disabled data-help="fpsUndo">还原</button></div></div>
-              <div class="row preset" id="fps-riot" data-driver-client="riot"><span class="ico"><svg class="i"><use href="#i-gauge"/></svg></span>
+              <div class="row" id="fps-riot" data-driver-client="riot"><span class="ico"><svg class="i"><use href="#i-gauge"/></svg></span>
                 <div class="txt"><b>驱动最高帧率 · 国际服<i class="help" data-help="fps"><svg class="i"><use href="#i-info"/></svg></i></b><span class="driver-state">正在读取驱动配置…</span></div>
                 <div class="tail"><input type="number" min="20" max="1000" value="240" aria-label="目标帧率"><span class="unit">FPS</span>
                   <button class="btn" data-fps="fpsTarget" disabled data-help="fpsTarget">保存目标</button>
                   <button class="btn pri" data-fps="fpsApply" disabled data-help="fpsApply">应用</button>
                   <button class="btn" data-fps="fpsUndo" disabled data-help="fpsUndo">还原</button></div></div>
-              <div class="row preset" id="latencyRow"><span class="ico"><svg class="i"><use href="#i-bolt"/></svg></span>
+              <div class="row" id="latencyRow"><span class="ico"><svg class="i"><use href="#i-bolt"/></svg></span>
                 <div class="txt"><b>NVIDIA 低延迟模式<i class="help" data-help="latency"><svg class="i"><use href="#i-info"/></svg></i></b><span id="latencyState">正在读取驱动配置…</span></div>
                 <div class="tail"><button class="btn ghost" id="latencyUndo" hidden><svg class="i"><use href="#i-undo"/></svg>还原</button><div class="seg" id="latencyMode" role="group" aria-label="NVIDIA 低延迟模式"></div>
                   <button class="btn" id="latencyOpen" data-act="nvApp" data-help="nvGuide" hidden><svg class="i"><use href="#i-open"/></svg>打开 NVIDIA 设置</button></div></div>
@@ -1100,7 +1102,7 @@ const PAGES = [
   ["覆盖层与工具", "检测录屏、监控与覆盖层工具，快速切换 RTSS 和 NVIDIA 覆盖层", "i-layers"],
   ["对局复盘", "每局的帧数波动，打完自动记录", "i-chart"],
   ["设置", "语言、外观、启动方式与更新", "i-gear"],
-  ["一键优化", "按本机支持的项目批量应用，所有改动都可以还原", "i-sparkle"],
+  ["一键优化", "Windows 设置一键应用，NVIDIA 驱动设置单独调整", "i-sparkle"],
   ["硬件设备", "NVIDIA 驱动设置、覆盖层快捷操作与鼠标", "i-gpu"],
 ];
 const ACCENTS = [["aurora", "松绿", "#0c6b58"], ["sea", "海蓝", "#2563eb"], ["violet", "紫罗兰", "#6d3fd1"], ["emerald", "翡翠", "#15803d"], ["ember", "琥珀橙", "#c2410c"], ["rose", "玫红", "#be123c"], ["ice", "天蓝", "#0369a1"]];
@@ -1157,8 +1159,6 @@ const translations = {
   "Windows 图形与兼容性": ["Windows 圖形與相容性", "Windows グラフィックスと互換性", "Windows graphics and compatibility"],
   "NVIDIA 配置待验证": ["NVIDIA 設定待驗證", "NVIDIA 設定は検証待ち", "NVIDIA settings pending verification"],
   "驱动最高帧率": ["驅動程式最高影格率", "ドライバーの最大フレームレート", "Driver frame-rate limit"],
-  "240 FPS · 可调整": ["240 FPS · 可調整", "240 FPS · 調整可能", "240 FPS · Adjustable"],
-  "240 FPS 是本机对照起点。测试驱动限帧时，可在游戏内选择不封顶。": ["240 FPS 是本機對照起點。測試驅動程式上限時，可在遊戲內選擇不限幀。", "240 FPS はこの PC の比較基準です。ドライバーで上限をテストする時は、ゲーム内で上限なしを選べます。", "240 FPS is this PC’s test baseline. Set the in-game cap to Uncapped when testing the driver limit."],
   "比较核心": ["比較核心", "コアを比較", "Compare cores"],
   "显卡性能、覆盖层与外设": ["顯示卡效能、覆蓋層與周邊裝置", "GPU 性能、オーバーレイ、周辺機器", "GPU performance, overlays and peripherals"],
   "性能设置": ["效能設定", "パフォーマンス設定", "Performance settings"],
@@ -1697,15 +1697,11 @@ const HELP_TEXT = {
   rtss: ["打开 RTSS，可以按程序单独设置屏幕显示。", "Opens RTSS to set the on-screen display per application.", "RTSS を開き、アプリごとに表示を設定します。"],
   cross: ["打开 WeGame Cross 所在文件夹，只是定位，不会删除任何文件。", "Opens the WeGame Cross folder. Nothing is deleted.", "WeGame Cross のフォルダーを開きます。何も削除しません。"],
   capture: ["打开 Windows 设置 → 游戏 → 捕获，核对录制和后台录制开关。", "Opens Windows Settings → Gaming → Captures.", "Windows 設定 → ゲーム → キャプチャを開きます。"],
-  graphicsPreset: ["一次开启「禁用全屏优化」「窗口化游戏优化」「高性能 GPU」三项，只作用于当前客户端的游戏程序。\n页面显示的是本机现在的实际设置。每一项在第一次被修改前都会备份原始值，点「还原初始设置」随时恢复成使用前的样子；对局进行中不会写入。",
-    "Turns on Disable fullscreen optimizations, Optimizations for windowed games and High-performance GPU for the selected client's game only.\nThe page shows your PC's current settings. Each item's original value is saved before its first change, and Restore original settings puts everything back at any time. Nothing is written during a match.",
-    "選択中クライアントのゲームに対して「全画面最適化を無効」「ウィンドウゲームの最適化」「高パフォーマンス GPU」を一括でオンにします。\n表示はこの PC の現在の設定です。各項目は初回変更前に元の値を保存し、「元の設定に戻す」でいつでも復元できます。試合中は書き込みません。"],
+  graphicsPreset: ["只对当前客户端开启禁用全屏优化、窗口化游戏优化和高性能 GPU。首次修改前会备份，点「还原 Windows 设置」恢复。对局期间禁止写入。", "Applies only the three Windows graphics options to the selected client. Restore Windows settings reverts the first changes. Writes are blocked during play.", "選択したクライアントの Windows 設定 3 項目だけを変更します。初回の変更前にバックアップし、後から復元できます。試合中は変更できません。"],
   driverConfig: ["NVIDIA 驱动按游戏程序匹配配置。大多数电脑上国服和国际服用的是同一个「League of Legends」配置，这时只显示一组设置，改动同时作用于两端；两端各有独立配置时，可以在这里选择客户端分别设置。",
     "The NVIDIA driver matches settings by game program. On most PCs both clients use the same League of Legends profile, so only one set of controls is shown and changes apply to both. If each client has its own profile, pick the client here.",
     "NVIDIA ドライバーはゲームのプログラムごとに設定を割り当てます。多くの PC では両クライアントが同じプロファイルを使うため、設定は 1 組だけ表示され両方に適用されます。個別のプロファイルがある場合はここでクライアントを選びます。"],
-  fps: ["在 NVIDIA 驱动里限制最高帧率，通常比游戏内锁帧更平稳。\n建议设为略低于你能稳定跑到的帧率（本机对照值 240），测试时把游戏内帧率设为不限制。",
-    "Caps the frame rate in the NVIDIA driver, usually smoother than the in-game cap.\nSet it a little below the rate you hold steadily (240 on this PC) and leave the in-game cap Uncapped.",
-    "NVIDIA ドライバーで最大フレームレートを制限します。ゲーム内の上限より安定しやすいです。\n安定して出せる値より少し低く設定し、ゲーム内は上限なしにします。"],
+  fps: ["输入框是备选目标，保存后需要点「应用」才会写入驱动。驱动未限帧时，游戏或其他工具仍可能限帧。", "Saving a target only stores it here. Apply writes it to the driver. The game or other tools can still limit FPS.", "目標値は「適用」でドライバーに書き込みます。ドライバーが無制限でもゲームや他のツールで制限される場合があります。"],
   fpsTarget: ["只把目标帧率记在本工具里，不改驱动。", "Saves the target in this app only. The driver is not changed.", "目標値をこのアプリに保存するだけで、ドライバーは変更しません。"],
   fpsApply: ["写入 NVIDIA 驱动并立即回读确认。国服和国际服共用一个驱动配置时，这里的帧率同时作用于两端；第一次写入前会保存原值，点「还原」恢复。",
     "Writes the limit to the NVIDIA driver and reads it back. When both clients share one driver profile, the limit applies to both. The original value is saved before the first write; Restore puts it back.",
@@ -1714,12 +1710,8 @@ const HELP_TEXT = {
   side: ["沙盘按你所在的阵营摆放，自己的基地在左侧。进入对局后从游戏日志识别红蓝方和地图；平时显示上一局的阵营。\n点击可以手动换边，按住沙盘左右拖动可以旋转。",
     "The model is turned so that your base is on the left. Your side and the map are read from the game log once a match starts; otherwise your last side is shown.\nClick to switch sides. Drag the model to turn it.",
     "自分の本拠地が左に来るように表示します。試合が始まるとゲームログから陣営とマップを判別し、それ以外は前回の陣営を表示します。\nクリックで陣営を切り替え、模型はドラッグで回せます。"],
-  planApply: ["把低延迟模式设为超高、驱动最高帧率设为建议值，直接写入显卡驱动。修改前会备份，可在「硬件设备」页分别还原。",
-    "Writes Ultra low latency and the suggested frame-rate limit to the NVIDIA driver. The previous values are saved; restore each on the Hardware page.",
-    "低遅延モード「ウルトラ」と推奨フレームレート上限をドライバーに書き込みます。元の値は保存され、ハードウェアページで個別に復元できます。"],
-  latency: ["NVIDIA 低延迟模式，点一下直接写入显卡驱动，下次进游戏生效。\n关闭：由游戏决定预渲染帧数。\n开启：最多预渲染 1 帧。\n超高：即时提交帧，延迟最低（推荐）。\n第一次修改前会备份原值，可随时还原。NVIDIA App 里会显示同样的设置。",
-    "NVIDIA Low Latency Mode, written straight to the graphics driver. Applies the next time the game starts.\nOff: the game decides how many frames are queued.\nOn: at most 1 queued frame.\nUltra: just-in-time frames, lowest latency (recommended).\nThe first value is saved so you can restore it. NVIDIA App shows the same setting.",
-    "NVIDIA 低遅延モード。クリックするとドライバーに直接書き込み、次回のゲーム起動から有効です。\nオフ：キュー数はゲーム次第。\nオン：最大 1 フレーム。\nウルトラ：最も低遅延（推奨）。\n最初の値は保存され、いつでも復元できます。NVIDIA App にも同じ設定が表示されます。"],
+  planApply: ["一次只修改选中的一项，首次修改前会备份。两端共用配置时同时生效。可在下拉菜单还原。建议固定驱动和画质，用同一段回放比较。", "Only the selected setting changes. Shared profiles affect both clients. Restore the original from the menu. Compare the same replay segment with the same driver and graphics quality.", "選択した項目だけを変更します。共有設定は両方に反映され、メニューから復元できます。同じドライバーと画質で同じリプレイ区間を比較してください。"],
+  latency: ["低延迟模式会改变渲染队列。跟随全局表示游戏没有单独指定模式。不同驱动和负载下效果可能不同，平均帧率和低帧无法直接衡量输入延迟。", "Low latency changes the render queue. Inherited means no game override. Results depend on the driver and load. FPS and lows do not measure input latency.", "低遅延モードは描画キューを変更します。継承時はゲーム独自の指定がありません。ドライバーや負荷で結果が変わり、FPS だけでは入力遅延は測れません。"],
   officialLatency: ["直接读写 NVIDIA App 当前打开的「英雄联盟」程序设置页。先在 NVIDIA App 里打开该页面，再回来操作。",
     "Reads and changes the League page currently open in NVIDIA App. Open that page in NVIDIA App first.",
     "NVIDIA App で開いている League のページを直接読み書きします。先にそのページを開いてください。"],
@@ -1797,7 +1789,7 @@ for (const [zh, en, ja] of [
   ["安全、权限、还原和更新", "Safety, permissions, restoring and updates", "安全性、権限、元に戻す方法、更新"],
   ["没有找到相关内容。", "Nothing found.", "見つかりませんでした。"],
   ["软件通常会自动找到游戏目录；没找到时到<b>「资源预读」</b>手动选一下。", "The game folder is usually found by itself; if not, choose it on <b>Resource preload</b>.", "ゲームフォルダーは通常自動で見つかります。見つからない場合は<b>「リソース先読み」</b>で選択してください。"],
-  ["到<b>「一键优化」</b>套用推荐设置，或者逐页按需要打开。每项改动都能还原。", "Apply the recommended settings on <b>One-click tuning</b>, or turn things on page by page. Every change can be restored.", "<b>「ワンクリック最適化」</b>で推奨設定を適用するか、ページごとに必要なものをオンにします。変更はすべて元に戻せます。"],
+  ["到<b>「一键优化」</b>检查 Windows 和驱动设置，按需调整。", "Review Windows and driver settings on <b>One-click tuning</b>. Every change can be restored.", "<b>「ワンクリック最適化」</b>で推奨設定を適用するか、ページごとに必要なものをオンにします。変更はすべて元に戻せます。"],
   ["开着软件正常打游戏。进局时它会<b>自动预读、绑定出帧线程、记录帧数</b>，关掉窗口后也在托盘继续工作。", "Keep it running and play. When a match starts it <b>preloads, pins the frame thread and records the frames</b> by itself, also from the tray after you close the window.", "起動したままプレイします。試合開始時に<b>先読み、フレームスレッドの固定、フレームの記録</b>を自動で行い、ウィンドウを閉じてもトレイで動き続けます。"],
   ["打完到<b>「对局复盘」</b>点开这一局，看帧数曲线、1% Low 和卡顿发生在什么时候。", "After the match, open it on <b>Match history</b> to see the frame rate curve, 1% low and when hitches happened.", "試合後は<b>「試合履歴」</b>でその試合を開き、フレームレートの推移、1% Low、カクつきの発生時刻を確認できます。"],
   ["会不会封号？", "Can this get my account banned?", "アカウント停止の心配は？"],
@@ -1821,7 +1813,7 @@ for (const [zh, en, ja] of [
   ["进入加载界面时，软件会把本局地图要用的资源提前读进内存，<b>加载更快，第一波团战少卡顿</b>。地图按客户端的记录自动识别；下面的选择用于「立即预读」。", "When the loading screen appears, the resources of this match's map are read into memory ahead of time: <b>faster loading and fewer hitches in the first fights</b>. The map is detected from the client's record; the choice below is for Preload now.", "ロード画面に入ると、今回のマップのリソースを先にメモリへ読み込みます。<b>ロードが速くなり、序盤の集団戦でのカクつきが減ります</b>。マップはクライアントの記録から自動で判別します。下の選択は「今すぐ先読み」用です。"],
   ["这几项打开后<b>每局自动生效</b>，不用每次手动点。拿不准就先保持默认，每项旁边的 ⓘ 有详细说明。", "Once on, these <b>apply to every match by themselves</b>. When unsure keep the defaults; the ⓘ next to each one explains it.", "オンにすると<b>毎試合自動で適用</b>されます。迷ったら既定のままで大丈夫です。各項目の ⓘ に詳しい説明があります。"],
   ["每根柱子是一局的平均帧率，虚线是显示器刷新率。<b>点一根就能打开那一局的复盘</b>。", "Each bar is the average frame rate of a match; the dashed line is the display's refresh rate. <b>Click a bar to open that match</b>.", "各バーは 1 試合の平均フレームレート、点線はディスプレイのリフレッシュレートです。<b>バーをクリックするとその試合を開きます</b>。"],
-  ["检查游戏画质、NVIDIA 驱动这些设置，按这台电脑的情况<b>一次套用推荐值</b>。每项改动都记下原值，随时能还原。", "Checks game quality, NVIDIA driver and other settings and <b>applies the recommended values for this PC at once</b>. Every change keeps the old value and can be undone.", "ゲーム画質や NVIDIA ドライバーなどを確認し、<b>この PC に合った推奨値をまとめて適用</b>します。変更前の値を記録するので、いつでも戻せます。"],
+  ["一键调整当前客户端的 <b>Windows 图形设置</b>。NVIDIA 设置可单独测试和还原，结合最近对局查看帧率变化。", "Apply <b>Windows graphics settings</b> for this client. Test and restore NVIDIA settings individually and compare recent matches.", "このクライアントの <b>Windows グラフィック設定</b>を一括変更。NVIDIA 設定は個別に変更・復元し、最近の試合と比較できます。"],
   ["选游戏目录，看要预读哪些文件，检查资源包是否完整。总览页的自动预读就按这里的设置来。", "Choose the game folder, see which files are preloaded and check that the packages are complete. The automatic preload follows these settings.", "ゲームフォルダーの指定、先読みするファイルの確認、リソースの整合性チェックを行います。自動先読みはここの設定に従います。"],
   ["游戏有一个线程专门负责出帧。这里帮你找出最合适的处理器核心，打开「自动绑定」后，<b>每局把这个线程固定在上面</b>，减少帧数波动。", "One game thread produces the frames. This page finds the best processor core for it; with automatic binding on, <b>that thread is pinned to it in every match</b> for steadier frame rates.", "ゲームには描画を担当するスレッドがあります。ここで最適な CPU コアを探し、自動固定をオンにすると<b>毎試合そのスレッドをコアに固定</b>してフレームレートの揺れを抑えます。"],
   ["每局打完自动记录<b>帧数曲线、1% Low、卡顿时刻、网络延迟</b>和当时开了哪些优化。不弹窗，想看时来这里。", "After each match the <b>frame-rate curve, 1% low, hitches, network delay</b> and the active optimisations are saved. No pop-ups; look here when you want.", "試合ごとに<b>フレームレートの推移、1% Low、カクついた時刻、ネットワーク遅延</b>と有効だった最適化を自動で記録します。ポップアップは出ません。"],
@@ -1892,7 +1884,7 @@ for (const [zh, en, ja] of [
   [" 分钟", " min", " 分"],
   [" 分", " min", " 分"],
   ["语言、外观、启动方式与更新", "Language, appearance, startup and updates", "言語、外観、起動、更新"],
-  ["按本机支持的项目批量应用，所有改动都可以还原", "Apply what this PC supports in one step; everything can be restored", "この PC が対応する項目をまとめて適用。すべて元に戻せます"],
+  ["Windows 设置一键应用，NVIDIA 驱动设置单独调整", "Apply Windows settings together and tune NVIDIA separately", "Windows 設定を一括適用、NVIDIA は個別に調整"],
   ["NVIDIA 驱动设置、覆盖层快捷操作与鼠标", "NVIDIA driver settings, overlay shortcuts and mouse", "NVIDIA ドライバー設定、オーバーレイ、マウス"],
   ["进入加载界面时自动预读，不用手动点", "Preloads automatically on the loading screen", "ロード画面で自動的に先読み"],
   ["进局后把出帧线程固定到所选核心", "Pins the frame thread to the chosen core in matches", "試合中、フレームスレッドを選択コアに固定"],
@@ -1949,7 +1941,6 @@ for (const [zh, en, ja] of [
   ["本工具只读游戏文件、只调整 Windows 和驱动的公开设置。", "Game files are only read; only public Windows and driver settings are changed.", "ゲームファイルは読み取りのみ。Windows とドライバーの公開設定だけを変更します。"],
   ["结束后台监测并退出，自动预读和自动绑核会停止工作。", "Stops monitoring and quits; automatic preloading and pinning stop.", "監視を停止して終了します。自動先読みとコア固定も止まります。"],
   ["一次开启下面三项，只作用于当前客户端的游戏程序。每项先备份原值，可随时还原；对局进行中不会写入。", "Turns on the three items below for the current client's game. Original values are saved and can be restored; nothing is written during a match.", "下の 3 項目を現在のクライアントにまとめて適用します。元の値を保存し、試合中は書き込みません。"],
-  ["NVIDIA 建议值", "Suggested NVIDIA values", "NVIDIA の推奨値"],
   ["前往硬件设备", "Go to Hardware", "ハードウェアへ"],
   ["本机对照用的参考值，尚未接入一键应用。请在「硬件设备」页或 NVIDIA App 中逐项设置，并在同一场景对比帧时间。", "Reference values for this PC, not applied by one click yet. Set each in Hardware or NVIDIA App and compare frame times in the same scene.", "この PC の参考値で、まだ一括適用はできません。ハードウェアページか NVIDIA App で個別に設定してください。"],
   ["GPU 占满时降低输入延迟", "Lower input lag when the GPU is fully loaded", "GPU 高負荷時の入力遅延を軽減"],
@@ -1972,6 +1963,34 @@ for (const [zh, en, ja] of [
   ["开始测量", "Start test", "測定開始"],
   ["按已连接设备识别品牌，并列出本机已安装的厂商工具。轮询率等档位请在厂商工具中修改和恢复。", "Brands come from connected devices; installed vendor tools are listed. Change and restore rates in the vendor tool.", "接続機器からメーカーを識別し、インストール済みのツールを表示します。"],
   ["鼠标", "Mouse", "マウス"],
+  ["一键应用 Windows 设置", "Apply Windows settings", "Windows 設定を適用"],
+  ["还原 Windows 设置", "Restore Windows settings", "Windows 設定を復元"],
+  ["NVIDIA 驱动 · 单独调整", "NVIDIA driver · Individual settings", "NVIDIA ドライバー · 個別設定"],
+  ["驱动版本", "Driver version", "ドライバーバージョン"],
+  ["单项调整", "Individual setting", "個別設定"],
+  ["保持当前设置", "Keep current settings", "現在の設定を維持"],
+  ["应用所选项", "Apply selection", "選択項目を適用"],
+  ["最近对局 · 帧率与驱动", "Recent matches · FPS and driver", "最近の試合 · FPS とドライバー"],
+  ["未读到游戏驱动配置，保留现状。", "Game profile unavailable. No changes.", "ゲームのプロファイルを取得できません。変更しません。"],
+  ["对局中仅供查看。", "Read only during play.", "試合中は表示のみです。"],
+  ["可单独测试一项，应用后下次进局对比。", "Test one change in your next match.", "1 項目ずつ変更して次の試合で比較できます。"],
+  ["还原低延迟模式", "Restore low latency mode", "低遅延モードを復元"],
+  ["取消驱动限帧", "Remove driver FPS limit", "上限を解除"],
+  ["驱动限帧", "Driver FPS limit", "ドライバーの上限"],
+  ["还原驱动限帧", "Restore driver limit", "上限を復元"],
+  ["仅列逐帧实战，缺失项显示为 —。地图和时长会影响结果，建议用同一回放对比。", "Live matches with per-frame data only. Dashes indicate missing data. Map and duration affect FPS. Compare the same replay segment.", "フレーム計測済みの実戦のみ。欠損は — で表示。マップや試合時間の影響を抑えるには同じリプレイ区間で比較してください。"],
+  ["暂无逐帧实战记录。", "No live matches with per-frame data yet.", "実戦のフレーム記録がまだありません。"],
+  ["等待游戏目录", "Waiting for game folder", "ゲームフォルダー待ち"],
+  ["Windows 三项已开启", "All three Windows options enabled", "Windows の 3 項目がオン"],
+  ["Windows 图形与兼容性", "Windows graphics and compatibility", "Windows グラフィックと互換性"],
+  ["仅调整下方三项。保留驱动、绑核、预读和录制设置。", "Only the three options below change. Driver, affinity, preload and capture settings stay as they are.", "下の 3 項目のみ変更。ドライバー、コア固定、先読み、録画は維持します。"],
+  ["驱动", "Driver", "ドライバー"],
+  ["对局", "Match", "試合"],
+  ["低延迟", "Low latency", "低遅延"],
+  ["限帧", "FPS cap", "上限"],
+  ["平均 FPS", "Avg FPS", "平均 FPS"],
+  ["请在对局外刷新设置后再操作。", "Refresh outside a match and retry.", "試合終了後に更新してください。"],
+  ["当前驱动配置仅供查看。", "This profile is read only.", "この設定は読み取り専用です。"],
   ["项已开启", "enabled", "項目オン"],
   ["已全部开启", "All enabled", "すべてオン"],
   ["还原到原始设置", "Restore original settings", "元の設定に戻す"],
@@ -1982,7 +2001,6 @@ for (const [zh, en, ja] of [
   ["正在读取本机当前设置…", "Reading this PC's current settings…", "現在の設定を読み込み中…"],
   ["Windows 图形与兼容性 · 本机当前状态", "Windows graphics & compatibility · current state", "Windows グラフィックスと互換性 · 現在の状態"],
   ["打开本页时读取的是本机现在的设置。第一次修改某一项之前，程序会把它的原始值单独保存；之后任何时候点「还原初始设置」，都会把这三项恢复成你第一次使用前的样子。", "This page shows your PC's current settings. Before an item is changed for the first time its original value is saved, so Restore original settings can always put all three back as they were.", "このページは PC の現在の設定を表示します。各項目は初回変更前に元の値を保存するため、「元の設定に戻す」でいつでも使用前の状態に戻せます。"],
-  ["NVIDIA 建议值", "NVIDIA suggestions", "NVIDIA 推奨値"],
   ["去设置", "Set up", "設定へ"],
   ["低延迟模式", "Low latency mode", "低遅延モード"],
   ["驱动配置", "Driver profile", "ドライバープロファイル"],
@@ -2039,8 +2057,6 @@ for (const [zh, en, ja] of [
   ["本工具不包含外挂、内存修改或自动操作逻辑。优化效果取决于硬件与场景，不保证提升帧率；游戏环境政策以官方为准，请自行判断是否使用。", "This tool contains no cheats, memory editing or automation. Results depend on hardware and scenario and higher frame rates are not guaranteed; the game's official policy applies, so decide for yourself whether to use it.", "本ツールにチート、メモリ改変、自動操作はありません。効果はハードウェアと状況次第でフレームレート向上は保証されません。ゲームの公式方針に従い、ご自身の判断でご利用ください。"],
   ["推荐开启", "Recommended", "推奨"],
   ["还原初始设置", "Restore initial settings", "初期設定に戻す"],
-  ["作者推荐配置 · 玩 LOL 时这样设", "Author's recommended setup for LOL", "作者のおすすめ設定（LOL 用）"],
-  ["这是作者自己在用的组合（i9-13900HX + RTX 5070 Ti 笔记本，240 FPS 上限）。不同电脑效果不同，可以先照着设，再按自己的帧时间微调。", "This is the setup the author uses (i9-13900HX + RTX 5070 Ti laptop, 240 FPS cap). Results vary by PC: start here, then tune by your own frame times.", "作者が実際に使っている組み合わせです（i9-13900HX + RTX 5070 Ti ノート、240 FPS 上限）。PC により効果は異なるので、まずこの通りに設定し、フレームタイムを見て調整してください。"],
   ["开机自启 + 关闭到托盘", "Start with Windows + close to tray", "自動起動 + トレイに閉じる"],
   ["资源预读必须在进入游戏前就在后台运行", "Preloading must be running before you enter the match", "先読みは試合前から常駐している必要があります"],
   ["峡谷 + 大乱斗、共用资源、本局英雄、着色器缓存、进局自动开始、低内存保护", "Rift + ARAM, shared packs, match champions, shader cache, auto start, low-memory guard", "サモナーズリフト + ARAM、共通リソース、試合のチャンピオン、シェーダー、自動開始、メモリ保護"],
@@ -2050,13 +2066,11 @@ for (const [zh, en, ja] of [
   ["禁用全屏优化、窗口化游戏优化、高性能 GPU（本页一键应用）", "Disable fullscreen optimizations, windowed optimizations, high-performance GPU (apply on this page)", "全画面最適化の無効化・ウィンドウ最適化・高パフォーマンス GPU（このページで適用）"],
   ["在 NVIDIA App 或控制面板里按游戏设置", "Set per game in the NVIDIA App or Control Panel", "NVIDIA App またはコントロールパネルでゲームごとに設定"],
   ["帧率上限", "Frame rate cap", "フレームレート上限"],
-  ["用驱动限帧，略低于你能稳定跑到的帧率；游戏内帧率设为不限制", "Cap in the driver slightly below what you can hold steadily; set the in-game cap to uncapped", "ドライバーで安定して出せる値より少し低く制限し、ゲーム内は無制限に"],
   ["Battery Boost（笔记本）", "Battery Boost (laptops)", "Battery Boost（ノート）"],
   ["插电玩游戏，并关闭它以免用电池时被锁帧", "Play plugged in, and turn it off so battery play is not capped", "電源につないでプレイし、バッテリー時の制限を避けるためオフに"],
   ["覆盖层", "Overlays", "オーバーレイ"],
   ["只保留需要的一个监控浮窗，其他游戏内覆盖层尽量关闭", "Keep one monitoring overlay you need and turn the others off", "必要な監視オーバーレイを 1 つだけ残し、他はオフに"],
   ["精简", "Minimal", "最小限"],
-  ["推荐：超高", "Recommended: Ultra", "推奨：ウルトラ"],
   ["推荐：关闭", "Recommended: Off", "推奨：オフ"],
   ["打开 NVIDIA 设置", "Open NVIDIA settings", "NVIDIA 設定を開く"],
   ["未检测到 NVIDIA 显卡，下面的选项不可用", "No NVIDIA GPU found. The options below are unavailable", "NVIDIA GPU が見つからないため、以下の項目は使えません"],
@@ -2065,7 +2079,6 @@ for (const [zh, en, ja] of [
   ["AMD 显卡请在 AMD Software（Adrenalin）里设置帧率上限和 Anti-Lag，Intel 显卡请在 Intel Graphics Software 里设置。", "On AMD, set the frame cap and Anti-Lag in AMD Software (Adrenalin); on Intel, use Intel Graphics Software.", "AMD は AMD Software（Adrenalin）でフレーム上限と Anti-Lag を、Intel は Intel Graphics Software で設定してください。"],
   ["在 NVIDIA App：图形 → 程序设置 → 英雄联盟 → 低延迟模式；或旧版控制面板：管理 3D 设置 → 程序设置 → 低延迟模式。", "NVIDIA App: Graphics → Program settings → League of Legends → Low Latency Mode; classic Control Panel: Manage 3D settings → Program Settings → Low Latency Mode.", "NVIDIA App：グラフィックス → プログラム設定 → League of Legends → 低遅延モード、旧コントロールパネル：3D 設定の管理 → プログラム設定 → 低遅延モード。"],
   ["在 NVIDIA App：图形 → 全局设置 → Battery Boost，选择关闭。只有带 NVIDIA 独显的笔记本才有此项。", "NVIDIA App: Graphics → Global settings → Battery Boost → Off. Only laptops with an NVIDIA GPU have it.", "NVIDIA App：グラフィックス → グローバル設定 → Battery Boost → オフ。NVIDIA GPU 搭載ノートのみ。"],
-  ["。在 NVIDIA 设置里改成「超高」即可。", ". Set it to Ultra in NVIDIA settings.", "。NVIDIA 設定でウルトラにしてください。"],
   ["。在 NVIDIA App 里关闭即可。", ". Turn it off in the NVIDIA App.", "。NVIDIA App でオフにしてください。"],
   ["当前：", "Current: ", "現在："],
   ["本机自检", "System check", "システムチェック"],
@@ -2124,14 +2137,11 @@ for (const [zh, en, ja] of [
   [" 局", " matches", " 試合"],
   ["都预读", "Both", "両方"],
   ["峡谷", "Rift", "リフト"],
-  ["应用前两项", "Apply the first two", "最初の 2 項目を適用"],
-  ["已是建议值", "Already set", "設定済み"],
   ["（现在 ", " (now ", "（現在"],
   ["跟随全局", "global setting", "グローバル設定"],
-  ["没有单独设置，跟随全局。推荐超高。", "No setting of its own; follows the global one. Ultra recommended.", "個別設定なし（グローバルに従う）。ウルトラ推奨。"],
+  ["没有单独设置，跟随全局。", "Uses the global setting.", "個別設定なし（グローバルに従う）。"],
   ["当前是自定义组合，选择任意一档即可覆盖。", "A custom combination is set. Pick a mode to replace it.", "カスタム設定です。いずれかを選ぶと置き換えます。"],
   ["，已是推荐值。", ". This is the recommended value.", "。推奨値です。"],
-  ["。推荐超高。", ". Ultra recommended.", "。ウルトラ推奨。"],
   ["当前驱动不支持在这里修改，请在 NVIDIA 设置里按游戏调整。", "This driver cannot be changed from here. Set it per game in NVIDIA's settings.", "このドライバーではここから変更できません。NVIDIA の設定でゲームごとに調整してください。"],
   ["当前驱动版本不支持在这里修改低延迟，请在 NVIDIA 设置里修改。", "This driver version cannot change low latency from here. Use NVIDIA's settings.", "このドライバーではここから低遅延を変更できません。NVIDIA の設定を使ってください。"],
   ["本页或「硬件设备」页一键写入驱动", "Written to the driver from this page or Hardware", "このページまたはハードウェアからドライバーに書き込み"],
@@ -2938,7 +2948,14 @@ function buildStatic() {
   $("sideTag").onclick = () => { S.side = S.side === "red" ? "blue" : "red"; S.liveSide = false; Scene.update({ side: S.side }); renderSide(); };
   renderSide();
   segment($("latencyMode"), ["关闭", "开启", "超高"], (i) => driverLatency(false, i));
-  $("planApply").onclick = applyNvidiaPlan;
+  $("presetDriverRefresh").onclick = () => send("nav",{page:7});
+  $("planChoice").onchange = () => $("planApply").disabled = !$("planChoice").value || $("planChoice").disabled;
+  $("planApply").onclick = () => {
+    const m=S.presetDriver, action=$("planChoice").value;
+    if(!m || !action || $("planChoice").disabled || m.path!==S.state.dir) return;
+    $("planApply").disabled=$("planChoice").disabled=true;
+    send("presetDriver",{action,path:m.path,request:m.request});
+  };
   segment($("segMotion"), ["完整", "减弱"], (i) => setUi("motion", i ? "reduced" : "full"));
   segment($("segClose"), ["最小化到托盘", "退出程序"], (i) => setUi("closeToTray", i === 0));
   $("swatches").innerHTML = ACCENTS.map(([id, name, c]) => `<button class="swatch" data-accent="${id}" data-tip="${name}" style="background:${c}"></button>`).join("");
@@ -3224,7 +3241,7 @@ function applyNvidiaGpu(has) {
   if (has===undefined) return;
   S.noNvidia=!has;
   $("noNvidiaRow").hidden=has;
-  for (const el of document.querySelectorAll("#nvidiaPerformance .row, #nvidiaPerformance .quick-card, #presetNvidia")) {
+  for (const el of document.querySelectorAll("#nvidiaPerformance .row, #nvidiaPerformance .quick-card")) {
     el.inert=!has;
     el.classList.toggle("dim",!has);
   }
@@ -3238,23 +3255,47 @@ function renderLatency() {
   $("latencyMode").hidden = !now.support; $("latencyOpen").hidden = now.support; $("latencyUndo").hidden = !now.support || !now.restore;
   segSet($("latencyMode"), now.mode);
   setText($("latencyState"), !now.support ? "当前驱动不支持在这里修改，请在 NVIDIA 设置里按游戏调整。" :
-    now.mode === -1 ? "没有单独设置，跟随全局。推荐超高。" : now.mode === -2 ? "当前是自定义组合，选择任意一档即可覆盖。" :
-    "当前：" + names[now.mode] + (now.mode === 2 ? "，已是推荐值。" : "。推荐超高。"));
-  renderNvidiaPlan();
+    now.mode === -1 ? "没有单独设置，跟随全局。" : now.mode === -2 ? "当前是自定义组合，选择任意一档即可覆盖。" :
+    "当前：" + names[now.mode]);
 }
-// The two driver values on the one-click page: what is set now, and one button for what is not.
-function renderNvidiaPlan() {
-  const m = S.advanced, now = latencyNow(); if (!m || !m.cn || !now) return;
-  const item = m[$("driverClient").value] || m.cn, fine = [now.mode === 2, item.fps === item.target];
-  const names = ["关闭", "开启", "超高"], put = (id, ok, name, value, current) => { const li = $(id); li.className = ok ? "ok" : ""; li.innerHTML = (ok ? icon("i-check") : "") + name + "<b>" + value + "</b>" + (ok || !current ? "" : "（现在 " + current + "）"); };
-  put("planLatency", fine[0], "低延迟模式", "超高", now.support ? names[now.mode] || "跟随全局" : ""); put("planFps", fine[1], "驱动最高帧率", item.target + " FPS", item.fps === null ? "" : item.fps ? item.fps + " FPS" : "未限帧");
-  $("planApply").disabled = !(now.support && !fine[0] || (item.isolated || item.shared) && !fine[1]);
-  setText($("planApply").querySelector("span"), fine[0] && fine[1] ? "已是建议值" : "应用前两项");
+function latencyLabel(mode) {
+  return mode===-1 ? "跟随全局" : mode===-2 ? "自定义" :
+    Number.isInteger(mode) ? (["关闭","开启","超高"][mode] || "—") : "—";
 }
-function applyNvidiaPlan() {
-  const id = $("driverClient").value, now = latencyNow(), item = S.advanced[id];
-  if (now.support && now.mode !== 2) send("latency", { id, scope: now.scope, value: 2, undo: false });
-  if ((item.isolated || item.shared) && item.fps !== item.target) send("gpuFps", { action: "fpsApply", id, value: item.target });
+function driverCap(fps) { return fps===0 ? "未限帧" : Number.isInteger(fps) && fps>0 ? fps+" FPS" : "—"; }
+function drawDriverPreview(m) {
+  if(S.page!==7 || !S.graphicsPreset || m.path!==S.graphicsPreset.path || m.path!==S.state.dir)return;
+  S.presetDriver=m;
+  const d=m.driver||{}, sel=$("planChoice"), playing=S.graphicsPreset.playing;
+  setText($("planVersion"),d.version||"—");
+  setText($("planLatency"),latencyLabel(d.latency));
+  setText($("planFps"),driverCap(d.cap));
+  setText($("planScope"),!d.profile ? "未读到游戏驱动配置，保留现状。" :
+    (d.scope==="shared" ? "两端共用配置" : d.client==="riot" ? "国际服 Riot" : d.client==="cn" ? "国服 WeGame" : "驱动配置尚未定位") +
+    " · " + (playing ? "对局中仅供查看。" : d.editCap || d.editLatency ? "可单独测试一项，应用后下次进局对比。" : "当前驱动配置仅供查看。"));
+  sel.replaceChildren(new Option("保持当前设置",""));
+  const add=(value,label)=>sel.add(new Option(label,value));
+  if(d.editLatency) {
+    [0,1,2].forEach(i=>{if(i!==d.latency)add("latency"+i,"低延迟模式 · "+latencyLabel(i));});
+    if(d.undoLatency)add("latencyUndo","还原低延迟模式");
+  }
+  if(d.editCap){
+    if(d.cap>0)add("fpsOff","取消驱动限帧");
+    if(d.target>0 && d.target!==d.cap)add("fpsApply","驱动限帧 · "+d.target+" FPS");
+    if(d.undoCap)add("fpsUndo","还原驱动限帧");
+  }
+  sel.disabled=!!playing||sel.options.length<2;
+  $("planApply").disabled=true;
+  const recent=m.recent||[], host=$("presetRecent");
+  host.hidden=!recent.length;
+  const fmt=x=>Number.isFinite(x) ? x.toFixed(1) : "—";
+  const cells=recent.map(r=>{
+    const map=r.map==="aram" ? "大乱斗" : r.map==="rift" ? "峡谷" : r.map || "—";
+    return [String(r.when||"").slice(5,16)+" · "+map+" "+Math.floor(r.length/60)+":"+String(Math.floor(r.length)%60).padStart(2,"0"),r.driver||"—",latencyLabel(r.latency),driverCap(r.cap),fmt(r.avg),fmt(r.low1),fmt(r.low01)];
+  });
+  const row=(vals,el)=>"<tr>"+vals.map(v=>"<"+el+">"+esc(v)+"</"+el+">").join("")+"</tr>";
+  host.innerHTML=recent.length ? "<table><thead>"+row(["对局","驱动","低延迟","限帧","平均 FPS","1% Low","0.1% Low"],"th")+"</thead><tbody>"+cells.map(v=>row(v,"td")).join("")+"</tbody></table>" : "";
+  setText($("presetRecentNote"),recent.length ? "仅列逐帧实战，缺失项显示为 —。地图和时长会影响结果，建议用同一回放对比。" : "暂无逐帧实战记录。");
 }
 function drawLiveNvidia(m) {
   S.live=m;
@@ -3303,9 +3344,16 @@ function requestGraphicsPreset(undo) {
 }
 function drawGraphicsPreset(m) {
   S.graphicsPreset=m;
+  S.presetDriver=null;
+  $("planApply").disabled=$("planChoice").disabled=true;
+  $("planChoice").replaceChildren(new Option("保持当前设置",""));
+  ["planLatency","planFps","planVersion"].forEach(id=>setText($(id),"—"));
+  setText($("planScope"),"正在读取驱动配置…");
+  $("presetRecent").hidden=true;
+  setText($("presetRecentNote"),"正在读取本机当前设置…");
   setText($("presetTargetPath"), m.canApply ? m.path : "请先选择已安装的游戏客户端");
   $("presetTargetPath").dataset.tip=m.canApply?m.path:"";
-  $("applyGraphicsPreset").disabled=!m.canApply;
+  $("applyGraphicsPreset").disabled=!m.canApply || !!m.playing || m.rows.every(row=>row.on);
   $("undoGraphicsPreset").disabled=!m.canUndo;
   $("graphicsPresetRows").innerHTML=m.rows.map(row =>
     `<div class="row${row.on ? "" : " preset"}"><span class="ico">${icon(row.icon)}</span><div class="txt"><b>${esc(row.title)}${helpMark(row.id)}</b><span>${esc(row.detail)}</span></div>
@@ -3315,9 +3363,9 @@ function drawGraphicsPreset(m) {
   $("presetScore").innerHTML=on+"<small>/"+total+"</small>";
   $("presetSegs").innerHTML = m.rows.map(row => `<i class="${row.on ? "on" : ""}"></i>`).join("");
   $("presetTone").className="hero-state tone-"+(on===total?"ok":"idle");
-  setText($("presetTitle"), on===total ? "已全部开启" : "可优化 "+(total-on)+" 项");
+  setText($("presetTitle"), !m.canApply ? "等待游戏目录" : on===total ? "Windows 三项已开启" : "Windows 图形与兼容性");
   setText($("presetLine"), !m.canApply ? "请先在「资源预读」选择已安装的游戏客户端。" :
-    m.canUndo ? "原始设置已备份，可随时一键还原。" : "尚未修改过。应用前会自动备份本机原始设置。");
+    m.playing ? "对局中仅供查看。" : "仅调整下方三项。保留驱动、绑核、预读和录制设置。");
 }
 function onSystem(m) {
   S.system=m.rows;
@@ -3484,7 +3532,7 @@ function reportDetail(r, x) {
   if (r.clock && r.clock.length > 11) { const n = Math.floor(r.clock.length / 4), first = mean(r.clock.slice(0, n).map(c => c[1])), last = mean(r.clock.slice(-n).map(c => c[1])); if (last < first * .92) facts.push(["i-warn", `处理器后期降频 ${first.toFixed(1)} → ${last.toFixed(1)} GHz`]); }
   const load = r.load || [], all = load.reduce((a, b) => a + b[1], 0);
   if (all >= .1) facts.push(["i-layers", `后台占 ${all.toFixed(1)} 个核心：${list(load.slice(0, 3).filter(l => l[1] >= .03).map(l => `${l[0]} ${l[1].toFixed(2)}`))}`]);
-  const used = [on.preload && "自动预读", on.bound ? `已绑核 CPU ${on.lastConfirmedCpu >= 0 ? on.lastConfirmedCpu : on.core}` : on.bind && "绑核未成功", on.bound && on.boost && "提升优先级", on.latency === 2 && "超高低延迟", on.cap > 20 && `驱动上限 ${on.cap}`, r.filter && `NVIDIA 滤镜 ${r.filter}`].filter(Boolean);
+  const used = [on.driver && ("NVIDIA "+on.driver),on.preload && "自动预读", on.bound ? `已绑核 CPU ${on.lastConfirmedCpu >= 0 ? on.lastConfirmedCpu : on.core}` : on.bind && "绑核未成功", on.bound && on.boost && "提升优先级", Number.isInteger(on.latency) && ("低延迟 · "+latencyLabel(on.latency)), Number.isInteger(on.cap) && ("驱动最高帧率 · "+driverCap(on.cap)), r.filter && `NVIDIA 滤镜 ${r.filter}`].filter(Boolean);
   if (on.quality) used.push(`画质：环境${QUALITY[on.quality[0]]}`, `特效${QUALITY[on.quality[1]]}`, `角色${QUALITY[on.quality[2]]}`, on.quality[3] ? `阴影${QUALITY[on.quality[3]]}` : "阴影关");
   return grid + hits + `<div class="rep-facts">${facts.map(([i, f]) => `<span>${icon(i)}${esc(f)}</span>`).join("")}<span class="with">${esc(!full ? "这局没有逐帧记录，曲线来自游戏日志，每 10 秒一个平均值。" : used.length ? "这局开着：" + list(used) : "这局没有开启预读和绑核。")}${helpMark(full ? "reportFrames" : "reportLog")}</span></div>`;
 }
@@ -3780,7 +3828,7 @@ function renderUpd(m, waiting) {
 // Built when it opens, from the pages themselves: every ⓘ is an entry, so a new option is in the manual without writing it twice.
 const MANUAL_START = [
   "软件通常会自动找到游戏目录；没找到时到<b>「资源预读」</b>手动选一下。",
-  "到<b>「一键优化」</b>套用推荐设置，或者逐页按需要打开。每项改动都能还原。",
+  "到<b>「一键优化」</b>检查 Windows 和驱动设置，按需调整。",
   "开着软件正常打游戏。进局时它会<b>自动预读、绑定出帧线程、记录帧数</b>，关掉窗口后也在托盘继续工作。",
   "打完到<b>「对局复盘」</b>点开这一局，看帧数曲线、1% Low 和卡顿发生在什么时候。",
 ];
@@ -3950,7 +3998,7 @@ const TOUR = [
   { page: 0, at: () => $("btnStart").closest(".scene-copy"), title: "进局自动预读", text: "进入加载界面时，软件会把本局地图要用的资源提前读进内存，<b>加载更快，第一波团战少卡顿</b>。地图按客户端的记录自动识别；下面的选择用于「立即预读」。" },
   { page: 0, at: () => $("quick"), title: "进局时自动完成", text: "这几项打开后<b>每局自动生效</b>，不用每次手动点。拿不准就先保持默认，每项旁边的 ⓘ 有详细说明。" },
   { page: 0, at: () => $("trend"), title: "最近对局", text: "每根柱子是一局的平均帧率，虚线是显示器刷新率。<b>点一根就能打开那一局的复盘</b>。" },
-  { at: () => navOf(7), title: "一键优化", text: "检查游戏画质、NVIDIA 驱动这些设置，按这台电脑的情况<b>一次套用推荐值</b>。每项改动都记下原值，随时能还原。" },
+  { at: () => navOf(7), title: "一键优化", text: "一键调整当前客户端的 <b>Windows 图形设置</b>。NVIDIA 设置可单独测试和还原，结合最近对局查看帧率变化。" },
   { at: () => navOf(1), title: "资源预读", text: "选游戏目录，看要预读哪些文件，检查资源包是否完整。总览页的自动预读就按这里的设置来。" },
   { at: () => navOf(2), title: "出帧线程", text: "游戏有一个线程专门负责出帧。这里帮你找出最合适的处理器核心，打开「自动绑定」后，<b>每局把这个线程固定在上面</b>，减少帧数波动。" },
   { at: () => navOf(5), title: "对局复盘", text: "每局打完自动记录<b>帧数曲线、1% Low、卡顿时刻、网络延迟</b>和当时开了哪些优化。不弹窗，想看时来这里。" },
@@ -4086,6 +4134,7 @@ function receive(m) {
     }
     case "system": onSystem(m); refreshManual(); break;
     case "graphicsPreset": drawGraphicsPreset(m); break;
+    case "presetDriver": drawDriverPreview(m); break;
     case "advanced": drawAdvanced(m); break;
     case "nvidiaLive": S.nvidiaLive=m; drawLiveNvidia(m); break;
     case "nvidiaBusy": S.nvidiaBusy=m.busy; drawLiveNvidia(S.nvidiaLive||{}); break;

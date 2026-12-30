@@ -124,7 +124,7 @@ internal static class AffinityTest
             for (int i = 0; i < 6; i++)
             {
                 int target = i < 3 ? 12 : 2;
-                var r = new MatchReport { id = "test" + i, source = "frames", length = 600,
+                var r = new MatchReport { id = "test" + i, source = "frames", length = 600, avg = 200,
                     game = "test", map = "aram", low1 = target == 12 ? 160 : 130, low01 = 100,
                     hitches = 2, presentCpu = new int[64], replay = i == 5,
                     on = new System.Collections.Generic.Dictionary<string,object> {
@@ -144,6 +144,12 @@ internal static class AffinityTest
                 var better = new CoreProbe { Core=12, Summary="test" };
                 MatchReports.CheckCoreHistory(temp,better,2,CancellationToken.None);
                 Check(better.Core == 12 && better.Summary.Contains("通过"), "comparable stable low frames pass");
+                r.on["driver"] = "621.72";
+                MatchReports.Save(temp,r);
+                suggestion = CoreProbe.Rank(runs,12);
+                MatchReports.CheckCoreHistory(temp,suggestion,12,CancellationToken.None);
+                Check(suggestion.Core == 2 && suggestion.Summary.Contains("暂无"), "driver versions separate match groups");
+                Check(MatchReports.RecentGraphics(temp).Count() == 6, "recent graphics reads old and new reports");
             }
         }
         finally

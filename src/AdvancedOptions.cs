@@ -212,7 +212,8 @@ internal sealed partial class PreloadWindow
     private void DriverFps(string command,string client,int value)
     {
         if(client!="cn" && client!="riot")return;
-        if(command!="fpsUndo" && (value<20||value>1000))throw new InvalidOperationException("请输入 20 至 1000 FPS。");
+        if(command=="fpsOff")value=0;
+        else if(command!="fpsUndo" && (value<20||value>1000))throw new InvalidOperationException("请输入 20 至 1000 FPS。");
         if(command=="fpsTarget")
         {
             if(client=="cn")ui.FpsCn=value;else ui.FpsRiot=value;

@@ -323,6 +323,25 @@ internal static class MatchReports
     // What was saved when the match ended, otherwise what the game's log still tells. Null for a match without either.
     internal static MatchReport Of(string data, MatchLogs.Match match) { return Load(data, match.Id) ?? Build(match, null); }
 
+    // Only expose comparison fields, never player or client data. Preserve missing values on old reports.
+    internal static IEnumerable<object> RecentGraphics(string data)
+    {
+        if (!Directory.Exists(Folder(data))) yield break;
+        foreach (string file in Directory.EnumerateFiles(Folder(data), "*.json").OrderByDescending(p => p,StringComparer.Ordinal).Take(40))
+        {
+            var r = Load(data, Path.GetFileNameWithoutExtension(file));
+            if (r == null || r.replay || r.source != "frames" || !(r.avg > 0) || r.length < 60) continue;
+            object driver = null, cap = null, latency = null;
+            if (r.on != null)
+            {
+                r.on.TryGetValue("driver", out driver);
+                r.on.TryGetValue("cap", out cap);
+                r.on.TryGetValue("latency", out latency);
+            }
+            yield return new { r.when, r.map, r.length, r.avg, r.low1, r.low01, r.hitches, driver, cap, latency };
+        }
+    }
+
     // History is a veto, never a way to select a CPU that failed the live test.
     // Only compare matching game versions, maps, display and performance options.
     internal static void CheckCoreHistory(string data, CoreProbe score, int current, System.Threading.CancellationToken token)
@@ -347,7 +366,9 @@ internal static class MatchReports
                 r.presentCpu[cpu] < 1000 || r.presentCpu[cpu] < .99 * r.presentCpu.Sum(n => (long)n)) continue;
             var keys = new[] { "display", "quality", "cap", "latency", "preload", "boost" };
             if (keys.Any(k => !on.ContainsKey(k) || on[k] == null)) continue;
-            string key = json.Serialize(new object[] { r.game, r.map, r.filter, keys.Select(k => on[k]).ToArray() });
+            object driver;
+            on.TryGetValue("driver",out driver);
+            string key = json.Serialize(new object[] { r.game, r.map, driver, r.filter, keys.Select(k => on[k]).ToArray() });
             List<MatchReport> set;
             if (!groups.TryGetValue(key, out set)) groups[key] = set = new List<MatchReport>();
             set.Add(r);

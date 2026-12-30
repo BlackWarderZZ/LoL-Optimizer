@@ -14,6 +14,21 @@ internal sealed class NvidiaProfiles : IDisposable
     [DllImport("nvapi64.dll", EntryPoint="nvapi_QueryInterface", CallingConvention=CallingConvention.Cdecl)]
     private static extern IntPtr Query(uint id);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Init();
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int DriverBranch(out uint version, IntPtr branch);
+
+    // Use the loaded driver. Never infer a game-time driver from the application version.
+    internal string DriverVersion()
+    {
+        IntPtr branch = Marshal.AllocHGlobal(64);
+        try
+        {
+            uint version;
+            if (Api<DriverBranch>(0x2926aaad)(out version,branch) != 0 || version == 0) return null;
+            return (version / 100) + "." + (version % 100).ToString("D2");
+        }
+        catch (NotSupportedException) { return null; }
+        finally { Marshal.FreeHGlobal(branch); }
+    }
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Create(out IntPtr session);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int SessionCall(IntPtr session);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int ProfileHandle(IntPtr session,out IntPtr profile);

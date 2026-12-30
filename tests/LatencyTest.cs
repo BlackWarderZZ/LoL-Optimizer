@@ -40,8 +40,23 @@ internal static class LatencyTest
                 }
                 change(0, true);
                 Check("restore returns the first value: " + read(), read() == original);
+                Func<object> preview = () => shell.GetMethod("ReadDriverPreview", All).Invoke(window, new object[] { args[1], 240, 240 });
+                Func<object,string,object> field = (item,key) => item.GetType().GetField(key,All).GetValue(item);
+                var first = preview();
+                Console.WriteLine("driver version: " + field(first,"version"));
+                Check("preview shows the current low latency mode", original.StartsWith(field(first,"latency")+" "));
+                if ((bool)field(first,"editCap"))
+                {
+                    Action<string,int> fps = (action,v) => shell.GetMethod("DriverFps",All).Invoke(window,new object[]{ action, "cn", v });
+                    fps("fpsApply",233);
+                    Check("copy shows 233 FPS independent of saved target", (int)field(preview(),"cap")==233);
+                    fps("fpsOff",240);
+                    Check("remove driver cap without changing latency", (int)field(preview(),"cap")==0 && read()==original);
+                    fps("fpsUndo",240);
+                    Check("restore original cap and remove backup", Equals(field(preview(),"cap"),field(first,"cap")) && !(bool)field(preview(),"undoCap"));
+                }
                 file.SetValue(null, null);
-                Check("real driver untouched", read() == driver);
+                Check("real driver untouched", read() == driver && Equals(field(preview(),"cap"),field(first,"cap")));
             }
             return 0;
         }
