@@ -1038,12 +1038,14 @@ html[data-motion="reduced"] *, html[data-motion="reduced"] *::before, html[data-
                 <div class="tail"><input type="number" min="20" max="1000" value="240" aria-label="目标帧率"><span class="unit">FPS</span>
                   <button class="btn" data-fps="fpsTarget" disabled data-help="fpsTarget">保存目标</button>
                   <button class="btn pri" data-fps="fpsApply" disabled data-help="fpsApply">应用</button>
+                  <button class="btn" data-fps="fpsOff" disabled hidden data-help="fpsOff">取消限帧</button>
                   <button class="btn" data-fps="fpsUndo" disabled data-help="fpsUndo">还原</button></div></div>
               <div class="row" id="fps-riot" data-driver-client="riot"><span class="ico"><svg class="i"><use href="#i-gauge"/></svg></span>
                 <div class="txt"><b>驱动最高帧率 · 国际服<i class="help" data-help="fps"><svg class="i"><use href="#i-info"/></svg></i></b><span class="driver-state">正在读取驱动配置…</span></div>
                 <div class="tail"><input type="number" min="20" max="1000" value="240" aria-label="目标帧率"><span class="unit">FPS</span>
                   <button class="btn" data-fps="fpsTarget" disabled data-help="fpsTarget">保存目标</button>
                   <button class="btn pri" data-fps="fpsApply" disabled data-help="fpsApply">应用</button>
+                  <button class="btn" data-fps="fpsOff" disabled hidden data-help="fpsOff">取消限帧</button>
                   <button class="btn" data-fps="fpsUndo" disabled data-help="fpsUndo">还原</button></div></div>
               <div class="row" id="latencyRow"><span class="ico"><svg class="i"><use href="#i-bolt"/></svg></span>
                 <div class="txt"><b>NVIDIA 低延迟模式<i class="help" data-help="latency"><svg class="i"><use href="#i-info"/></svg></i></b><span id="latencyState">正在读取驱动配置…</span></div>
@@ -1706,6 +1708,7 @@ const HELP_TEXT = {
   fpsApply: ["写入 NVIDIA 驱动并立即回读确认。国服和国际服共用一个驱动配置时，这里的帧率同时作用于两端；第一次写入前会保存原值，点「还原」恢复。",
     "Writes the limit to the NVIDIA driver and reads it back. When both clients share one driver profile, the limit applies to both. The original value is saved before the first write; Restore puts it back.",
     "NVIDIA ドライバーに書き込み、読み戻して確認します。両クライアントが同じプロファイルを共有している場合は両方に適用されます。初回変更前の値は保存され、「元に戻す」で復元できます。"],
+  fpsOff: ["关闭当前游戏配置的 NVIDIA 帧率上限。保留备选目标，游戏和其他工具仍可能限帧。", "Disable the NVIDIA limit for this game. The saved target remains. Other limits may still apply.", "このゲームの NVIDIA 上限を解除します。目標値は保持され、他の制限は変わりません。"],
   fpsUndo: ["恢复本工具第一次修改前的驱动帧率设置。", "Restores the driver value from before this app's first change.", "最初の変更前のドライバー設定に戻します。"],
   side: ["沙盘按你所在的阵营摆放，自己的基地在左侧。进入对局后从游戏日志识别红蓝方和地图；平时显示上一局的阵营。\n点击可以手动换边，按住沙盘左右拖动可以旋转。",
     "The model is turned so that your base is on the left. Your side and the map are read from the game log once a match starts; otherwise your last side is shown.\nClick to switch sides. Drag the model to turn it.",
@@ -1991,6 +1994,14 @@ for (const [zh, en, ja] of [
   ["平均 FPS", "Avg FPS", "平均 FPS"],
   ["请在对局外刷新设置后再操作。", "Refresh outside a match and retry.", "試合終了後に更新してください。"],
   ["当前驱动配置仅供查看。", "This profile is read only.", "この設定は読み取り専用です。"],
+  ["取消限帧", "Uncap", "上限解除"],
+  ["请刷新驱动设置后再操作。", "Refresh driver settings before retrying.", "ドライバー設定を更新してください。"],
+  ["亲和性偏离", "Affinity changes", "固定のずれ"],
+  ["全部已恢复", "All recovered", "すべて復帰"],
+  ["恢复未确认", "Recovery unconfirmed", "復帰未確認"],
+  ["前后 1 秒内有卡顿", "Within 1 s of a hitch", "前後 1 秒以内のカクつき"],
+  ["平均帧率接近驱动上限", "Average FPS near the driver limit", "平均 FPS はドライバー上限付近"],
+  ["对局记录", "Match record", "試合の記録"],
   ["项已开启", "enabled", "項目オン"],
   ["已全部开启", "All enabled", "すべてオン"],
   ["还原到原始设置", "Restore original settings", "元の設定に戻す"],
@@ -3046,6 +3057,7 @@ function segment(el, labels, pick) {
 function segSet(el, i, disabled) {
   const btns = el.querySelectorAll("button"), b = btns[i], th = el.querySelector(".thumb");
   btns.forEach((x, k) => { x.classList.toggle("on", k === i); x.disabled = !!disabled; });
+  th.hidden = !b;
   if (b) requestAnimationFrame(() => placeThumb(el));
 }
 // Pages that are not open have no layout, so the marker is placed again when its page opens.
@@ -3172,6 +3184,7 @@ function drawAdvanced(m) {
   S.advanced = Object.assign({}, S.advanced, m);
   if (Object.prototype.hasOwnProperty.call(m,"power")) drawPowerSettings(m);
   if (m.cn && m.riot) {
+    S.driverPending=false;
     $("batteryRow").hidden = !m.battery;
     $("openPerformanceDriver").disabled = !m.nvidia;
     setText($("mouseDevices"), m.devices || "未识别到鼠标品牌，可直接测量");
@@ -3211,10 +3224,15 @@ function renderDriverControls() {
     }
     setText(row.querySelector(".driver-state"), item.fps === null ? "驱动配置尚未定位" :
       (item.shared ? "两端共用配置" : item.isolated ? "独立配置" : "未独立配置") + " · " + item.profile + " · " + (item.fps ? item.fps + " FPS" : "未限帧"));
-    row.querySelector('[data-fps="fpsTarget"]').disabled = !m.nvidia;
-    row.querySelector('[data-fps="fpsApply"]').disabled = !(item.isolated || item.shared);
-    row.querySelector('[data-fps="fpsUndo"]').disabled = !(item.isolated || item.shared) || !item.restore;
+    row.querySelector('[data-fps="fpsTarget"]').disabled = !m.nvidia || S.driverPending;
+    const locked = !item.editCap || m.playing || S.driverPending;
+    row.querySelector('[data-fps="fpsApply"]').disabled = !!locked;
+    const off = row.querySelector('[data-fps="fpsOff"]');
+    off.hidden = !(item.fps>0);
+    off.disabled = !!locked || off.hidden;
+    row.querySelector('[data-fps="fpsUndo"]').disabled = locked || !item.restore;
   }
+  if(m.cn.shared)$("driverClient").value="cn";
   $("driverClient").hidden=!!m.cn.shared;
   setText($("driverScope"), m.cn.shared ? "国服和国际服使用同一个 NVIDIA 驱动配置，下面的帧率和低延迟会同时作用于两端。" :
     "驱动按游戏程序匹配配置。选择要调整的客户端。");
@@ -3253,7 +3271,9 @@ function renderLatency() {
   const now = latencyNow(); if (!now || S.noNvidia) return;
   const names = ["关闭", "开启", "超高"];
   $("latencyMode").hidden = !now.support; $("latencyOpen").hidden = now.support; $("latencyUndo").hidden = !now.support || !now.restore;
-  segSet($("latencyMode"), now.mode);
+  const locked = !now.support || S.advanced.playing || S.driverPending;
+  segSet($("latencyMode"), now.mode, locked);
+  $("latencyUndo").disabled=!!locked;
   setText($("latencyState"), !now.support ? "当前驱动不支持在这里修改，请在 NVIDIA 设置里按游戏调整。" :
     now.mode === -1 ? "没有单独设置，跟随全局。" : now.mode === -2 ? "当前是自定义组合，选择任意一档即可覆盖。" :
     "当前：" + names[now.mode]);
@@ -3326,15 +3346,21 @@ document.addEventListener("click",e=>{
   const button=e.target.closest("[data-live]");
   if(button&&!button.disabled) send("liveNvidiaChange",{action:button.dataset.live,value:Number($("officialLatencyMode").value)});
 });
+function sendHardwareChange(type, options) {
+  if (S.driverPending || !S.advanced?.hardwareRequest) return;
+  S.driverPending=true;
+  renderDriverControls();
+  send(type, {...options,request:S.advanced.hardwareRequest});
+}
 function driverLatency(undo, value) {
-  send("latency", { id: $("driverClient").value, scope: latencyNow().scope, value: value || 0, undo });
+  sendHardwareChange("latency", { id: $("driverClient").value, scope: latencyNow().scope, value: value || 0, undo });
 }
 document.addEventListener("click", e => {
   const control = e.target.closest("[data-fps]");
   if (!control || control.disabled) return;
   const row = control.closest("[data-driver-client]"), input = row.querySelector("input");
-  if (control.dataset.fps !== "fpsUndo" && !input.reportValidity()) return;
-  send("gpuFps", { action:control.dataset.fps, id:row.dataset.driverClient, value:input.valueAsNumber || 0 });
+  if (["fpsApply","fpsTarget"].includes(control.dataset.fps) && !input.reportValidity()) return;
+  sendHardwareChange("gpuFps", { action:control.dataset.fps, id:row.dataset.driverClient, value:input.valueAsNumber || 0 });
 });
 function requestGraphicsPreset(undo) {
   if (!S.graphicsPreset) return;
@@ -3524,17 +3550,26 @@ function reportDetail(r, x) {
     const total = r.presentCpu.reduce((a, v) => a + v, 0), top = Math.max(...r.presentCpu);
     if (total > 0) facts.push(["i-cpu", `提交画面最多的核心 ${r.presentCpu.indexOf(top)} · ${(100 * top / total).toFixed(2)}%`]);
   }
-  if (on.maskConflicts > 0) facts.push(["i-warn", "检测到绑核冲突"]);
+  if (on.maskConflicts > 0) {
+    const events=r.bindingEvents||[], starts=events.filter(e=>e[1]===2);
+    if (!starts.length) facts.push(["i-warn","检测到绑核冲突"]);
+    else {
+      const recovered=starts.length===events.filter(e=>e[1]===3).length && events.length<256;
+      const near=starts.filter(e=>(r.hitch||[]).some(h=>Math.abs(h[0]-e[0])<=1)).length;
+      const overlap=Array.isArray(r.hitch) && r.hitch.length===r.hitches ? " · 前后 1 秒内有卡顿 "+near+"/"+starts.length : "";
+      facts.push([recovered?"i-cpu":"i-warn","亲和性偏离 "+starts.length+" · "+(recovered?"全部已恢复":"恢复未确认")+overlap]);
+    }
+  }
   if (x.usual) facts.push(["i-chart", Math.abs(gap) < x.usual * .04 ? `和同地图平时差不多（${Math.round(x.usual)} FPS）` : `比同地图平时${gap > 0 ? "高" : "低"} ${Math.abs(gap)} FPS`]);
   if (r.late != null) facts.push(["i-clock", r.late >= 8 ? `后期比开局低 ${r.late}%` : "前后期帧率稳定"]);
-  if (r.avg > (on.cap > 20 ? on.cap : r.highest) * .96) facts.push(["i-gauge", "基本顶着帧率上限"]);
-  else if (r.gpu) { const part = r.gpu * r.avg / 1000; if (part < .6) facts.push(["i-cpu", "瓶颈在处理器，显卡还有余量"]); else if (part > .9) facts.push(["i-gpu", "瓶颈在显卡"]); }
+  if (on.cap>=20 && r.avg>=on.cap*.96 && r.avg<=on.cap*1.04)
+    facts.push(["i-gauge", "平均帧率接近驱动上限"]);
   if (r.clock && r.clock.length > 11) { const n = Math.floor(r.clock.length / 4), first = mean(r.clock.slice(0, n).map(c => c[1])), last = mean(r.clock.slice(-n).map(c => c[1])); if (last < first * .92) facts.push(["i-warn", `处理器后期降频 ${first.toFixed(1)} → ${last.toFixed(1)} GHz`]); }
   const load = r.load || [], all = load.reduce((a, b) => a + b[1], 0);
   if (all >= .1) facts.push(["i-layers", `后台占 ${all.toFixed(1)} 个核心：${list(load.slice(0, 3).filter(l => l[1] >= .03).map(l => `${l[0]} ${l[1].toFixed(2)}`))}`]);
   const used = [on.driver && ("NVIDIA "+on.driver),on.preload && "自动预读", on.bound ? `已绑核 CPU ${on.lastConfirmedCpu >= 0 ? on.lastConfirmedCpu : on.core}` : on.bind && "绑核未成功", on.bound && on.boost && "提升优先级", Number.isInteger(on.latency) && ("低延迟 · "+latencyLabel(on.latency)), Number.isInteger(on.cap) && ("驱动最高帧率 · "+driverCap(on.cap)), r.filter && `NVIDIA 滤镜 ${r.filter}`].filter(Boolean);
   if (on.quality) used.push(`画质：环境${QUALITY[on.quality[0]]}`, `特效${QUALITY[on.quality[1]]}`, `角色${QUALITY[on.quality[2]]}`, on.quality[3] ? `阴影${QUALITY[on.quality[3]]}` : "阴影关");
-  return grid + hits + `<div class="rep-facts">${facts.map(([i, f]) => `<span>${icon(i)}${esc(f)}</span>`).join("")}<span class="with">${esc(!full ? "这局没有逐帧记录，曲线来自游戏日志，每 10 秒一个平均值。" : used.length ? "这局开着：" + list(used) : "这局没有开启预读和绑核。")}${helpMark(full ? "reportFrames" : "reportLog")}</span></div>`;
+  return grid + hits + `<div class="rep-facts">${facts.map(([i, f]) => `<span>${icon(i)}${esc(f)}</span>`).join("")}<span class="with">${esc(!full ? "这局没有逐帧记录，曲线来自游戏日志，每 10 秒一个平均值。" : used.length ? "对局记录 · " + list(used) : "这局没有开启预读和绑核。")}${helpMark(full ? "reportFrames" : "reportLog")}</span></div>`;
 }
 // Frame rate over the match: the line is the average, the band reaches down to the longest frame of that moment. Below it the delay to the server.
 function drawChart(id, r, x, box, fresh) {

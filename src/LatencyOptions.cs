@@ -17,28 +17,6 @@ internal sealed partial class PreloadWindow
         return current;
     }
 
-    private object LatencyInfo(string game,string client)
-    {
-        try
-        {
-            using(var nv=new NvidiaProfiles())
-            {
-                string scope;
-                var p=LatencyProfile(nv,game,client,out scope);
-                if(p!=null)
-                {
-                    var values=LatencyIds.Select(id=>nv.ReadValue(p,id)).ToArray();
-                    int[] raw=values.Select(v=>v.Origin<0?-1:v.Effective).ToArray();
-                    int mode=LatencyMode(raw[0],raw[1],raw[2]);
-                    return new { mode, scope, support=NvidiaProfiles.SeesInternal && IsLolProfile(p), restore=File.Exists(LatencyFile(client,scope)), profile=p.Name,
-                        raw=String.Join("/",raw) };
-                }
-            }
-        }
-        catch(Exception) {}
-        return new {mode=-1,scope="missing",support=false,restore=false,profile="",raw=""};
-    }
-
     // -1: the game has no setting of its own. -2: a combination NVIDIA's own pages do not write.
     private static int LatencyMode(int mode,int ultra,int queue)
     {
@@ -62,15 +40,23 @@ internal sealed partial class PreloadWindow
         return items.Select(v=>v=="-"?(int?)null:Int32.Parse(v,CultureInfo.InvariantCulture)).ToArray();
     }
 
-    private void ChangeLatency(string client,int mode,bool undo,string declaredScope)
+    private static bool OwnsLatency(string[] saved,NvidiaProfiles.Profile profile,int?[] before)
     {
+        return saved!=null && saved.Length==4 && saved[0]==profile.Name &&
+            saved[1]==profile.App && saved[3]==EncodeLatency(before);
+    }
+
+    private void ChangeLatency(DriverPreview preview,int mode,bool undo)
+    {
+        string client=preview.client;
         if((client!="cn"&&client!="riot")||(!undo&&(mode<0||mode>2)))return;
         if(InstalledApps.Running(GameResources.ProcessName))throw new InvalidOperationException("请退出对局后再改驱动配置。");
         using(var nv=new NvidiaProfiles())
         {
+            preview.RequireSameProfile(ReadDriverState(nv,directory.Text,client,ui.FpsCn,ui.FpsRiot));
             string scope;
             var profile=LatencyProfile(nv,directory.Text,client,out scope);
-            if(profile==null || !IsLolProfile(profile) || scope!=declaredScope)
+            if(profile==null || !IsLolProfile(profile) || scope!=preview.scope)
                 throw new InvalidOperationException("驱动配置范围已变化，请重新读取后再改。");
             string file=LatencyFile(client,scope);
             var current=LatencyIds.Select(id=>nv.ReadValue(profile,id)).ToArray();
@@ -81,7 +67,7 @@ internal sealed partial class PreloadWindow
             var baseline=before;
             if(saved!=null)
             {
-                bool ours=saved.Length==4&&saved[0]==profile.Name&&saved[1]==profile.App&&saved[3]==EncodeLatency(before);
+                bool ours=OwnsLatency(saved,profile,before);
                 if(undo&&!ours)throw new InvalidOperationException("驱动设置已被外部修改，未覆盖。");
                 // Changed in NVIDIA's own settings since: that value is what a later restore should return to.
                 if(ours)baseline=DecodeLatency(saved[2]);

@@ -58,12 +58,20 @@ internal sealed partial class PreloadWindow
     }
 
     private bool advancedLoading, advancedRefreshPending;
+    private int hardwareRequest;
+    private DriverPreview hardwareCn, hardwareRiot;
+    private string hardwareGame;
 
     private async void PostAdvanced()
     {
         if(!webReady || IsDisposed)return;
         bool hardware=page==8;
-        if(hardware)RefreshLiveNvidia();
+        if(hardware)
+        {
+            ++hardwareRequest;
+            hardwareCn=hardwareRiot=null;
+            RefreshLiveNvidia();
+        }
         if(advancedLoading)
         {
             advancedRefreshPending=true;
@@ -76,7 +84,21 @@ internal sealed partial class PreloadWindow
         try
         {
             var data=await Task.Run(() => ReadAdvanced(hardware,game,targetCn,targetRiot));
-            if(!IsDisposed)Post(data);
+            if(IsDisposed || advancedRefreshPending || (hardware ? page!=8 : page!=3))return;
+            if(hardware)
+            {
+                if(game!=directory.Text){advancedRefreshPending=true;return;}
+                hardwareGame=game;
+                hardwareCn=(DriverPreview)data["cn"];
+                hardwareRiot=(DriverPreview)data["riot"];
+                data["cn"]=hardwareCn.FpsInfo();
+                data["riot"]=hardwareRiot.FpsInfo();
+                data["latencyCn"]=hardwareCn.LatencyInfo();
+                data["latencyRiot"]=hardwareRiot.LatencyInfo();
+                data["hardwareRequest"]=hardwareRequest;
+                data["playing"]=InstalledApps.Running(GameResources.ProcessName);
+            }
+            Post(data);
         }
         catch(Exception ex){ WebLog.Add("advanced: " + ex.GetBaseException().Message); }
         finally
@@ -107,10 +129,18 @@ internal sealed partial class PreloadWindow
             if(path!=null) tools.Add(AppRow(entry.Key,"i-sliders",Path.GetFileNameWithoutExtension(entry.Value),path,"在厂商工具里调整轮询率；恢复时选回原档位。"));
         }
         m["mouseTools"]=tools;
-        m["cn"]=FpsData(game,"cn",targetCn);
-        m["riot"]=FpsData(game,"riot",targetRiot);
-        m["latencyCn"]=LatencyInfo(game,"cn");
-        m["latencyRiot"]=LatencyInfo(game,"riot");
+        m["cn"]=new DriverPreview { target=targetCn };
+        m["riot"]=new DriverPreview { target=targetRiot };
+        try
+        {
+            // One DRS snapshot for both clients and both controls.
+            using(var nv=new NvidiaProfiles())
+            {
+                m["cn"]=ReadDriverState(nv,game,"cn",targetCn,targetRiot);
+                m["riot"]=ReadDriverState(nv,game,"riot",targetCn,targetRiot);
+            }
+        }
+        catch(Exception ex){ WebLog.Add("hardware: "+ex.GetBaseException().Message); }
         m["filter"]=FilterInfo(game);
         m["nvidia"]=InstalledApps.NvidiaSettings()!=null;
         m["nvidiaGpu"]=GpuVendor.HasNvidia();
@@ -171,22 +201,35 @@ internal sealed partial class PreloadWindow
         }
     }
 
-    private object FpsData(string game,string client,int target)
+    private void ApplyHardwareDriver(Dictionary<string,object> message,bool latency)
     {
         try
         {
-            using(var nv=new NvidiaProfiles())
+            string client=Str(message,"id");
+            string command=latency?"latency":Str(message,"action");
+            int value=Int(message,"value");
+            var old=client=="cn"?hardwareCn:client=="riot"?hardwareRiot:null;
+            if(page!=8 || old==null || hardwareGame!=directory.Text || Int(message,"request")!=hardwareRequest)
+                throw new InvalidOperationException("请刷新驱动设置后再操作。");
+            if(command=="fpsTarget")
             {
-                bool isolated;
-                var profile=ResolveProfile(nv,game,client,out isolated);
-                bool shared=!isolated && SharedProfile(nv,game);
-                if(profile!=null)
-                    return new { target, fps=(int?)profile.Value, profile=profile.Name, isolated, shared,
-                        restore=File.Exists(ConfigFile("fps-"+(shared?"shared":client)+"-restore.txt")) };
+                DriverFps(command,client,value,old);
+                Notify("已保存。",false);
+                return;
             }
+            if(liveNvidiaChanging || InstalledApps.Running(GameResources.ProcessName))
+                throw new InvalidOperationException("请在对局外刷新设置后再操作。");
+            if(latency && old.editLatency && old.scope==Str(message,"scope") &&
+                (Bool(message,"undo") ? old.undoLatency : value>=0 && value<=2))
+                ChangeLatency(old,value,Bool(message,"undo"));
+            else if((command=="fpsUndo" && old.undoCap) ||
+                (old.editCap && (command=="fpsApply" || command=="fpsOff")))
+                DriverFps(command,client,value,old);
+            else throw new InvalidOperationException("未选择可用的驱动设置。");
+            Notify("设置已应用。",false);
         }
-        catch (Exception) { }
-        return new { target, fps=(int?)null, profile="", isolated=false, shared=false, restore=false };
+        catch(Exception ex){ Notify(ex.GetBaseException().Message,true); }
+        finally{ if(page==8)PostAdvanced(); }
     }
 
     // Both clients resolve to the same driver profile (the usual "League of Legends" one): one setting serves both.
@@ -209,7 +252,15 @@ internal sealed partial class PreloadWindow
         return profile;
     }
 
-    private void DriverFps(string command,string client,int value)
+    private static bool OwnsFps(string[] state,NvidiaProfiles.Profile profile)
+    {
+        int expected;
+        return state!=null && state.Length==4 && state[0]==profile.Name &&
+            String.Equals(state[1],profile.App,StringComparison.OrdinalIgnoreCase) &&
+            Int32.TryParse(state[3],out expected) && profile.Override && expected==profile.Value;
+    }
+
+    private void DriverFps(string command,string client,int value,DriverPreview preview)
     {
         if(client!="cn" && client!="riot")return;
         if(command=="fpsOff")value=0;
@@ -224,6 +275,7 @@ internal sealed partial class PreloadWindow
         if(InstalledApps.Running(GameResources.ProcessName))throw new InvalidOperationException("请退出对局后再改驱动配置。");
         using(var nv=new NvidiaProfiles())
         {
+            preview.RequireSameProfile(ReadDriverState(nv,directory.Text,client,ui.FpsCn,ui.FpsRiot));
             bool isolated;
             var profile=ResolveProfile(nv,directory.Text,client,out isolated);
             if(profile==null)throw new InvalidOperationException("没有找到英雄联盟的 NVIDIA 驱动配置，请先在 NVIDIA App 中打开一次游戏的程序设置。");
@@ -232,15 +284,12 @@ internal sealed partial class PreloadWindow
             string file=ConfigFile("fps-"+(shared?"shared":client)+"-restore.txt");
             var state=File.Exists(file)?File.ReadAllLines(file):null;
             int? original=profile.Override?(int?)profile.Value:null;
-            if(state!=null)
-            {
-                int expected;
-                if(state.Length!=4 || state[0]!=profile.Name ||
-                    !String.Equals(state[1],profile.App,StringComparison.OrdinalIgnoreCase) ||
-                    !Int32.TryParse(state[3],out expected) || !profile.Override || expected!=profile.Value)
-                    throw new InvalidOperationException("驱动配置发生外部变化，未覆盖。");
+            // A deliberate new apply after refresh starts from the external value.
+            // Undo must never use an unrelated or obsolete backup.
+            if(OwnsFps(state,profile))
                 original=state[2]=="inherit"?(int?)null:Int32.Parse(state[2],CultureInfo.InvariantCulture);
-            }
+            else if(state!=null && command=="fpsUndo")
+                throw new InvalidOperationException("驱动配置发生外部变化，未覆盖。");
             if(command=="fpsUndo")
             {
                 if(state==null)return;

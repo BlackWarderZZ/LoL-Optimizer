@@ -288,7 +288,7 @@ class WebSmoke
         Console.WriteLine("PASS RTSS group folds and reopens");
 
         await Eval(web, "document.querySelector('#nav [data-page=\"7\"]').click()");
-        await WaitForValue(web, "S.page===7 && $('crumb').querySelector('h1').textContent==='一键优化' && !!(S.graphicsPreset?.canApply && !$('applyGraphicsPreset').disabled && $('undoGraphicsPreset'))", "true");
+        await WaitForValue(web, "S.page===7 && $('crumb').querySelector('h1').textContent==='一键优化' && !!(S.graphicsPreset?.canApply && $('applyGraphicsPreset').disabled===(S.graphicsPreset.playing || S.graphicsPreset.rows.every(r=>r.on)) && $('undoGraphicsPreset'))", "true");
         await WaitForValue(web, "[...$('nav').querySelectorAll('.nav-item span')].every(x=>x.textContent!=='NVIDIA')", "true");
         Console.WriteLine("PASS one-click controls and hardware-only NVIDIA navigation");
         await WaitForValue(web,"['禁用全屏优化','窗口化游戏优化','高性能 GPU','超高','240 FPS','Battery Boost'].every(s=>document.querySelector('.page.on').textContent.includes(s))", "true");
@@ -305,7 +305,7 @@ class WebSmoke
         await Eval(web,"go(8)");
         await WaitForValue(web,"!!(S.advanced?.cn && S.advanced.riot)","true");
         await WaitForValue(web,"document.querySelector('#nvidiaPerformance .rows').firstElementChild.id==='driverConfig'","true");
-        await WaitForValue(web,"!$('driverConfig').classList.contains('preset') && $('latencyRow').classList.contains('preset') && $('fps-cn').classList.contains('preset') && !!$('batteryRow').querySelector('.help')","true");
+        await WaitForValue(web,"!$('driverConfig').classList.contains('preset') && !$('latencyRow').classList.contains('preset') && !$('fps-cn').classList.contains('preset') && !!$('batteryRow').querySelector('.help')","true");
         await WaitForValue(web,"$('nvidiaPerformance').contains($('hardwareOverlayActions')) && $('mouseHardware').contains($('mouseTools'))", "true");
         await WaitForValue(web,"['nvOpen','nvStats','nvFilters','nvApp'].every(id=>{ const a=$('toolRows').querySelector('[data-act='+id+']'), b=$('hardwareOverlayActions').querySelector('[data-act='+id+']'); return a&&b&&a.disabled===b.disabled; })", "true");
         await WaitForValue(web,"(()=>{ const old=send, seen=[]; send=(t,m)=>seen.push(t+':'+m.id); try { for(const id of ['nvOpen','nvStats','nvFilters','nvApp']){const a=$('toolRows').querySelector('[data-act='+id+']'),b=$('hardwareOverlayActions').querySelector('[data-act='+id+']'); if(!a.disabled){a.click();b.click();}} return seen.length>0&&seen.every((v,i)=>v===seen[i^1]); } finally{send=old;} })()", "true");
@@ -330,7 +330,7 @@ class WebSmoke
         Console.WriteLine("PASS one low latency row");
         Console.WriteLine("Low latency "+await Eval(web,"[S.advanced.latencyCn,S.advanced.latencyRiot]"));
         await Eval(web, "$('fps-cn').querySelector('input').value=237;$('fps-cn').querySelector('[data-fps=fpsTarget]').click()");
-        await WaitForValue(web, "S.advanced.cn.target===237 && S.advanced.riot.target!==237", "true");
+        await WaitForValue(web, "S.advanced.cn.target===237 && (S.advanced.cn.shared ? S.advanced.riot.target===237 : S.advanced.riot.target!==237)", "true");
         await Eval(web, "$('fps-cn').querySelector('input').value=240;$('fps-cn').querySelector('[data-fps=fpsTarget]').click()");
         await WaitForValue(web, "S.advanced.cn.target===240","true");
         Console.WriteLine("PASS per-client target save and reset");
@@ -387,6 +387,14 @@ class WebSmoke
 
     static async Task CheckGraphicsPreset(object web, Form window)
     {
+        // A measured peak is not an FPS cap. Count transitions, not repeated polls.
+        const string detail = "reportDetail({source:'frames',avg:234,highest:240,lowest:90,low01:100," +
+            "hitches:1,hitch:[[39.4,23]],bindingEvents:[[40,2,12],[40.5,3,12],[50,2,12],[50.5,3,12]]," +
+            "on:{maskConflicts:3,cap:0}},{})";
+        await WaitForValue(web, "(()=>{const s="+detail+";return s.includes('1/2') && s.includes('全部已恢复') && !s.includes('帧率上限') && !s.includes('接近驱动上限')})()", "true");
+        await WaitForValue(web,detail.Replace("cap:0","cap:240")+".includes('平均帧率接近驱动上限')","true");
+        await WaitForValue(web,"segSet($('latencyMode'),2);segSet($('latencyMode'),-1);$('latencyMode').querySelector('.thumb').hidden", "true");
+        Console.WriteLine("PASS known driver cap only, affinity recovery and neutral latency marker");
         var root=Path.Combine(Path.GetTempPath(),"LoL-GraphicsPreset-"+Guid.NewGuid().ToString("N"));
         var game=Path.Combine(root,"Game");
         var shipping=Path.Combine(game,@"DATA\FINAL\Maps\Shipping");

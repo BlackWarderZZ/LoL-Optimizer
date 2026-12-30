@@ -657,6 +657,7 @@ internal sealed partial class PreloadWindow
         ReportClients();
         if (page == 3) PostSystem();
         if (page == 7) PostGraphicsPreset();
+        if (page == 8) PostAdvanced();
         RefreshReview();
     }
 
@@ -802,18 +803,10 @@ internal sealed partial class PreloadWindow
                 break;
             case "selfCheck": PostSelfCheck(true); break;
             case "gpuFps":
-                string command = Str(m, "action");
-                if (command == "fpsTarget" || command == "fpsApply" || command == "fpsUndo")
-                {
-                    if (liveNvidiaChanging && command!="fpsTarget") { Notify("等待 NVIDIA 回读",true); break; }
-                    try { DriverFps(command, Str(m, "id"), Int(m, "value")); Notify(command=="fpsTarget" ? "已保存。" : "设置已应用。", false); }
-                    finally { PostAdvanced(); }
-                }
+                ApplyHardwareDriver(m,false);
                 break;
             case "latency":
-                if (liveNvidiaChanging) { Notify("等待 NVIDIA 回读",true); break; }
-                try { ChangeLatency(Str(m,"id"),Int(m,"value"),Bool(m,"undo"),Str(m,"scope")); Notify("设置已应用。",false); }
-                finally { PostAdvanced(); }
+                ApplyHardwareDriver(m,true);
                 break;
             case "act":
                 Act(Str(m, "id"));

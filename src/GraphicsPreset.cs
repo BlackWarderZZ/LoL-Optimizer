@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.IO;
 using System.Threading.Tasks;
 
 internal sealed partial class PreloadWindow
@@ -56,68 +57,98 @@ internal sealed partial class PreloadWindow
         public int target;
         public bool editCap, editLatency, undoCap, undoLatency;
         // Keep raw ownership private. Equal effective values can have different restore behavior.
-        internal string latencySettings;
-        internal bool capOverride;
+        internal string latencySettings, path, app, raw;
+        internal bool capOverride, isolated;
+        internal string[] fpsBackup=new string[0], latencyBackup=new string[0];
+
+        internal object FpsInfo()
+        {
+            return new { target, fps=cap, profile, isolated, shared=scope=="shared", restore=undoCap, editCap };
+        }
+
+        internal object LatencyInfo()
+        {
+            return new { mode=latency, scope, support=editLatency, restore=undoLatency, profile, raw };
+        }
+
+        internal void RequireSameProfile(DriverPreview current)
+        {
+            if(current.client==null || client!=current.client || path!=current.path || app!=current.app ||
+                profile!=current.profile || scope!=current.scope || version!=current.version ||
+                cap!=current.cap || capOverride!=current.capOverride || latencySettings!=current.latencySettings ||
+                target!=current.target || undoCap!=current.undoCap || undoLatency!=current.undoLatency ||
+                editCap!=current.editCap || editLatency!=current.editLatency ||
+                !fpsBackup.SequenceEqual(current.fpsBackup) || !latencyBackup.SequenceEqual(current.latencyBackup))
+                throw new InvalidOperationException("驱动配置发生外部变化，未覆盖。");
+        }
     }
 
     private DriverPreview ReadDriverPreview(string game,int cn,int riot)
     {
-        var d=new DriverPreview();
-        using(var nv=new NvidiaProfiles())
+        string client=null;
+        if(GameResources.IsGameDirectory(game))
         {
-            d.version=nv.DriverVersion();
-            if (!GameResources.IsGameDirectory(game)) return d;
-            var p=nv.Read(GameExe(game));
-            if (p==null) return d;
-            d.profile=p.Name;
-            d.cap=p.Value;
-            d.capOverride=p.Override;
-            if (NvidiaProfiles.SeesInternal)
-            {
-                var raw=LatencyIds.Select(id=>nv.ReadValue(p,id)).ToArray();
-                d.latencySettings=String.Join("/",raw.Select(v=>v.Origin+":"+v.Effective+":"+v.Custom));
-                var values=raw.Select(v=>v.Origin<0?-1:v.Effective).ToArray();
-                d.latency=LatencyMode(values[0],values[1],values[2]);
-            }
-            // Resolve the exact directory shown on this page, independent of the hardware tab.
-            if (String.Equals(game,ClientDiagnostics.Find(game,false),StringComparison.OrdinalIgnoreCase)) d.client="cn";
-            else if (String.Equals(game,ClientDiagnostics.Find(game,true),StringComparison.OrdinalIgnoreCase)) d.client="riot";
-            else return d;
-            bool isolated;
-            var matched=ResolveProfile(nv,game,d.client,out isolated);
-            if(matched==null || matched.Handle!=p.Handle) return d;
-            bool shared=SharedProfile(nv,game);
-            d.scope=shared?"shared":"current";
-            d.target=d.client=="riot"?riot:cn;
-            d.editCap=(isolated || shared) && IsLolProfile(p);
-            d.editLatency=NvidiaProfiles.SeesInternal && IsLolProfile(p);
-            d.undoCap=d.editCap && System.IO.File.Exists(ConfigFile("fps-"+(shared?"shared":d.client)+"-restore.txt"));
-            d.undoLatency=d.editLatency && System.IO.File.Exists(LatencyFile(d.client,d.scope));
-            return d;
+            if(String.Equals(game,ClientDiagnostics.Find(game,false),StringComparison.OrdinalIgnoreCase)) client="cn";
+            else if(String.Equals(game,ClientDiagnostics.Find(game,true),StringComparison.OrdinalIgnoreCase)) client="riot";
         }
+        using(var nv=new NvidiaProfiles())
+            return ReadDriverState(nv,game,client,cn,riot);
+    }
+
+    private DriverPreview ReadDriverState(NvidiaProfiles nv,string game,string client,int cn,int riot)
+    {
+        var d=new DriverPreview { client=client, target=client=="riot"?riot:cn, version=nv.DriverVersion(),
+            path=client==null?game:ClientDiagnostics.Find(game,client=="riot") };
+        if(!GameResources.IsGameDirectory(d.path))return d;
+        var p=nv.Read(GameExe(d.path));
+        if(p==null)return d;
+        d.app=p.App;
+        d.profile=p.Name;
+        d.cap=p.Value;
+        d.capOverride=p.Override;
+        int?[] custom=null;
+        if(NvidiaProfiles.SeesInternal)
+        {
+            var raw=LatencyIds.Select(id=>nv.ReadValue(p,id)).ToArray();
+            custom=raw.Select(v=>v.Custom).ToArray();
+            d.latencySettings=String.Join("/",raw.Select(v=>v.Origin+":"+v.Effective+":"+v.Custom));
+            var values=raw.Select(v=>v.Origin<0?-1:v.Effective).ToArray();
+            d.raw=String.Join("/",values);
+            d.latency=LatencyMode(values[0],values[1],values[2]);
+        }
+        if(client==null)return d;
+        var other=nv.Read(GameExe(ClientDiagnostics.Find(game,client!="riot")));
+        bool shared=other!=null && other.Handle==p.Handle;
+        d.isolated=!shared && p.Apps==1 && String.Equals(p.App,GameExe(d.path),StringComparison.OrdinalIgnoreCase);
+        d.scope=shared?"shared":"current";
+        // A shared profile exposes a single target on the hardware page. Preserve the separate Riot preference.
+        if(shared)d.target=cn;
+        d.editCap=(d.isolated || shared) && IsLolProfile(p);
+        d.editLatency=NvidiaProfiles.SeesInternal && IsLolProfile(p);
+        string fpsPath=ConfigFile("fps-"+(shared?"shared":client)+"-restore.txt");
+        string latencyPath=LatencyFile(client,d.scope);
+        d.fpsBackup=File.Exists(fpsPath)?File.ReadAllLines(fpsPath):new string[0];
+        d.latencyBackup=File.Exists(latencyPath)?File.ReadAllLines(latencyPath):new string[0];
+        d.undoCap=d.editCap && OwnsFps(d.fpsBackup,p);
+        d.undoLatency=d.editLatency && OwnsLatency(d.latencyBackup,p,custom);
+        return d;
     }
 
     private void ApplyPresetDriver(Dictionary<string,object> message)
     {
         try
         {
-            var old=driverPreview;
-            if(page!=7 || old==null || Int(message,"request")!=graphicsRequest ||
+            var d=driverPreview;
+            if(page!=7 || d==null || Int(message,"request")!=graphicsRequest ||
                 Str(message,"path")!=directory.Text || liveNvidiaChanging || InstalledApps.Running(GameResources.ProcessName))
                 throw new InvalidOperationException("请在对局外刷新设置后再操作。");
-            var d=ReadDriverPreview(directory.Text,ui.FpsCn,ui.FpsRiot);
-            if(d.client==null || old.client!=d.client || old.profile!=d.profile || old.scope!=d.scope ||
-                old.version!=d.version || old.cap!=d.cap || old.capOverride!=d.capOverride ||
-                old.latencySettings!=d.latencySettings || old.target!=d.target ||
-                old.undoCap!=d.undoCap || old.undoLatency!=d.undoLatency)
-                throw new InvalidOperationException("驱动配置发生外部变化，未覆盖。");
             string action=Str(message,"action");
             if((action=="fpsUndo" && d.undoCap) || ((action=="fpsOff" || action=="fpsApply") && d.editCap))
-                DriverFps(action,d.client,d.target);
+                DriverFps(action,d.client,d.target,d);
             else if(action=="latencyUndo" && d.undoLatency)
-                ChangeLatency(d.client,0,true,d.scope);
+                ChangeLatency(d,0,true);
             else if(d.editLatency && (action=="latency0" || action=="latency1" || action=="latency2"))
-                ChangeLatency(d.client,action[7]-'0',false,d.scope);
+                ChangeLatency(d,action[7]-'0',false);
             else throw new InvalidOperationException("未选择可用的驱动设置。");
             Notify("设置已应用。",false);
         }
