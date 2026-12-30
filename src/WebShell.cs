@@ -602,12 +602,14 @@ internal sealed partial class PreloadWindow
         var active=ActiveClients.Detect();
         string key=active.Key;
         bool inGame=active.Games.Length!=0;
+        bool gameChanged=wasInActiveGame!=inGame;
         bool shouldFollowLobby=key!=lastLobbyKey || (wasInActiveGame&&!inGame);
         lastLobbyKey=key;
         wasInActiveGame=inGame;
         string target=active.Target(shouldFollowLobby);
         if (target!=null && !String.Equals(target,directory.Text,StringComparison.OrdinalIgnoreCase))
             UseGameDirectory(target);
+        else if(gameChanged && (page==3 || page==7 || page==8)) RefreshPage(page);
     }
 
     private void ReportClients()
@@ -809,19 +811,19 @@ internal sealed partial class PreloadWindow
                 ApplyHardwareDriver(m,true);
                 break;
             case "act":
-                Act(Str(m, "id"));
+                if (AcceptSystemAction(m)) Act(Str(m, "id"));
                 break;
             case "undo":
-                Undo(Str(m, "id"));
+                if (AcceptSystemAction(m)) Undo(Str(m, "id"));
                 break;
             case "graphicsPreset":
-                ApplyGraphicsPreset(Str(m,"path"),Bool(m,"undo"));
+                ApplyGraphicsPreset(Str(m,"path"),Bool(m,"undo"),Int(m,"request"));
                 break;
             case "presetDriver":
                 ApplyPresetDriver(m);
                 break;
             case "restoreAll":
-                RestoreAll();
+                if (AcceptSystemAction(m,true)) RestoreAll();
                 break;
             case "open":
                 Open(Str(m, "id"));
@@ -995,6 +997,7 @@ internal sealed partial class PreloadWindow
     {
         switch (id)
         {
+            case "gameMode": Process.Start("ms-settings:gaming-gamemode"); break;
             case "display": Process.Start("ms-settings:display-advanced"); break;
             case "graphics": Process.Start("ms-settings:display-advancedgraphics"); break;
             case "config":
@@ -1044,10 +1047,48 @@ internal sealed partial class PreloadWindow
 
     // ---------- system page ----------
 
+    private bool? systemWindowed;
+    private int systemRequest;
+    private string systemDirectory;
+    private string[] systemValues;
+
+    private static string ReadOption(LocalOption option)
+    {
+        try { return option.Read(); }
+        catch (Exception) { return null; }
+    }
+
+    private bool AcceptSystemAction(Dictionary<string,object> message,bool all=false)
+    {
+        string id=Str(message,"id");
+        if(!all && id!="windowed" && id!="gpu" && id!="fso" && id!="dvr")return true;
+        bool fresh=page==3 && systemValues!=null && Int(message,"request")==systemRequest && systemDirectory==directory.Text;
+        if(fresh && !all)
+        {
+            int index=id=="dvr"?2:id=="fso"?0:1;
+            var option=index==2?history:index==0?compat:gpu;
+            fresh=ReadOption(option)==systemValues[index] && (id!="windowed" || systemWindowed==SystemTweaks.WindowedPreference());
+        }
+        if(fresh && !InstalledApps.Running(GameResources.ProcessName))return true;
+        Notify(fresh?"请退出对局后再应用或还原。":"设置或游戏目录已变化，请核对后再操作。",true);
+        PostSystem();
+        return false;
+    }
+
     private void PostSystem()
     {
         var m = Msg("system");
-        m["rows"] = SystemRows();
+        var rows=SystemRows();
+        systemDirectory=directory.Text;
+        systemValues=new[]{ReadOption(compat),ReadOption(gpu),ReadOption(history)};
+        m["request"]=++systemRequest;
+        m["path"]=GameResources.IsGameDirectory(systemDirectory)?systemDirectory:"";
+        m["playing"]=InstalledApps.Running(GameResources.ProcessName);
+        m["rows"]=rows;
+        m["video"]=MatchMachine.VideoSettings(systemDirectory);
+        m["display"]=MatchLogs.DisplayOptions();
+        m["gameMode"]=SystemTweaks.GameModePreference();
+        m["globalWindowed"]=systemWindowed=SystemTweaks.WindowedPreference();
         m["storage"] = StorageRows(directory.Text);
         Post(m);
     }
@@ -1082,18 +1123,21 @@ internal sealed partial class PreloadWindow
         gpu = new LocalOption(LocalOption.Graphics, exe, "Graphics");
         history = new LocalOption(LocalOption.Dvr, "HistoricalCaptureEnabled", "History");
         bool lol = exe.Length > 0;
+        bool? global=SystemTweaks.WindowedPreference();
         return new List<Dictionary<string, object>>
         {
             SystemRow("fso", "i-window", "禁用全屏优化", compat, lol, () => SystemTweaks.Has(compat.Read()),
                 v => v ? "已为所选 LOL 保存兼容性标记，退出工具后保留" : "未加标记 · 开启后下次启动游戏生效", null),
-            SystemRow("windowed", "i-monitor", "窗口化游戏优化", gpu, lol, () => LocalOption.Get(gpu.Read(), "SwapEffectUpgradeEnable") == "1",
-                v => v ? "已保存所选 LOL 的窗口化优化偏好，重启游戏后读取" : SystemTweaks.Pick(LocalOption.Get(gpu.Read(), "SwapEffectUpgradeEnable"), "跟随系统设置", "0", "已为 LOL 单独关闭"),
-                "窗口化优化与 GPU 偏好存在同一个值里，会一起还原"),
+            SystemRow("windowed", "i-monitor", "窗口化游戏优化", gpu, lol, () => SystemTweaks.WindowedOn(gpu.Read(),global),
+                v => SystemTweaks.Pick(LocalOption.Get(gpu.Read(), "SwapEffectUpgradeEnable"),
+                    v ? "跟随系统设置 · 开启" : global==false ? "跟随系统设置 · 关闭" : "跟随系统设置",
+                    "1","已保存所选 LOL 的窗口化优化偏好，重启游戏后读取","0","已为 LOL 单独关闭"),
+                "只还原当前这一项"),
             SystemRow("gpu", "i-gpu", "高性能 GPU", gpu, lol, () => LocalOption.Get(gpu.Read(), "GpuPreference") == "2",
                 v => v ? "已保存所选 LOL 的高性能 GPU 偏好，重启游戏后读取" : SystemTweaks.Pick(LocalOption.Get(gpu.Read(), "GpuPreference"), "未指定，由 Windows 决定", "1", "当前为省电显卡", "0", "由 Windows 决定"),
-                "窗口化优化与 GPU 偏好存在同一个值里，会一起还原"),
+                "只还原当前这一项"),
             SystemRow("dvr", "i-record", "Windows 后台录制", history, true, () => history.Read() == "1",
-                v => v ? "历史捕获偏好已保存 · 当前用户全局设置" : "历史捕获关闭 · 当前用户全局设置", null)
+                v => v ? "历史捕获偏好已保存 · 当前用户全局设置" : history.Read()=="0" ? "历史捕获关闭 · 当前用户全局设置" : "未指定历史捕获偏好，请在 Windows 核对", null)
         };
     }
 
@@ -1110,7 +1154,8 @@ internal sealed partial class PreloadWindow
         try
         {
             bool on = read();
-            row["on"] = on; row["enabled"] = true; row["saved"] = option.Saved;
+            row["on"] = on; row["enabled"] = true; row["saved"] = id=="windowed" ? option.SavedField("SwapEffectUpgradeEnable") :
+                id=="gpu" ? option.SavedField("GpuPreference") : option.Saved;
             row["detail"] = detail(on);
         }
         catch (Exception)
@@ -1133,7 +1178,7 @@ internal sealed partial class PreloadWindow
         SystemRows();
         if (id == "osd") { Act("osdUndo"); return; }
         if (id == "fso") Tweak(() => compat.Restore());
-        else if (id == "windowed" || id == "gpu") Tweak(() => gpu.Restore());
+        else if (id == "windowed" || id == "gpu") Tweak(() => gpu.RestoreField(id=="windowed"?"SwapEffectUpgradeEnable":"GpuPreference"));
         else if (id == "dvr") Tweak(() => history.Restore());
     }
 
@@ -1171,7 +1216,7 @@ internal sealed partial class PreloadWindow
         switch (id)
         {
             case "fso": Tweak(() => compat.Change(v => { string next = SystemTweaks.Flip(v); return next.Length == 0 ? null : next; })); break;
-            case "windowed": Tweak(() => gpu.Change(v => LocalOption.Set(v, "SwapEffectUpgradeEnable", LocalOption.Get(v, "SwapEffectUpgradeEnable") == "1" ? "0" : "1"))); break;
+            case "windowed": Tweak(() => gpu.Change(v => LocalOption.Set(v, "SwapEffectUpgradeEnable", SystemTweaks.WindowedOn(v,systemWindowed) ? "0" : "1"))); break;
             case "gpu": Tweak(() => gpu.Change(v => LocalOption.Set(v, "GpuPreference", LocalOption.Get(v, "GpuPreference") == "2" ? "0" : "2"))); break;
             case "dvr": Tweak(() => history.Change(v => v == "1" ? "0" : "1")); break;
             case "polling":

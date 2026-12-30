@@ -78,6 +78,34 @@ internal sealed class MatchMachine : IDisposable
         using (var reader = new StreamReader(stream)) return reader.ReadToEnd();
     }
 
+    // Saved game preferences only. Never infer active presentation mode or driver overrides.
+    internal static Dictionary<string,int> VideoSettings(string game)
+    {
+        var values=new Dictionary<string,int>();
+        if(!GameResources.IsGameDirectory(game))return values;
+        try
+        {
+            var path=GameResources.Find(game,@"Config\game.cfg");
+            if(new FileInfo(path).Length>1024*1024)return values;
+            bool general=false;
+            foreach(var line in ReadShared(path).Split('\n'))
+            {
+                var item=line.Trim();
+                if(item.StartsWith("["))general=item.Equals("[General]",StringComparison.OrdinalIgnoreCase);
+                if(!general)continue;
+                var pair=item.Split('=');
+                if(pair.Length!=2)continue;
+                string key=pair[0].Trim();
+                int n;
+                if((key=="WindowMode" || key=="WaitForVerticalSync" || key=="Width" || key=="Height") &&
+                    int.TryParse(pair[1],out n))values[key]=n;
+            }
+        }
+        catch(IOException) { }
+        catch(UnauthorizedAccessException) { }
+        return values;
+    }
+
     // Quality of environment, effects, characters and shadows as in the game's settings, 0 to 4. Null when not found.
     internal static int[] Quality(string game)
     {

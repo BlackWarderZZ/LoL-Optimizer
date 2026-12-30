@@ -222,7 +222,14 @@ class Checks
                 reader.WaitForExit();
                 Check(reader.ExitCode == 0 && output.Contains("GpuPreference=2;"), "separate process reads persistent Windows preference");
             }
-            first.Restore();
+            Check(SystemTweaks.WindowedOn(first.Read(),true) && !SystemTweaks.WindowedOn(first.Read(),false) &&
+                !SystemTweaks.WindowedOn("SwapEffectUpgradeEnable=0;",true), "per-game windowed preference overrides global fallback");
+            first.Change(x=>LocalOption.Set(x,"SwapEffectUpgradeEnable","0"));
+            first.RestoreField("GpuPreference");
+            Check(first.Read()=="SwapEffectUpgradeEnable=0;" && first.SavedField("SwapEffectUpgradeEnable") &&
+                !first.SavedField("GpuPreference"), "GPU rollback preserves windowed preference on a new entry");
+            first.RestoreField("SwapEffectUpgradeEnable");
+            Check(!first.Saved,"last field restore removes empty backup");
             Check(first.Read() == null && second.Read() == "SwapEffectUpgradeEnable=1;" && second.Saved,
                 "each client has an independent restore point");
         }

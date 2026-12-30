@@ -866,9 +866,25 @@ html[data-motion="reduced"] *, html[data-motion="reduced"] *::before, html[data-
 
       <!-- 3 system -->
       <section class="page" data-page="3">
-        <div class="label">Windows 图形与兼容性</div>
-        <p class="note">只对所选客户端的游戏程序生效，写入当前 Windows 用户的设置。首次修改前自动备份原值，下次启动游戏时生效。</p>
+        <div class="label">当前客户端<button class="btn ghost" id="refreshWindows" style="margin-left:auto"><svg class="i"><use href="#i-refresh"/></svg>刷新状态</button></div>
+        <div class="rows">
+          <div class="row"><span class="ico"><svg class="i"><use href="#i-gamepad"/></svg></span>
+            <div class="txt"><b id="sysClient">游戏画面设置</b><span id="sysVideo">—</span></div>
+            <div class="tail"><button class="btn" data-go="1">切换客户端</button></div></div>
+          <div class="row" id="refreshRateRow"><span class="ico"><svg class="i"><use href="#i-monitor"/></svg></span>
+            <div class="txt"><b>主显示器刷新率<i class="help" data-help="refreshRate"><svg class="i"><use href="#i-info"/></svg></i></b><span id="sysHz">—</span></div>
+            <div class="tail"><button class="btn" data-open="display">显示设置</button></div></div>
+        </div>
+        <div class="label">Windows 图形与兼容性<button class="btn ghost" data-open="graphics" style="margin-left:auto">图形设置</button></div>
+        <p class="note" id="sysGraphicsNote"></p>
         <div id="sysRows" class="rows"></div>
+        <div class="label">Windows 全局设置</div>
+        <div class="rows">
+          <div class="row"><span class="ico"><svg class="i"><use href="#i-gamepad"/></svg></span>
+            <div class="txt"><b>Windows 游戏模式<i class="help" data-help="gameMode"><svg class="i"><use href="#i-info"/></svg></i></b><span id="sysGameMode">—</span></div>
+            <div class="tail"><button class="btn" data-open="gameMode">游戏模式设置</button></div></div>
+        </div>
+        <div id="captureRows" class="rows" style="margin-top:6px"></div>
         <div class="label">电源与性能</div>
         <div class="rows">
           <div id="oemPowerRow" class="row" hidden><span class="ico"><svg class="i"><use href="#i-gauge"/></svg></span>
@@ -1552,7 +1568,7 @@ const translations = {
   "未指定，由 Windows 决定": ["未指定，由 Windows 決定", "指定なし。Windows が選択。", "Unspecified; Windows decides"],
   "当前为省电显卡": ["當前為省電顯卡", "省電力 GPU を選択中", "Power-saving GPU selected"],
   "由 Windows 决定": ["由 Windows 決定", "Windows に任せる", "Let Windows decide"],
-  "窗口化优化与 GPU 偏好存在同一个值里，会一起还原": ["窗口化優化與 GPU 偏好存在同一個值里，會一起還原", "ウィンドウ最適化と GPU 設定は同時に復元されます", "Windowed optimization and GPU preference restore together"],
+
   "Windows 后台录制": ["Windows 后臺錄制", "Windows のバックグラウンド録画", "Windows background recording"],
   "已开启历史捕获偏好，实际录制受总开关限制": ["已開啟歷史捕獲偏好，實際錄制受總開關限制", "履歴キャプチャ設定はオンです。実際の録画は全体設定に従います。", "Capture history enabled. Recording depends on the main switch."],
   "历史捕获关闭 · 不影响 NVIDIA 即时回放": ["歷史捕獲關閉 · 不影響 NVIDIA 即時回放", "履歴キャプチャはオフ · NVIDIA インスタントリプレイに影響しません", "Capture history off · NVIDIA Instant Replay unaffected"],
@@ -1597,6 +1613,8 @@ const translations = {
 };
 
 const HELP_TEXT = {
+  gameMode: ["Windows 游戏模式可优先安排游戏任务。这里只读当前用户明确保存的偏好，空值无法判断开关。点右侧进入系统核对，影响所有游戏。", "Game Mode can prioritize game processes. Only explicit user preferences are shown. Check Windows for effective settings across games.", "ゲームモードはゲーム処理を優先します。明示的な設定のみ表示します。全ゲームに関わる設定を Windows で確認できます。"],
+  refreshRate: ["比较主屏当前刷新率和 Windows 在相同分辨率、色深与扫描方式下列出的最高值。更高刷新率可以缩短显示间隔，游戏帧率取决于实际负载。多屏时请核对游戏所在屏幕。", "Compare the primary monitor with the highest Windows mode at the same resolution, color depth and scan type. Higher Hz shortens refresh intervals. Check which screen runs the game.", "同じ解像度、色深度、走査方式での最大値と現在値を比較します。複数画面ではゲームの表示先も確認してください。"],
   nvGuide: ["打开 NVIDIA App；没有安装 NVIDIA App 时打开旧版 NVIDIA 控制面板。两者都能设置低延迟模式。",
     "Opens the NVIDIA App, or the classic NVIDIA Control Panel if the app is not installed. Both can set Low Latency Mode.",
     "NVIDIA App を開きます。未インストールの場合は旧 NVIDIA コントロールパネルを開きます。どちらでも低遅延モードを設定できます。"],
@@ -1642,27 +1660,17 @@ const HELP_TEXT = {
   probe: ["每核 5 轮，每轮 32 次。比较短计算耗时，无法代表游戏帧率。手动比较只给建议，智能选核在局外自动复测并应用。",
     "Five rounds of 32 short tasks per core. This measures computation time, not game FPS. Manual comparisons only suggest. Automatic mode retests and applies outside matches.",
     "コアごとに 32 回ずつ 5 セット計測します。ゲームの FPS は測りません。手動比較は提案のみ、自動選択は試合外に再測定して適用します。"],
-  fso: ["相当于在游戏程序的「属性 → 兼容性」里勾选「禁用全屏优化」。\n部分电脑上可以减少独占全屏的输入延迟或切屏黑屏；新版 Windows 上收益因机器而异。\n保留原有的 DPI 等兼容性标记，可随时还原。",
-    "Same as ticking Disable fullscreen optimizations under the game's Properties → Compatibility.\nOn some PCs it lowers input lag or fixes black screens when switching; on recent Windows the gain varies.\nOther flags such as DPI are kept. Can be restored at any time.",
-    "ゲームのプロパティ → 互換性の「全画面表示の最適化を無効にする」と同じです。\n入力遅延や切り替え時の暗転が減る場合がありますが、効果は PC によって異なります。\nDPI など他のフラグは保持され、いつでも元に戻せます。"],
-  windowed: ["Windows 11 的「窗口化游戏优化」：让 DX11 的窗口 / 无边框模式使用翻转呈现，降低延迟，并支持自动 HDR 和可变刷新率。\n只为所选客户端单独开启，不改系统全局开关。下次启动游戏生效。",
-    "Windows 11 Optimizations for windowed games: DX11 windowed and borderless modes use flip presentation for lower latency, Auto HDR and VRR.\nTurned on for the selected client only, not system-wide. Applies the next time the game starts.",
-    "Windows 11 の「ウィンドウ ゲームの最適化」。DX11 のウィンドウ／ボーダーレスでフリップ表示を使い、遅延を減らして自動 HDR と VRR に対応します。\n選択したクライアントのみに適用し、次回起動時に有効になります。"],
-  gpu: ["在 Windows「图形设置」里为游戏指定高性能显卡。\n双显卡笔记本可避免游戏跑在核显上；台式机通常没有影响。下次启动游戏生效。",
-    "Sets the game to the high-performance GPU in Windows Graphics settings.\nOn laptops with two GPUs it keeps the game off the integrated GPU; desktops are usually unaffected. Applies on next launch.",
-    "Windows のグラフィックス設定でゲームに高パフォーマンス GPU を指定します。\n2 つの GPU を持つノート PC で内蔵 GPU の使用を防ぎます。次回起動時に有効です。"],
+  fso: ["写入游戏程序兼容性里的「禁用全屏优化」。出现全屏卡顿或切换异常时可单独对比。无边框下收益不确定，保留其他兼容性标记。", "Adds Disable fullscreen optimizations to the game's compatibility flags. Test if full screen stutters. Borderless gains are uncertain. Other flags are kept.", "全画面表示の最適化を無効にします。全画面の不具合がある場合に比較してください。他の互換性設定は保持します。"],
+  windowed: ["Windows 11 可为符合条件的 DX10/11 窗口或无边框游戏改用翻转呈现。已经使用翻转呈现时收益可能很小。这里只改游戏偏好，下次进局生效。", "Windows 11 can switch eligible DX10/11 windowed and borderless games to flip presentation. Gains may be small if already using flip. Changes only the game preference.", "Windows 11 の DX10/11 ウィンドウとボーダーレス向けです。すでにフリップ表示の場合は効果が小さい可能性があります。"],
+  gpu: ["设置游戏的高性能 GPU 偏好。多显卡设备可以核对是否选错显卡。已经使用同一独显时，通常没有换卡收益。只还原显卡偏好。", "Sets the high performance GPU preference. Most useful with multiple GPUs. If the same discrete GPU already runs the game, no adapter change is expected. Restores separately.", "複数 GPU の環境で高性能 GPU を指定します。同じ GPU で動作中なら切り替えの効果は期待できません。個別に復元できます。"],
   dvr: ["Windows 游戏栏的「后台录制」会持续编码画面，占用一些 GPU 和硬盘资源。\n不用 Xbox Game Bar 回放时建议关闭。不影响 NVIDIA 即时回放，作用于当前用户的所有游戏。",
     "Game Bar background recording keeps encoding the screen and uses some GPU and disk.\nTurn it off if you do not use Xbox Game Bar replays. NVIDIA Instant Replay is unaffected. Applies to all games of this Windows user.",
     "Game Bar のバックグラウンド録画は常に画面をエンコードし、GPU とディスクを使います。\n使わない場合はオフを推奨します。NVIDIA のインスタントリプレイには影響しません。"],
   restoreAll: ["把本工具改过的 Windows 设置恢复成第一次修改前的值。\n如果某项之后被其他程序或你手动改过，会跳过并提示，不会覆盖。",
     "Restores the Windows settings this app changed to the values before its first change.\nItems changed later by you or another app are skipped and reported, never overwritten.",
     "このアプリが変更した Windows 設定を最初の変更前の値に戻します。\n後から他のアプリや手動で変更された項目はスキップします。"],
-  cpuSpeed: ["英雄联盟主要靠一个线程出帧，这个线程所在核心的频率几乎直接决定团战帧数。\n这里让「出帧线程」页选中的核心满载约 2 秒，读出 Windows 统计的真实频率，再和主板上报的最高频率比。\n差很多通常是 BIOS 关掉了 C-States（其他核心不能深度休眠，单核就冲不到最高频率）、笔记本厂商的省电或静音模式、没插电源、过热，或超频软件限制了频率。只测量，不改任何设置。",
-    "League of Legends relies mostly on one thread, so the speed of the core it runs on largely decides the frame rate in fights.\nThis keeps the core chosen on the Frame thread page busy for about 2 seconds, reads the real speed from Windows and compares it with the top speed the mainboard reports.\nA large gap usually comes from C-States being off in the BIOS (other cores cannot sleep deeply, so one core never reaches its top speed), a quiet or power-saving mode of the laptop maker, running on battery, heat, or a limit set in a tuning tool. Nothing is changed.",
-    "League of Legends は主に 1 つのスレッドで描画するため、そのコアのクロックが集団戦のフレームレートをほぼ決めます。\n「描画スレッド」ページで選んだコアを約 2 秒間フル稼働させ、Windows が計測した実クロックをマザーボードの最大値と比べます。\n差が大きい場合は、BIOS の C-States 無効（他のコアが深くスリープできず最大クロックに届かない）、メーカーの静音・省電力モード、バッテリー駆動、発熱、調整ツールの制限が主な原因です。設定は変更しません。"],
-  oemPower: ["笔记本的风扇、CPU / GPU 功耗档位由厂商控制中心管理，多数笔记本上 Windows 电源计划不起作用。\n玩游戏时建议接电源，并在厂商工具里选「性能」或「狂暴」模式。",
-    "On laptops, fan and CPU/GPU power modes are managed by the maker's control center; Windows power plans rarely apply.\nPlug in and pick the Performance or Turbo mode in that tool when gaming.",
-    "ノート PC のファンや電力モードはメーカーのツールで管理され、Windows の電源プランはほとんど効きません。\nゲーム中は電源に接続し、メーカーツールで「パフォーマンス」モードを選んでください。"],
+  cpuSpeed: ["让所选核心负载约 2 秒，比较 Windows 统计和主板标称频率。负载、供电、散热和核心型号都会影响结果。短测不能单独判定 BIOS 限制或预测团战帧率。", "Load the selected core for about two seconds. Power, thermals and core type affect the result. A short sample cannot diagnose firmware limits or predict FPS.", "選択したコアに約 2 秒間負荷をかけます。電源、温度、コアの種類によって結果は変わります。短い測定だけで原因は断定できません。"],
+  oemPower: ["厂商工具可调整整机风扇和功耗策略。Windows 电源计划另行管理。这里仅打开已识别的厂商工具，不自动更改档位。", "The manufacturer's utility manages fan and power profiles separately from Windows power plans. Opens the detected utility without changing profiles.", "メーカーのファンや電力設定は Windows の電源プランと別に管理されます。検出したツールを開きます。"],
   powerBalanced: ["切换到 Windows 自带的「平衡」电源计划，兼顾功耗和性能。", "Switch to the built-in Balanced power plan.", "Windows 標準の「バランス」プランに切り替えます。"],
   powerHigh: ["切换到「高性能」计划。CPU 保持较高频率，温度和耗电会增加。", "Switch to High performance. The CPU stays at higher clocks, with more heat and power.", "「高パフォーマンス」に切り替えます。発熱と消費電力が増えます。"],
   powerUndo: ["恢复本工具第一次切换前的电源计划。", "Return to the plan that was active before this app first switched it.", "このアプリが最初に切り替える前のプランに戻します。"],
@@ -2002,6 +2010,29 @@ for (const [zh, en, ja] of [
   ["前后 1 秒内有卡顿", "Within 1 s of a hitch", "前後 1 秒以内のカクつき"],
   ["平均帧率接近驱动上限", "Average FPS near the driver limit", "平均 FPS はドライバー上限付近"],
   ["对局记录", "Match record", "試合の記録"],
+  ["只还原当前这一项", "Restore only this setting", "この項目だけを復元"],
+  ["当前客户端", "Selected client", "選択中のクライアント"],
+  ["游戏画面设置", "Game video settings", "ゲーム画面設定"],
+  ["切换客户端", "Switch client", "クライアント切替"],
+  ["主显示器刷新率", "Primary refresh rate", "メイン画面のリフレッシュレート"],
+  ["同分辨率最高", "Max at this resolution", "同じ解像度の上限"],
+  ["图形设置", "Graphics settings", "グラフィック設定"],
+  ["Windows 全局设置", "Windows · All games", "Windows 共通設定"],
+  ["Windows 游戏模式", "Windows Game Mode", "Windows ゲームモード"],
+  ["游戏模式设置", "Game Mode settings", "ゲームモード設定"],
+  ["未读到明确偏好，请在 Windows 核对", "No explicit preference. Check Windows.", "設定値なし。Windows で確認してください"],
+  ["已保存的偏好", "Saved preference", "保存済みの設定"],
+  ["未指定历史捕获偏好，请在 Windows 核对", "Capture preference not set. Check Windows.", "録画の設定値なし。Windows で確認してください"],
+  ["捕获设置", "Capture settings", "キャプチャ設定"],
+  ["未读到游戏画面配置", "Game video settings unavailable", "画面設定を取得できません"],
+  ["窗口或无边框", "Windowed or borderless", "ウィンドウまたはボーダーレス"],
+  ["全屏", "Full screen", "全画面"],
+  ["垂直同步", "V-Sync", "垂直同期"],
+  ["窗口化全局偏好", "Global windowed preference", "ウィンドウの共通設定"],
+  ["未指定", "Not specified", "未指定"],
+  ["。只改所选客户端，下次进局生效。", ". Applies to this client on next launch.", "。次回起動時にこのクライアントに適用されます。"],
+  ["本次频率偏低，建议接电并在空闲时复测。", "Lower reading. Retest on AC while idle.", "低めの測定値です。電源接続後、アイドル時に再測定してください。"],
+  ["设置或游戏目录已变化，请核对后再操作。", "Settings or game folder changed. Review and retry.", "設定またはゲームフォルダーが変わりました。再確認してください。"],
   ["项已开启", "enabled", "項目オン"],
   ["已全部开启", "All enabled", "すべてオン"],
   ["还原到原始设置", "Restore original settings", "元の設定に戻す"],
@@ -3040,7 +3071,8 @@ function buildStatic() {
     $("btnProbe").hidden=false;
   };
   $("coreMode").onchange = e => send("coreMode", {value:e.target.value});
-  $("btnRestoreAll").onclick = () => send("restoreAll");
+  $("refreshWindows").onclick = () => send("nav",{page:3});
+  $("btnRestoreAll").onclick = () => send("restoreAll",{request:S.systemRequest});
   $("applyGraphicsPreset").onclick = () => requestGraphicsPreset(false);
   $("undoGraphicsPreset").onclick = () => requestGraphicsPreset(true);
   $("powerPlanSummary").onclick = e => {
@@ -3168,6 +3200,7 @@ function rowsInto(id, rows, start) {
     const cross = r.id === "storageCross" || r.id === "cross";
     let tailHtml = "";
     if (r.saved) tailHtml += `<span class="tag">已修改</span><button class="btn ghost" data-undo="${r.id}" data-tip="${esc(r.undoTip || "还原为首次修改前的值")}">${icon("i-undo")}还原</button>`;
+    if (r.id==="dvr") tailHtml+='<button class="btn ghost" data-act="capture">'+icon("i-open")+'捕获设置</button>';
     if (r.kind === "switch") tailHtml += `<button class="sw" role="switch" data-act="${r.id}" aria-checked="${r.on}" ${r.enabled ? "" : "disabled"}></button>`;
     if (r.kind === "key") tailHtml += `<button class="btn" data-act="${r.id}" ${r.enabled ? "" : "disabled"}><kbd>${r.label.split("+").map((k) => `<i>${esc(k.trim())}</i>`).join("+")}</kbd></button>`;
     if (r.id === "pauseRecording" || r.id === "restoreRecording") tailHtml += `<button class="btn${r.enabled ? " preset" : ""}" data-act="${r.id}" ${r.enabled ? "" : "disabled"}>${icon(r.id === "restoreRecording" ? "i-undo" : "i-stop")}${esc(r.label)}</button>`;
@@ -3177,8 +3210,8 @@ function rowsInto(id, rows, start) {
   }).join("");
 }
 document.addEventListener("click", (e) => {
-  const a = e.target.closest("[data-act]"); if (a && !a.disabled) { if (a.dataset.act==="cpuSpeed") { a.disabled = true; setText($("cpuNote"), "正在测量…"); } if (a.dataset.act==="selfCheck") send("selfCheck"); else send("act", { id: a.dataset.act }); }
-  const u = e.target.closest("[data-undo]"); if (u) send("undo", { id: u.dataset.undo });
+  const a = e.target.closest("[data-act]"); if (a && !a.disabled) { if (a.dataset.act==="cpuSpeed") { a.disabled = true; setText($("cpuNote"), "正在测量…"); } if (a.dataset.act==="selfCheck") send("selfCheck"); else send("act", { id: a.dataset.act, request:S.systemRequest }); }
+  const u = e.target.closest("[data-undo]"); if (u && !u.disabled) send("undo", { id: u.dataset.undo, request:S.systemRequest });
 });
 function drawAdvanced(m) {
   S.advanced = Object.assign({}, S.advanced, m);
@@ -3366,7 +3399,7 @@ function requestGraphicsPreset(undo) {
   if (!S.graphicsPreset) return;
   $("applyGraphicsPreset").disabled=true;
   $("undoGraphicsPreset").disabled=true;
-  send("graphicsPreset",{path:S.graphicsPreset.path,undo});
+  send("graphicsPreset",{path:S.graphicsPreset.path,request:S.graphicsPreset.request,undo});
 }
 function drawGraphicsPreset(m) {
   S.graphicsPreset=m;
@@ -3395,7 +3428,23 @@ function drawGraphicsPreset(m) {
 }
 function onSystem(m) {
   S.system=m.rows;
-  rowsInto("sysRows", m.rows, 1);
+  S.systemRequest=m.request;
+  const v=m.video||{}, d=m.display, state=x=>x===true?"开启":x===false?"关闭":"未指定";
+  const mode=v.WindowMode===0?"全屏":(v.WindowMode===1||v.WindowMode===2)?"窗口或无边框":null;
+  const cfg=[mode,v.Width>0 && v.Height>0 && (v.Width+" × "+v.Height),
+    [0,1].includes(v.WaitForVerticalSync) && ("垂直同步 · "+state(v.WaitForVerticalSync===1))].filter(Boolean);
+  const path=m.path||"";
+  setText($("sysClient"), !path ? "等待游戏目录" : path.includes("英雄联盟") ? "国服 WeGame" : /League of Legends/i.test(path) ? "国际服 Riot" : "游戏画面设置");
+  $("sysClient").dataset.tip=path;
+  setText($("sysVideo"),cfg.length ? "game.cfg · "+cfg.join(" · ") : "未读到游戏画面配置");
+  setText($("sysHz"),d ? d[0]+" × "+d[1]+" · "+d[2]+" Hz · 同分辨率最高 "+d[3]+" Hz" : "Windows 未报告显示模式");
+  $("refreshRateRow").classList.toggle("caution",!!d && d[3]>d[2]+1);
+  setText($("sysGameMode"),typeof m.gameMode==="boolean" ? "已保存的偏好 · "+state(m.gameMode) : "未读到明确偏好，请在 Windows 核对");
+  setText($("sysGraphicsNote"),m.playing?"对局中仅供查看。":"窗口化全局偏好 · "+state(m.globalWindowed)+"。只改所选客户端，下次进局生效。");
+  rowsInto("sysRows", m.rows.filter(r=>r.id!=="dvr"), 1);
+  rowsInto("captureRows", m.rows.filter(r=>r.id==="dvr"), 1);
+  if(m.playing) document.querySelectorAll("#sysRows button,#captureRows button:not([data-act=capture])").forEach(b=>b.disabled=true);
+  $("btnRestoreAll").disabled=!!m.playing || !m.rows.some(r=>r.saved);
   rowsInto("storageRows", m.storage || [], 1);
 }
 function onTools(m) {
@@ -3460,7 +3509,7 @@ function onCpuSpeed(m) {
   $("cpuBtn").disabled = false;
   $("cpuRow").classList.toggle("caution", !!held);
   setText($("cpuNote"), !m.ghz ? "没有测到，请稍后再试。" : `CPU ${m.core} 满载 ${m.ghz.toFixed(1)} GHz` + (m.rated ? `，主板标的上限约 ${m.rated.toFixed(1)} GHz。` : "") +
-    (held ? (m.states === 0 || m.states === 1 ? "BIOS 没有开启深度休眠（C-States），最高频率冲不上去。开启后再测一次。" : S.advanced && S.advanced.laptop ? "被限制了：插上电源，在厂商控制面板选性能模式，再测一次。" : "被限制了：检查主板或超频软件的功耗、频率设置，再测一次。") : m.rated ? "速度正常。" : ""));
+    (held ? "本次频率偏低，建议接电并在空闲时复测。" : ""));
 }
 function onReview(m) {
   S.review = m;

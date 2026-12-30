@@ -7,6 +7,8 @@ using System.Threading.Tasks;
 internal sealed partial class PreloadWindow
 {
     private int graphicsRequest;
+    private string presetCompat, presetGpu;
+    private bool? presetWindowed;
     private DriverPreview driverPreview;
 
     private async void PostGraphicsPreset()
@@ -20,6 +22,10 @@ internal sealed partial class PreloadWindow
             return id=="fso" || id=="windowed" || id=="gpu";
         }).ToArray();
         var m=Msg("graphicsPreset");
+        presetCompat=ReadOption(compat);
+        presetGpu=ReadOption(gpu);
+        presetWindowed=SystemTweaks.WindowedPreference();
+        m["request"]=request;
         m["path"]=game;
         m["rows"]=rows;
         bool playing=InstalledApps.Running(GameResources.ProcessName);
@@ -156,15 +162,17 @@ internal sealed partial class PreloadWindow
         finally { if(page==7)PostGraphicsPreset(); }
     }
 
-    private void ApplyGraphicsPreset(string path,bool undo)
+    private void ApplyGraphicsPreset(string path,bool undo,int request)
     {
         try
         {
-            if(!String.Equals(path,directory.Text,StringComparison.OrdinalIgnoreCase)||!GameResources.IsGameDirectory(path))
+            if(page!=7 || request!=graphicsRequest || !String.Equals(path,directory.Text,StringComparison.OrdinalIgnoreCase)||!GameResources.IsGameDirectory(path))
                 throw new InvalidOperationException("游戏目录已变化，请核对预览后再操作。");
             if(InstalledApps.Running(GameResources.ProcessName))
                 throw new InvalidOperationException("请退出对局后再应用或还原。");
             SystemRows();
+            if(!undo && (ReadOption(compat)!=presetCompat || ReadOption(gpu)!=presetGpu || presetWindowed!=SystemTweaks.WindowedPreference()))
+                throw new InvalidOperationException("设置或游戏目录已变化，请核对后再操作。");
             var failures=ChangeGraphicsPreset(compat,gpu,undo);
             if(failures.Count!=0)Notify(String.Join("；",failures),true);
             else Notify(undo?"已还原 Windows 图形与兼容性设置。":"已确认三项 Windows 设置开启，下次进局生效。",false);
@@ -187,7 +195,7 @@ internal sealed partial class PreloadWindow
             if(undo)graphics.Restore();
             else graphics.Change(raw =>
             {
-                if(LocalOption.Get(raw,"SwapEffectUpgradeEnable")!="1")raw=LocalOption.Set(raw,"SwapEffectUpgradeEnable","1");
+                if(!SystemTweaks.WindowedOn(raw,SystemTweaks.WindowedPreference()))raw=LocalOption.Set(raw,"SwapEffectUpgradeEnable","1");
                 if(LocalOption.Get(raw,"GpuPreference")!="2")raw=LocalOption.Set(raw,"GpuPreference","2");
                 return raw;
             });

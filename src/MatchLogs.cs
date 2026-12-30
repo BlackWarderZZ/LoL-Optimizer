@@ -42,8 +42,10 @@ internal static class MatchLogs
     private struct Mode
     {
         [FieldOffset(68)] internal ushort Size;
+        [FieldOffset(168)] internal uint Bits;
         [FieldOffset(172)] internal uint Width;
         [FieldOffset(176)] internal uint Height;
+        [FieldOffset(180)] internal uint Flags;
         [FieldOffset(184)] internal uint Hz;
     }
 
@@ -56,6 +58,22 @@ internal static class MatchLogs
         var mode = new Mode { Size = 220 };
         if (!EnumDisplaySettings(null, -1, ref mode) || mode.Hz <= 1) return null;
         return new[] { (int)mode.Width, (int)mode.Height, (int)mode.Hz };
+    }
+
+    // Same resolution, color depth and scan type only. Do not change the display mode.
+    internal static int[] DisplayOptions()
+    {
+        var current = new Mode { Size=220 };
+        if (!EnumDisplaySettings(null,-1,ref current) || current.Hz<=1) return null;
+        uint highest=current.Hz;
+        for(int i=0; i<4096; i++)
+        {
+            var mode=new Mode { Size=220 };
+            if(!EnumDisplaySettings(null,i,ref mode)) break;
+            if(mode.Width==current.Width && mode.Height==current.Height && mode.Bits==current.Bits &&
+                (mode.Flags & 2)==(current.Flags & 2)) highest=Math.Max(highest,mode.Hz);
+        }
+        return new[]{(int)current.Width,(int)current.Height,(int)current.Hz,(int)highest};
     }
 
     internal static List<Match> Recent(string game, int take)

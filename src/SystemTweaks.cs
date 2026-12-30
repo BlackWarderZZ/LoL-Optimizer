@@ -2,11 +2,45 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
+using Microsoft.Win32;
 
 // Stateless helpers behind the system and tools pages. Registry writes go through LocalOption.
 internal static class SystemTweaks
 {
     internal const string Flag = "DISABLEDXMAXIMIZEDWINDOWEDMODE";
+
+    // Only report explicit preferences. A missing key does not determine effective Windows defaults.
+    internal static bool? GameModePreference()
+    {
+        try
+        {
+            using (var k=Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\GameBar"))
+            {
+                object value=k==null?null:k.GetValue("AutoGameModeEnabled");
+                return Equals(value,1)?true:Equals(value,0)?false:(bool?)null;
+            }
+        }
+        catch(Exception) { return null; }
+    }
+
+    internal static bool? WindowedPreference()
+    {
+        try
+        {
+            using(var k=Registry.CurrentUser.OpenSubKey(LocalOption.Graphics))
+            {
+                var value=LocalOption.Get(k==null?null:k.GetValue("DirectXUserGlobalSettings") as string,"SwapEffectUpgradeEnable");
+                return value=="1"?true:value=="0"?false:(bool?)null;
+            }
+        }
+        catch(Exception) { return null; }
+    }
+
+    internal static bool WindowedOn(string graphics,bool? global)
+    {
+        string local=LocalOption.Get(graphics,"SwapEffectUpgradeEnable");
+        return local==null ? global==true : local=="1";
+    }
 
     internal static bool Has(string flags)
     {

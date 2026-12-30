@@ -2,6 +2,29 @@
 
 公开版本 **1.1.5**。C# 5 / .NET Framework 4.8 x64，WinForms 宿主 + WebView2 界面，Inno Setup 安装包，GitHub Releases 自动更新。
 
+## 2026-12-31 系统优化复核（本地开发版）
+
+用户要求逐项验证系统优化、查官方原理、补充能实际排查性能问题的功能。dist 版本仍为 1.1.5，EXE SHA-256 前缀 `6DD0BC75`，未发布。
+
+### 适用条件与入口
+
+| 选项 | 使用依据及限制 |
+|---|---|
+| 禁用全屏优化 | [微软的全屏优化说明](https://devblogs.microsoft.com/directx/demystifying-full-screen-optimizations/)将禁用标记作为兼容性排查手段。出现全屏卡顿时再单独对比。 |
+| 窗口化游戏优化 | [微软的 Windows 11 图形说明](https://support.microsoft.com/en-us/windows/hardware/display-graphics/optimizations-for-windowed-games-in-windows-11)说明 DX10/11 窗口与无边框游戏从旧呈现路径转到翻转呈现时可能受益。读取程序偏好，缺少时再读全局，运行时呈现方式需另行测量。 |
+| 高性能 GPU | 上述微软说明适用于多 GPU 选择。已经使用同一独显时通常不会改变适配器。 |
+| 刷新率 | [Windows 高级显示](https://support.microsoft.com/en-us/windows/hardware/display-graphics/change-the-refresh-rate-on-your-monitor-in-windows)和 [EnumDisplaySettings](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-enumdisplaysettingsw)。对比主屏当前与相同分辨率、色深和扫描方式的最高枚举值。多屏时仍要核实实际游戏屏幕，不自动切换显示模式。 |
+| 游戏配置 | 参考 [Riot 低帧率排查](https://support.riotgames.com/zh-TW/league-of-legends/performance/low-frame-rate-lag)。只读当前客户端 game.cfg 的 General 段。显示保存的分辨率、全屏或窗口类模式、垂直同步。驱动可能另有覆盖。 |
+| Windows 游戏模式与后台录制 | [NVIDIA 延迟指南](https://www.nvidia.com/en-us/geforce/guides/system-latency-optimization-guide/)讨论游戏进程调度。游戏模式只显示明确的 AutoGameModeEnabled 偏好，缺失时提示核对。后台录制是当前用户全局历史捕获偏好，保留独立开关。四个 [Windows 设置入口](https://learn.microsoft.com/windows/apps/develop/launch/launch-settings-app)分别打开高级显示、图形、游戏模式、捕获。 |
+| CPU 与电源 | 改正根据一次短测断言 BIOS 关闭 C-States 的提示。保留笔记本厂商工具入口和台式电源计划分流。此次未变更供电或风扇策略。 |
+
+### 测试与边界
+
+- 修复共用注册表项误还原。旧版在只改窗口化优化时 GPU 行也显示可还原，随后修改 GPU 再还原窗口化会将 GPU 从高性能一起退回省电。保留旧备份格式，按字段判断修改、独立还原，最后一项恢复原字符串。防止旧页面、外部改动和对局中写入。保留原先一键应用的 Windows 三项范围，已经通过全局继承开启的窗口化偏好不再强写。
+- `tests/Run.ps1` 296 条 PASS，`-PanelOnly` 219 条 PASS，含重复项。WebSmoke --preset 5 条 PASS，使用临时游戏路径和真实 HKCU 隔离值。验证一键往返、两个独立开关、完全恢复 DPI 和 Auto HDR、拒绝旧请求与外部覆盖。反向还原和原值不存在的情况由 Checks 覆盖。
+- WebView2 实机读取国服 3840×2160、窗口类模式、垂直同步关。国际服全屏、未配置分辨率、垂直同步关，窗口化偏好继承全局开启。主屏 3840×2160 当前及最高均 180 Hz。游戏模式未读到明确偏好，历史捕获 0。四个设置入口核对了按钮消息和微软 URI，未逐个打开系统窗口。重启托盘后比较两端兼容标记及图形值、全局图形、历史捕获、游戏模式、当前电源计划、两端 game.cfg 和 affinity.ini，均未变更。
+- 重算 [12 月 15 日逐轮 CSV](tests/2026-12-15-system-ab.csv)，10 轮共 66,863 个样本，三项改动相对两段回放各自基线的帧开始至显示 P95 差值绝对值均小于 0.053 ms。此前已是 Independent Flip。未用新驱动重跑，没有输入延迟结论。按之前的约定跳过录制性能测试，未动 Cross、TFT 和 NVIDIA 设置。
+
 ## 2026-12-31 硬件页写入保护与对局复盘（本地开发版）
 
 用户希望继续排查日常使用中的 bug。本地 dist 保留 1.1.5 版本号，EXE SHA-256 前缀 `1A386BFC`，未发布。

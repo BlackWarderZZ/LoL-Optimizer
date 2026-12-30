@@ -63,6 +63,30 @@ internal sealed class LocalOption
         get { using (var k = Registry.CurrentUser.OpenSubKey(slot)) return k != null && k.GetValue("Name") != null; }
     }
 
+    // Windows stores multiple app preferences in one string. Keep the old restore
+    // slot compatible, but only offer undo for fields this tool actually changed.
+    internal bool SavedField(string field)
+    {
+        using (var k = Registry.CurrentUser.OpenSubKey(slot))
+            return k != null && String.Equals((string)k.GetValue("Name"),name,StringComparison.OrdinalIgnoreCase) &&
+                Get((string)k.GetValue("Original"),field) != Get((string)k.GetValue("Expected"),field);
+    }
+
+    internal void RestoreField(string field)
+    {
+        if (!SavedField(field)) return;
+        string current = Read(), original;
+        using (var k = Registry.CurrentUser.OpenSubKey(slot)) original = Original(k,current);
+        string other = field == "GpuPreference" ? "SwapEffectUpgradeEnable" : "GpuPreference";
+        if (current == original || !SavedField(other)) { Restore(); return; }
+        string previous = Get(original,field);
+        Change(raw => {
+            if (raw != current) throw new InvalidOperationException("检测到外部改动，未覆盖。");
+            if (previous != null) return Set(raw,field,previous);
+            return String.Join(";",raw.Split(';').Where(x => !x.StartsWith(field+"=",StringComparison.OrdinalIgnoreCase)));
+        });
+    }
+
     private string Original(RegistryKey k, string current)
     {
         if (!String.Equals((string)k.GetValue("Name"), name, StringComparison.OrdinalIgnoreCase))
@@ -78,6 +102,7 @@ internal sealed class LocalOption
         string current = Read();
         string next = edit(current);
         if (current == next) return;
+        bool atBaseline;
         using (var k = Registry.CurrentUser.CreateSubKey(slot))
         {
             if (k.GetValue("Name") != null) Original(k,current);
@@ -87,6 +112,7 @@ internal sealed class LocalOption
                 else k.DeleteValue("Original",false);
                 k.SetValue("Name",name);
             }
+            atBaseline = next == (string)k.GetValue("Original");
             if (next == null) k.DeleteValue("Expected",false);
             else k.SetValue("Expected",next);
             k.Flush();
@@ -101,6 +127,7 @@ internal sealed class LocalOption
                 throw;
             }
         }
+        if (atBaseline) Registry.CurrentUser.DeleteSubKey(slot,false);
     }
 
     internal void Restore()

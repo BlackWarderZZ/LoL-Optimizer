@@ -291,7 +291,7 @@ class WebSmoke
         await WaitForValue(web, "S.page===7 && $('crumb').querySelector('h1').textContent==='一键优化' && !!(S.graphicsPreset?.canApply && $('applyGraphicsPreset').disabled===(S.graphicsPreset.playing || S.graphicsPreset.rows.every(r=>r.on)) && $('undoGraphicsPreset'))", "true");
         await WaitForValue(web, "[...$('nav').querySelectorAll('.nav-item span')].every(x=>x.textContent!=='NVIDIA')", "true");
         Console.WriteLine("PASS one-click controls and hardware-only NVIDIA navigation");
-        await WaitForValue(web,"['禁用全屏优化','窗口化游戏优化','高性能 GPU','超高','240 FPS','Battery Boost'].every(s=>document.querySelector('.page.on').textContent.includes(s))", "true");
+        await WaitForValue(web,"['禁用全屏优化','窗口化游戏优化','高性能 GPU','驱动版本','保持当前设置'].every(s=>document.querySelector('.page.on').textContent.includes(s))", "true");
 
         await Eval(web, "go(3)");
         await WaitForValue(web, "['polling','storageTft','storageCross'].every(id=>{const b=document.querySelector('[data-act='+id+']');return b&&!b.disabled;})", "true");
@@ -404,7 +404,7 @@ class WebSmoke
         ((Timer)Field(window,"liveTimer")).Stop();
         window.GetType().GetMethod("UseGameDirectory",B).Invoke(window,new object[]{game});
         const string originalLayers="~ HIGHDPIAWARE";
-        const string originalGraphics="AutoHDREnable=1;GpuPreference=1;";
+        const string originalGraphics="AutoHDREnable=1;GpuPreference=1;SwapEffectUpgradeEnable=0;";
         using(var layers=Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Layers"))
         using(var graphics=Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\DirectX\UserGpuPreferences"))
         {
@@ -425,6 +425,37 @@ class WebSmoke
                 if((string)layers.GetValue(exe)!=originalLayers || (string)graphics.GetValue(exe)!=originalGraphics)
                     throw new Exception("Preset restore did not recover the original values");
                 Console.WriteLine("PASS one-click apply and rollback against isolated registry entries");
+                await Eval(web,"go(3)");
+                await WaitForValue(web,"S.page===3 && !!document.querySelector('#sysRows [data-act=windowed]')","true");
+                await Eval(web,"document.querySelector('#sysRows [data-act=windowed]').click()");
+                await WaitForValue(web,"S.system.find(r=>r.id==='windowed').on","true");
+                await WaitForValue(web,"!S.system.find(r=>r.id==='gpu').saved","true");
+                await Eval(web,"document.querySelector('#sysRows [data-act=gpu]').click()");
+                await WaitForValue(web,"S.system.find(r=>r.id==='gpu').on","true");
+                await Eval(web,"document.querySelector('#sysRows [data-undo=windowed]').click()");
+                await WaitForValue(web,"!S.system.find(r=>r.id==='windowed').on","true");
+                var partial=(string)graphics.GetValue(exe);
+                if(partial!="AutoHDREnable=1;GpuPreference=2;SwapEffectUpgradeEnable=0;")throw new Exception("Windowed restore also changed GPU: "+partial);
+                await WaitForValue(web,"!S.system.find(r=>r.id==='windowed').saved && S.system.find(r=>r.id==='gpu').saved","true");
+                await Eval(web,"document.querySelector('#sysRows [data-undo=gpu]').click()");
+                await WaitForValue(web,"!S.system.find(r=>r.id==='gpu').saved","true");
+                if((string)graphics.GetValue(exe)!=originalGraphics)throw new Exception("GPU restore did not recover original");
+                Console.WriteLine("PASS system switches and independent rollback preserve Auto HDR");
+                await Eval(web,"document.querySelector('#sysRows [data-act=fso]').click()");
+                await WaitForValue(web,"S.system.find(r=>r.id==='fso').saved","true");
+                await Eval(web,"document.querySelector('#sysRows [data-undo=fso]').click()");
+                await WaitForValue(web,"!S.system.find(r=>r.id==='fso').saved","true");
+                if((string)layers.GetValue(exe)!=originalLayers) throw new Exception("DPI changed after FSO restore");
+                Console.WriteLine("PASS FSO switch restores the exact original DPI flag");
+                await Eval(web,"window.previousSystemRequest=S.systemRequest");
+                graphics.SetValue(exe,"GpuPreference=0;AutoHDREnable=1;");
+                await Eval(web,"document.querySelector('#sysRows [data-act=gpu]').click()");
+                await WaitForValue(web,"S.systemRequest>window.previousSystemRequest","true");
+                if((string)graphics.GetValue(exe)!="GpuPreference=0;AutoHDREnable=1;")throw new Exception("stale system page changed GPU");
+                await Eval(web,"send('act',{id:'gpu',request:window.previousSystemRequest})");
+                await WaitForValue(web,"S.systemRequest>window.previousSystemRequest+1","true");
+                if((string)graphics.GetValue(exe)!="GpuPreference=0;AutoHDREnable=1;")throw new Exception("stale request accepted");
+                Console.WriteLine("PASS external edit and stale request rejected");
             }
             finally
             {
