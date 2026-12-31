@@ -1,0 +1,21 @@
+{
+  "tag_name": "v1.1.8",
+  "draft": false,
+  "prerelease": false,
+  "body": "## 1.1.8\r\n\r\n- 国服海克斯大乱斗检测到智能助手已启用时，暂停该局的预读、出帧线程绑定、优先级调整和逐帧复盘。原有开关不变，下一局重新判断。\r\n- 覆盖层页分开显示助手连接和推荐卡片的渲染结果。兼容模式依赖本机助手日志，尚未在新版真实对局确认卡片显示。\r\n- 对局复盘标注采样核心和区间频率估算。短局有足够数据时也会提示前后变化。\r\n\r\n本次不改动游戏、Cross、RTSS 或显卡设置。实测结果见开发记录，绑核和提高优先级的收益因机器和场景而异。",
+  "html_url": "https://github.com/BlackWarderZZ/LoL-Optimizer/releases/tag/v1.1.8",
+  "assets": [
+    {
+      "name": "LoL-Optimize-1.1.8.zip",
+      "size": 849784,
+      "digest": "sha256:4eba8ac4fdd46dc5005a15084d947ac52f4f85725916d27d217f69bc7c73bf7e",
+      "browser_download_url": "https://github.com/BlackWarderZZ/LoL-Optimizer/releases/download/v1.1.8/LoL-Optimize-1.1.8.zip"
+    },
+    {
+      "name": "LoL-Optimize-1.1.8.zip.sha256",
+      "size": 89,
+      "digest": "sha256:7eea424bfbf0c7e538956b76a097d687076c93d363693c4e0ba7a12e13f7d917",
+      "browser_download_url": "https://github.com/BlackWarderZZ/LoL-Optimizer/releases/download/v1.1.8/LoL-Optimize-1.1.8.zip.sha256"
+    }
+  ]
+}
