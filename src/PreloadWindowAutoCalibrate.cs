@@ -11,9 +11,9 @@ using System.Windows.Forms;
 [assembly: AssemblyTitle("LoL Optimizer")]
 [assembly: AssemblyProduct("LoL Optimizer")]
 [assembly: AssemblyCopyright("GPL-3.0")]
-[assembly: AssemblyFileVersion("1.1.7.0")]
+[assembly: AssemblyFileVersion("1.1.8.0")]
 [assembly: AssemblyDescription("英雄联盟资源预读与出帧线程优化")]
-[assembly: AssemblyVersion("1.1.7.0")]
+[assembly: AssemblyVersion("1.1.8.0")]
 
 internal static class PreloadProgram
 {
@@ -438,6 +438,7 @@ internal sealed partial class PreloadWindow : Form
             Notify("请先定位游戏目录。", true);
             return;
         }
+        if (PauseForCoach(RunningMatch())) { Notify("海斗助手兼容模式", false); return; }
         GameThreadAffinity.ForceRecalibrate(directory.Text);
         CheckAffinity();
         Notify("已重新开始识别，结果见运行状态。",false);
@@ -593,22 +594,79 @@ internal sealed partial class PreloadWindow : Form
         }
     }
 
+    // A coach session is independent of the user's saved optimizer switches.
+    private string coachKey = "";
+    private bool coachPaused;
+    private DateTime nextCoachRead;
+    private long coachLogBytes = -1;
+
+    private bool PauseForCoach(string key, string logs = null)
+    {
+        if (key != coachKey)
+        {
+            coachKey = key;
+            nextCoachRead = DateTime.MinValue;
+            coachLogBytes = -1;
+            if (coachPaused) { coachPaused = false; monitoring = false; Push(); }
+        }
+        if (key == "" || coachPaused || DateTime.UtcNow < nextCoachRead) return coachPaused;
+        DateTime launch = MatchStart(key);
+        // Client logs can be flushed a few seconds after the game process appears.
+        nextCoachRead = (DateTime.Now - launch).TotalSeconds < 20 ? DateTime.UtcNow.AddSeconds(2) : DateTime.MaxValue;
+        string cross = ClientDiagnostics.ComponentFolder(directory.Text, "Cross");
+        if (String.IsNullOrEmpty(cross) || !File.Exists(Path.Combine(cross, @"coach\coach\LolAICoach.exe")))
+        {
+            nextCoachRead = DateTime.MaxValue;
+            return false;
+        }
+        if (logs == null) logs = CoachDiagnostics.LogDirectory;
+        // Windows directory timestamps may lag while the client keeps the log open.
+        try
+        {
+            using (var stream = new FileStream(Path.Combine(logs, "AI_Coach.txt"), FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+            {
+                long bytes = stream.Length;
+                if (bytes == coachLogBytes) return false;
+                coachLogBytes = bytes;
+            }
+        }
+        catch (IOException) { return false; }
+        catch (UnauthorizedAccessException) { return false; }
+        if (!CoachDiagnostics.Protect(logs, launch, Int32.Parse(key.Split(':')[0]))) return false;
+
+        coachPaused = true;
+        pendingMatch = 0;
+        CancelProbe();
+        if (running != null) StopPreload();
+        if (bindThread.Checked) GameThreadAffinity.Cancel();
+        if (followed == key) StopFollowing();
+        Push();
+        return true;
+    }
+
     private void CheckForMatch()
     {
+        // WatchFrames checks the process key every 2.5 s, even with recording disabled.
+        if (coachPaused)
+        {
+            if (GameThreadAffinity.HasPendingRestores()) GameThreadAffinity.PumpPendingRestores();
+            return;
+        }
         bool validDir = GameResources.IsGameDirectory(directory.Text);
         if (validDir && (automatic.Checked || bindThread.Checked))
         {
             try
             {
                 int newProcess = watcher.Observe(!monitoring);
-                if (automatic.Checked && newProcess == 0) newProcess = MatchResources.FindCurrentProcess(directory.Text);
+                if (newProcess == 0) newProcess = MatchResources.FindCurrentProcess(directory.Text);
+                string key = newProcess == 0 ? "" : MatchResources.ProcessKey(newProcess, directory.Text);
+                if (PauseForCoach(key)) return;
                 if (newProcess != 0) CancelProbe();
                 if (!monitoring && running == null && automatic.Checked) SetPreloadStatus("正在监测下一次对局启动。窗口可最小化。", null);
                 else if (!monitoring && running == null) SetPreloadStatus("自动预读已关闭。", null);
                 monitoring = true;
                 if (automatic.Checked && newProcess != 0)
                 {
-                    string key = MatchResources.ProcessKey(newProcess, directory.Text);
                     if (key != "" && key != lastAutoMatch)
                     {
                         lastAutoMatch = key;
@@ -620,16 +678,18 @@ internal sealed partial class PreloadWindow : Form
             catch (Win32Exception ex)
             {
                 if (running == null) SetPreloadStatus("无法检测游戏进程（错误 " + ex.NativeErrorCode + "）；可手动预读地图。", null);
+                return;
             }
             catch (InvalidOperationException)
             {
                 if (running == null) SetPreloadStatus("暂时无法检测进程，仍可手动预读。", null);
+                return;
             }
         }
 
         if (bindThread.Checked)
         {
-            if (validDir) CheckAffinity();
+            if (validDir && !coachPaused) ApplyAffinity();
         }
         else if (waitingPendingRestore || GameThreadAffinity.HasPendingRestores())
         {
@@ -638,6 +698,11 @@ internal sealed partial class PreloadWindow : Form
     }
 
     private void CheckAffinity()
+    {
+        if (!PauseForCoach(RunningMatch())) ApplyAffinity();
+    }
+
+    private void ApplyAffinity()
     {
         try
         {
@@ -649,7 +714,7 @@ internal sealed partial class PreloadWindow : Form
 
     private async void BeginPreload(int processId)
     {
-        if (running != null) return;
+        if (running != null || PauseForCoach(RunningMatch())) return;
         CancelProbe();
         bool fromMonitor = processId != 0;
         // A detected game preloads the map it was launched on (from the client log), not the chosen one:

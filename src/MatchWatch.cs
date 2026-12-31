@@ -24,15 +24,16 @@ internal sealed partial class PreloadWindow
             if (followed != "")
             {
                 // Binding succeeds some time after the start, so it is noted whenever it is seen.
+                if (followed == coachKey && DateTime.UtcNow >= nextCoachRead && PauseForCoach(followed)) return;
                 var m = machine;
                 if (m != null && recorder != null && ui.RecordFrames) m.QueueSample(++ticks % 8 == 0, message => WebLog.Add(message));
                 if (bindThread.Checked && Tone(affinityStatus.DotColor) == "ok") followedWith["bound"] = true;
                 if (MatchResources.ProcessKey(Int32.Parse(followed.Split(':')[0]), followedGame) != followed) FinishMatch();
                 return;
             }
-            if (!ui.RecordFrames) return;
+            if (!ui.RecordFrames && !coachPaused) return;
             string key = RunningMatch();
-            if (key == "") return;
+            if (PauseForCoach(key) || !ui.RecordFrames || key == "") return;
             int pid = Int32.Parse(key.Split(':')[0]);
             followed = key;
             followedGame = directory.Text;

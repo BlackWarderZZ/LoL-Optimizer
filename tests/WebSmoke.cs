@@ -396,7 +396,15 @@ class WebSmoke
     static async Task CheckGraphicsPreset(object web, Form window)
     {
         await WaitForValue(web, @"(()=> {
+          const real=S.state;
+          onState({...real,coachPaused:true,canStart:false,bind:true,automatic:true});
+          const protectedGame=$('heroTitle').textContent.includes('海斗助手兼容模式') && $('btnRecal').disabled &&
+            $('btnStart').disabled && $('affLine').textContent.includes('逐帧记录');
+          onState(real);
+          if(!protectedGame || $('btnRecal').disabled) return false;
           const card=$('coachCard');
+          onCoach({components:true,enabled:true,matches:[{connected:true,failedCards:3},{connected:true,shownCards:1,rtss:true}]});
+          if(!card.textContent.includes('推荐卡片渲染失败') || !card.textContent.includes('推荐卡片已渲染')) return false;
           onCoach({}); if(!card.hidden) return false;
           onCoach({components:true,enabled:true,settingsAt:'2026-12-31 02:04:37',matches:[
             {at:'2026-12-30 22:19:21',enabled:true,requestAt:'2026-12-30 22:19:32'},
@@ -414,6 +422,8 @@ class WebSmoke
           const r={source:'frames',avg:180,from:0,every:1,length:29,away:[[8,9]],fps:Array(30).fill(200),peak:Array(30).fill(6),
             load:[['League of Legends',2],['LoL-Optimize.exe',1],['Tool',.5],['LeagueClientUx',.33],['LeagueClientUxRender',.11]],low5:[190,null,null,80,120,20]};
           r.fps[7]=5; r.fps[12]=null; r.fps[16]=80; r.fps[26]=2;
+          const trend=reportDetail({...r,on:{core:12},clock:[[5,2.88],[25,2.87],[45,2.22],[65,2.09],[85,2.02]]},{});
+          if (!trend.includes('CPU 12') || !trend.includes('2.88 → 2.02 GHz') || trend.includes('处理器后期降频')) return false;
           const html=reportDetail(r,{});
           if (html.includes('对局时关闭大厅偏好') || !reportDetail({...r,on:{closeLobby:false},activity:Array(12).fill({span:2.5,lobby:0})},{}).includes('大厅采样平均占用 0.00')) return false;
           if (!html.includes('0:15 · 176 FPS') || !html.includes('1% Low 80') || html.includes('League of Legends') ||

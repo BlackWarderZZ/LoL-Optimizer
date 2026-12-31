@@ -20,7 +20,7 @@ using Microsoft.Web.WebView2.WinForms;
 // and changes them through the handlers below, so preload and binding logic are untouched.
 internal sealed partial class PreloadWindow
 {
-    internal const string Version = "1.1.7";
+    internal const string Version = "1.1.8";
     internal static readonly string DataDir = ResolveDataDir();
     internal static readonly List<string> WebLog = new List<string>();
 
@@ -95,7 +95,7 @@ internal sealed partial class PreloadWindow
         revealTimer.Tick += delegate { Reveal(); };
         Shown += delegate { if (!revealed) revealTimer.Start(); };
         Activated += delegate { if (page == 3 || page == 4 || page == 7 || page == 8) RefreshPage(page); };
-        liveTimer.Tick += delegate { WatchUpdate(); TrackActiveClient(); WatchFrames(); WatchFilterChannel(); WatchSide(); if (page == 8 && Visible) RefreshLiveNvidia(); };
+        liveTimer.Tick += delegate { WatchUpdate(); TrackActiveClient(); WatchFrames(); if (!coachPaused) { WatchFilterChannel(); WatchSide(); } if (page == 8 && Visible) RefreshLiveNvidia(); };
         Shown += delegate { TrackActiveClient(); liveTimer.Start(); };
         liveTimer.Tick += delegate { CheckAutoProbe(); };
     }
@@ -421,7 +421,7 @@ internal sealed partial class PreloadWindow
         return new TrayState
         {
             Status = TrayText(), Dot = dot == ThemePalette.AccentCyan ? Color.FromArgb(37, 140, 235) : dot,
-            Running = running != null, CanStart = start.Enabled, CanStop = stop.Enabled,
+            Running = running != null, CanStart = start.Enabled && !coachPaused, CanStop = stop.Enabled,
             Automatic = automatic.Checked, AutomaticEnabled = automatic.Enabled, Bind = bindThread.Checked, BindEnabled = bindThread.Enabled,
             Map = maps.SelectedIndex, MapEnabled = maps.Enabled, CloseToTray = ui.CloseToTray, Theme = ui.Theme == "dark" ? 1 : ui.Theme == "system" ? 2 : 0, Startup = startupState,
             Dark = ui.IsDark, Accent = ui.Accent, Language = ui.Language, Update = release == null ? "" : release.Version.ToString(3)
@@ -471,6 +471,7 @@ internal sealed partial class PreloadWindow
     {
         int i = Array.IndexOf(new[] { "zh", "zh-Hant", "ja", "en" }, ui.Language);
         if (i < 0) i = 0;
+        if (coachPaused) return new[] { "海斗助手兼容模式", "海鬥助手相容模式", "メイヘム互換モード", "Coach compatibility mode" }[i];
         if (running != null) return new[] { "正在预读 ", "正在預讀 ", "先読み中 ", "Preloading " }[i] + progressBar.Value + "%";
         string tone = Tone(status.DotColor);
         if (tone == "warn") return new[] { "需要注意，打开窗口查看", "需要注意，開啟視窗查看", "確認が必要です", "Needs attention" }[i];
@@ -525,7 +526,8 @@ internal sealed partial class PreloadWindow
         s["badge"] = percentLabel.Text;
         s["pct"] = progressBar.Value;
         s["running"] = running != null;
-        s["canStart"] = start.Enabled;
+        s["coachPaused"] = coachPaused;
+        s["canStart"] = start.Enabled && !coachPaused;
         s["canStop"] = stop.Enabled;
         s["locked"] = !maps.Enabled;
         s["dir"] = directory.Text;
@@ -1329,8 +1331,7 @@ internal sealed partial class PreloadWindow
             data["status"] = await Task.Run(() =>
             {
                 var cn = ClientDiagnostics.Find(game, false);
-                var logs = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), @"LolAICoach\logs");
-                return CoachDiagnostics.Read(ClientDiagnostics.ComponentFolder(cn, "Cross"), logs);
+                return CoachDiagnostics.Read(ClientDiagnostics.ComponentFolder(cn, "Cross"), CoachDiagnostics.LogDirectory);
             });
             if (page == 4 && webReady && !IsDisposed) Post(data);
         }

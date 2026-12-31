@@ -13,12 +13,32 @@ internal sealed class CoachDiagnostics
     public string settingsAt, syncAt;
     public readonly List<Attempt> matches = new List<Attempt>(2);
     private DateTime settingsChanged;
+    private bool armed;
+    private DateTime partyAt, playingAt;
+    private int gamePid;
+
+    internal static string LogDirectory
+    {
+        get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), @"LolAICoach\logs"); }
+    }
+
+    // Only during startup. A mode preference by itself is never a live game.
+    internal static bool Protect(string logs, DateTime launch, int pid)
+    {
+        var d = new CoachDiagnostics();
+        Optional(() => d.Scan(Tail(Path.Combine(logs, "AI_Coach.txt"), 256 * 1024), true));
+        if (!d.armed || d.partyAt > launch.AddSeconds(10) || d.partyAt < launch.AddMinutes(-30)) return false;
+        if (d.gamePid != 0) return pid == d.gamePid;
+        if (d.playingAt != DateTime.MinValue) return Math.Abs((launch - d.playingAt).TotalSeconds) <= 90;
+        return d.partyAt >= launch.AddMinutes(-5);
+    }
 
     internal sealed class Attempt
     {
         public string at, requestAt;
         public bool? enabled;
         public bool started, overlayStarted, connected, timedOut, rtss;
+        public int shownCards, failedCards;
         internal int pid;
         internal DateTime request, end = DateTime.MaxValue;
         internal bool Includes(DateTime t)
@@ -78,7 +98,7 @@ internal sealed class CoachDiagnostics
         return d;
     }
 
-    private void Scan(IEnumerable<string> lines)
+    private void Scan(IEnumerable<string> lines, bool sessionOnly = false)
     {
         string check = null, lastSettings = null;
         bool started = false;
@@ -89,6 +109,7 @@ internal sealed class CoachDiagnostics
         {
             if (line.Length < 24 || line[0] != '[') continue;
             int at = line.IndexOf(Settings, StringComparison.Ordinal);
+            if (sessionOnly && at >= 0) continue;
             if (at >= 0 && Time(line, 1, out time))
             {
                 string next = line.Substring(at + Settings.Length);
@@ -102,6 +123,9 @@ internal sealed class CoachDiagnostics
             {
                 if (current != null && Time(line, 1, out time)) current.end = time;
                 current = null;
+                armed = false;
+                gamePid = 0;
+                playingAt = DateTime.MinValue;
                 check = null;
                 started = false;
                 modeEnabled = null;
@@ -109,7 +133,10 @@ internal sealed class CoachDiagnostics
                 {
                     var m = HexParty.Match(line);
                     if (m.Success && Time(line, 1, out entered))
+                    {
+                        partyAt = entered;
                         check = "[App]检查当前模式coach开关,id:" + m.Groups[1].Value + ",enabled:";
+                    }
                 }
                 continue;
             }
@@ -117,9 +144,11 @@ internal sealed class CoachDiagnostics
             if (line.Contains("[App]当前用户未开启coach功能") || line.Contains(check + "false")) modeEnabled = false;
             if (line.Contains(check + "true")) modeEnabled = true;
             if (line.Contains("[Game]Start Running Game Coach")) started = true;
+            armed = modeEnabled ?? started;
             if (current == null && line.Contains("[ChampSelect] phase=InProgress ") && Time(line, 1, out time))
             {
-                if (time < entered || (time - entered).TotalMinutes > 30) { check = null; continue; }
+                if (time < entered || (time - entered).TotalMinutes > 30) { check = null; armed = false; continue; }
+                playingAt = time;
                 current = new Attempt { at = Display(time), enabled = modeEnabled, started = started };
                 if (matches.Count == 2) matches.RemoveAt(1);
                 matches.Insert(0, current);
@@ -128,7 +157,7 @@ internal sealed class CoachDiagnostics
             int pid;
             if (Int32.TryParse(Prepare.Match(line).Groups[1].Value, out pid) && pid > 0 && Time(line, 1, out time))
             {
-                current.pid = pid;
+                gamePid = current.pid = pid;
                 current.request = time;
                 current.requestAt = Display(time);
             }
@@ -153,7 +182,8 @@ internal sealed class CoachDiagnostics
     private void Client(IEnumerable<string> lines)
     {
         DateTime time, close = default(DateTime);
-        Attempt connecting = null;
+        Attempt connecting = null, session = null;
+        DateTime? recommendation = null;
         DateTime connectingAt = default(DateTime);
         foreach (var line in lines)
         {
@@ -161,13 +191,19 @@ internal sealed class CoachDiagnostics
             if (line.Contains("[GameOverlay] connecting to game pid "))
             {
                 int pid;
+                session = null;
+                recommendation = null;
                 connectingAt = time;
                 connecting = Int32.TryParse(Connecting.Match(line).Groups[1].Value, out pid)
                     ? matches.Find(m => m.pid == pid && m.Includes(time)) : null;
             }
             if (connecting != null && line.Contains("[Overlay]connect to game success"))
             {
-                if (time >= connectingAt && connecting.Includes(time)) connecting.connected = true;
+                if (time >= connectingAt && connecting.Includes(time))
+                {
+                    connecting.connected = true;
+                    session = connecting;
+                }
                 connecting = null;
             }
             // The client's timer may expire just after a short match has ended.
@@ -176,6 +212,17 @@ internal sealed class CoachDiagnostics
                 if (time >= connectingAt && (time - connectingAt).TotalSeconds <= 60)
                     connecting.timedOut = true;
                 connecting = null;
+            }
+            // A successful initial paint can precede a failed first recommendation.
+            if (session != null && time >= session.request && time < session.end &&
+                (time - session.request).TotalHours < 2 && line.Contains("[tdm]reporting: coach_hextech_"))
+            {
+                if (line.Contains("coach_hextech_augment_recommend")) recommendation = time;
+                else if (recommendation.HasValue && time >= recommendation && (time - recommendation.Value).TotalSeconds <= 5)
+                {
+                    if (line.Contains("coach_hextech_cards_render_fail")) { session.failedCards++; recommendation = null; }
+                    else if (line.Contains("coach_hextech_cards_render_success")) { session.shownCards++; recommendation = null; }
+                }
             }
             if (settingsAt == null || time < settingsChanged) continue;
             if (line.Contains("设置页关闭，触发settings同步")) { close = time; syncAt = null; }

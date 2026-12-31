@@ -1174,6 +1174,17 @@ const translations = {
   "页面同步成功": ["設定同步成功", "設定同期成功", "Settings sync succeeded"],
   "上一局海斗": ["上一場海鬥", "前回のメイヘム", "Previous ARAM Mayhem match"],
   "该局已开启": ["該場已開啟", "試合時オン", "Enabled for match"],
+  "单核频率估算": ["單核頻率估算","推定クロック","Estimated core clock"],
+  "前后段频率估算": ["前後段頻率估算","序盤・終盤の推定クロック","Early and late clock estimates"],
+  "海斗助手兼容模式": ["海鬥助手相容模式","メイヘム互換モード","Coach compatibility mode"],
+  "本局暂停": ["本場暫停","この試合は一時停止","Paused this match"],
+  "本局暂停预读、绑核、提权和逐帧记录，下一局重新判断。": ["本場暫停預讀、綁核、提高優先級與逐幀記錄，下場重新判斷。","この試合では先読み、コア固定、優先度変更、フレーム記録を休止。次の試合で再判定します。","Preload, affinity, priority and frame recording are paused for this match. Rechecked next match."],
+  "推荐卡片渲染失败": ["推薦卡片繪製失敗","推薦カード描画失敗","Card render failed"],
+  "推荐卡片已渲染": ["推薦卡片已繪製","推薦カード描画済み","Card rendered"],
+  "推荐卡片渲染有成有败": ["推薦卡片部分繪製失敗","一部のカード描画に失敗","Mixed render results"],
+  "成功次数": ["成功次數","成功回数","Successes"],
+  "失败次数": ["失敗次數","失敗回数","Failures"],
+  "助手已连接，但有推荐卡片渲染失败。可在客户端反馈这局的时间。": ["助手已連線，但有推薦卡片繪製失敗。可在用戶端回報這場的時間。","接続後にカード描画が失敗しました。試合時刻を添えて報告できます。","Connected, but a recommendation card failed to render. Include the match time in feedback."],
   "覆盖层已连接": ["覆蓋層已連線", "接続済み", "Overlay connected"],
   "当时检测到 RTSS": ["當時偵測到 RTSS", "当時 RTSS を検出", "RTSS detected then"],
   "请完整退出并重新启动国服客户端，再用新对局核对连接。": ["請完整退出並重新啟動國服用戶端，再用新對局核對連線。", "中国版クライアントを完全に終了し、再起動後の試合で接続を確認してください。", "Quit and restart the CN client, then check the connection in a new match."],
@@ -1898,7 +1909,6 @@ for (const [zh, en, ja] of [
   ["处理器频率", "Processor speed", "CPU クロック"], ["网络延迟", "Network delay", "ネットワーク遅延"], ["丢包", "Packet loss", "パケットロス"], ["延迟", "Delay", "遅延"], ["延迟 ", "delay ", "遅延 "],
   ["这局没有明显卡顿", "No noticeable hitches in this match", "目立ったカクつきはありません"], [" 次", " times", " 回"],
   ["瓶颈在处理器，显卡还有余量", "Limited by the processor; the graphics card has room to spare", "CPU がボトルネック。GPU には余裕があります"], ["瓶颈在显卡", "Limited by the graphics card", "GPU がボトルネック"],
-  ["处理器后期降频 ", "Processor slowed down late in the match: ", "終盤に CPU クロックが低下："],
   ["后台占 ", "Other programs kept busy: ", "バックグラウンドの使用量："], [" 个核心：", " cores: ", " コア："],
   ["NVIDIA 滤镜 ", "NVIDIA filter ", "NVIDIA フィルター "],
   ["画质：环境", "quality: environment ", "画質：環境"], ["特效", "effects ", "エフェクト"], ["角色", "characters ", "キャラクター"], ["阴影", "shadows ", "影"], ["极高", "very high", "最高"], ["很低", "very low", "最低"],
@@ -2268,6 +2278,10 @@ const textSources = new WeakMap();
 const attrSources = new WeakMap();
 // Newest first. Add an entry for every release: release.ps1 stops when the current version is missing.
 const CHANGES = [
+  { v: "1.1.8", items: [
+    ["国服海斗助手启动时，本局暂停预读、绑核、提权和逐帧记录。下局重新判断，保留原设置。", "Pause preload, binding, priority changes and frame recording during CN Mayhem coach sessions. Preferences are preserved.", "中国版メイヘムのアシスタント起動中は先読み、コア固定、優先度変更、記録を試合単位で休止します。"],
+    ["海斗诊断区分连接和推荐卡片渲染结果。复盘标明频率采样核心，短局也能看到频率下降。", "Separate coach connection from card rendering. Identify the sampled CPU and clock drops in short match reports.", "接続と推薦カードの描画結果を分けて表示。短い試合でも計測コアとクロックの低下を確認できます。"]
+  ] },
   { v: "1.1.7", items: [
     ["修复国服海斗开关和队列识别，分局显示最近两次连接与 RTSS 警告。", "Fixed CN ARAM Mayhem detection. Connection history and RTSS warnings now cover two matches.", "中国版メイヘムの判定を修正し、直近2試合の接続と RTSS 警告を表示します。"],
     ["合并同一次界面故障的重复通知，手动重试后恢复自动重载。", "Ignore duplicate WebView failures and reset automatic recovery after a manual retry.", "同じ画面障害の重複通知を無視し、手動再試行後に自動復旧をリセットします。"]
@@ -3178,11 +3192,12 @@ function onState(s) {
   segSet($("segMap"), s.map, s.locked); segSet($("segMapHome"), s.map, s.locked);
   // hero
   const done = s.badge.indexOf("已完成") === 0;
-  const bound = s.bind && s.affinityTone === "ok" && !s.affinity.includes("等待");
-  setText($("heroTitle"), s.running ? "正在预读 " : s.tone === "warn" ? "需要看一下" : done ? "已经读好了" : s.tone === "ok" ? "等你开局" : s.badge === "已停止" ? "已停止" : s.automatic ? "就绪" : "自动预读没开");
+  const paused = "海斗助手兼容模式", pauseDetail = "本局暂停预读、绑核、提权和逐帧记录，下一局重新判断。";
+  const bound = !s.coachPaused && s.bind && s.affinityTone === "ok" && !s.affinity.includes("等待");
+  setText($("heroTitle"), s.coachPaused ? paused : s.running ? "正在预读 " : s.tone === "warn" ? "需要看一下" : done ? "已经读好了" : s.tone === "ok" ? "等你开局" : s.badge === "已停止" ? "已停止" : s.automatic ? "就绪" : "自动预读没开");
   setText($("heroPct"), s.running ? s.pct + "%" : "");
-  setText($("heroLine"), s.status);
-  setText($("footCore"), !s.bind ? "未开启绑定" : (bound ? "已绑定 CPU " : "进局后绑定 CPU ") + s.core);
+  setText($("heroLine"), s.coachPaused ? pauseDetail : s.status);
+  setText($("footCore"), s.coachPaused ? "本局暂停" : !s.bind ? "未开启绑定" : (bound ? "已绑定 CPU " : "进局后绑定 CPU ") + s.core);
   $("btnStart").hidden = s.running; $("btnStop").hidden = !s.running;
   $("btnStart").disabled = !s.canStart; $("btnStop").disabled = !s.canStop;
   $("btnStop").style.setProperty("--p", s.pct / 100);
@@ -3190,8 +3205,8 @@ function onState(s) {
   Scene.update({ map: s.map, running: s.running, pct: s.pct, watching: s.automatic && (s.running || s.tone === "ok") });
   // sidebar live
   $("live").className = "live tone-" + s.tone;
-  setText($("liveTitle"), s.running ? s.pct + "%" : TONE_TITLE[s.tone] && s.tone !== "warn" ? (s.badge || "就绪") : s.badge);
-  setText($("liveText"), s.running ? "正在预读" : s.automatic ? "自动预读已开" : "");
+  setText($("liveTitle"), s.coachPaused ? "本局暂停" : s.running ? s.pct + "%" : TONE_TITLE[s.tone] && s.tone !== "warn" ? (s.badge || "就绪") : s.badge);
+  setText($("liveText"), s.coachPaused ? paused : s.running ? "正在预读" : s.automatic ? "自动预读已开" : "");
   $("liveBar").style.width = (s.running ? s.pct : 0) + "%";
   setText($("tDirS"), s.dirValid ? tail(s.dir) : "还没找到，点这里选择");
   $("footDir").className = s.dirValid ? "" : "warn";
@@ -3207,23 +3222,24 @@ function onState(s) {
   // affinity page
   const waiting = s.affinity.includes("等待游戏对局启动");
   const restoring = !s.bind && s.affinity.includes("重试");
-  setText($("affTitle"), restoring ? "正在恢复线程设置" : !s.bind ? "绑定已关闭" :
+  setText($("affTitle"), s.coachPaused ? paused : restoring ? "正在恢复线程设置" : !s.bind ? "绑定已关闭" :
     waiting ? "自动绑定已开启 · 等待进局" : s.affinityTone==="ok" ? "已绑定" :
     s.affinityTone==="busy" ? "识别出帧线程中" : "需要注意");
   setText(document.querySelector("#affRows #row-boost .txt span"), s.bind ?
     "绑定成功后将出帧线程设为高于正常，不改变其他线程" :
     "自动绑定已关闭。这里只保存偏好，不改变线程优先级");
-  setText($("affLine"), !s.bind && s.affinity==="绑定已关闭。" ? "已预选 CPU "+s.core+"，开启自动绑定后才会应用。" : s.affinity);
+  setText($("affLine"), s.coachPaused ? pauseDetail : !s.bind && s.affinity==="绑定已关闭。" ? "已预选 CPU "+s.core+"，开启自动绑定后才会应用。" : s.affinity);
   $("affState").className = "row tone-" + s.affinityTone;
   $("affState").querySelector(".ico").innerHTML = `<span class="dot"></span>`;
+  $("btnRecal").disabled = !!s.coachPaused;
   $("btnRecal").dataset.tip = !s.bind ? "先开启自动绑定，再重新识别" : !s.dirValid ? "请先定位游戏目录。" : HELP.recal;
-  setText($("coreHint"), !s.bind ? "预选核心 · 关闭自动绑定时只保存选择" : waiting ? "目标核心 · 识别成功后应用" : "目标核心 · 切换后请核对上方状态");
+  setText($("coreHint"), s.coachPaused ? paused : !s.bind ? "预选核心 · 关闭自动绑定时只保存选择" : waiting ? "目标核心 · 识别成功后应用" : "目标核心 · 切换后请核对上方状态");
   $("coreMode").value=s.coreMode || "manual";
   setText($("coreModeHint"), s.coreMode==="smart" ?
     (s.probeCached ? "本次开机已比较，重开软件不重复测。" : "开机后低负载时比较一次，两次结果都明显领先才自动换核。") :
     s.coreMode==="hardware" ? "按处理器拓扑选核。点击任意核心可改为手动指定。" : "记住你选的核心。点击比较只给建议，采用后才更换。");
   $("btnProbe").dataset.tip = s.running ? "预读正在运行，请停止后再测。" : HELP.probe;
-  $("btnProbe").disabled=!!(S.probing || s.running || s.probing);
+  $("btnProbe").disabled=!!(s.coachPaused || S.probing || s.running || s.probing);
   if(S.probeResult) showProbeResult();
   renderCores();
   if (first) { go(S.page, true); }
@@ -3526,18 +3542,21 @@ function onCoach(d) {
     if (m.enabled === true) details.push("该局已开启");
     if (m.requestAt) details.push("已请求显示 "+m.requestAt.slice(11));
     if (m.rtss) details.push("当时检测到 RTSS");
-    const result = m.connected ? "覆盖层已连接" : m.timedOut ? "覆盖层连接超时" :
+    if (m.failedCards || m.shownCards) details.push("成功次数 "+(m.shownCards||0)+" · 失败次数 "+(m.failedCards||0));
+    const result = m.failedCards ? (m.shownCards ? "推荐卡片渲染有成有败" : "推荐卡片渲染失败") :
+      m.shownCards ? "推荐卡片已渲染" : m.connected ? "覆盖层已连接" : m.timedOut ? "覆盖层连接超时" :
       m.overlayStarted ? "有覆盖层启动记录" :
       m.requestAt ? "未见连接成功记录" : m.enabled === false ? "该局未开启" :
       m.started ? "助手进程已启动" : m.enabled ? "未见显示请求" : "未确认";
-    return row(i ? "上一局海斗" : "最近一局海斗", details.join(" · "), result, !!m.requestAt && !m.connected);
+    return row(i ? "上一局海斗" : "最近一局海斗", details.join(" · "), result, !!m.failedCards || (!!m.requestAt && !m.connected));
   }).join("");
   $("coachRows").innerHTML = row("海克斯大乱斗开关", (d.settingsAt || "暂无记录")+sync, flag, d.enabled === false) +
     (history || row("最近一局海斗", null, "未确认", false));
   const hint = d.components === false ? "请用 WeGame 修复游戏，保留 Cross 文件夹。" :
     d.enabled === false ? "大厅左下角「更多 → 智能助手」开启海克斯大乱斗，关闭设置页后回到这里核对。" :
+    matches[0] && matches[0].failedCards ? "助手已连接，但有推荐卡片渲染失败。可在客户端反馈这局的时间。" :
     matches[0] && matches[0].timedOut ? "请完整退出并重新启动国服客户端，再用新对局核对连接。" :
-    matches.some(m => m.rtss) ? "曾有 RTSS 干扰警告。调整检测设置后，请用新对局核对。" :
+    matches[0] && matches[0].rtss && !matches[0].shownCards ? "曾有 RTSS 干扰警告。调整检测设置后，请用新对局核对。" :
     "进局后若看不到助手，请核对助手的显示和提示设置。";
   setText($("coachNote"), hint+" 本机日志可能来自其他账号，启动记录不能确认画面可见。");
 }
@@ -3741,8 +3760,9 @@ function lowWindows(r) {
 function reportDetail(r, x) {
   const full = r.source === "frames", on = r.on || {}, line = (name, value, hot) => value == null || value === "" ? "" : `<div class="rep-line"><span>${name}</span><b${hot ? ' class="hot"' : ""}>${esc(value)}</b></div>`;
   const ms = v => v == null ? null : v.toFixed(1) + " ms", speed = r.clock && r.clock.length ? mean(r.clock.map(c => c[1])) : null, busy = full && r.wait != null ? 1000 / r.avg - r.wait : null;
+  const sampledCpu = Number.isInteger(on.core) && on.core >= 0 ? "CPU "+on.core : "单核频率估算";
   const numbers = (full ? line("0.1% Low", Math.round(r.low01)) : "") + line("最低 / 最高", Math.round(r.lowest) + " / " + Math.round(r.highest)) + line(busy > 0 ? "提交外耗时" : "平均每帧", ms(busy > 0 ? busy : 1000 / r.avg)) + line("显卡每帧", ms(r.gpu)) +
-    line("处理器频率", speed && speed.toFixed(1) + " GHz") + line("网络延迟", r.delay == null ? null : Math.round(r.delay) + " ms") + line("丢包", r.lost == null ? null : r.lost + "%", r.lost >= 1);
+    line(sampledCpu, speed && "≈ "+speed.toFixed(2) + " GHz") + line("网络延迟", r.delay == null ? null : Math.round(r.delay) + " ms") + line("丢包", r.lost == null ? null : r.lost + "%", r.lost >= 1);
   const names = ["60 以下", "60–100", "100–144", "144–200", "200 以上"], share = (r.share || []).map((v, i) => [names[i], v, i < 2]).reverse();
   const parts = (r.parts || []).map((p, i) => [["前期", "中期", "后期"][i], p[0], p[1]]), most = Math.max(...parts.map(p => p[1] || 0), 1);
   const bar = (name, part, text, warn) => `<div class="rep-line bar${warn ? " warn" : ""}${part ? "" : " none"}"><span>${name}</span><span class="track"><i style="width:${part.toFixed(1)}%"></i></span><b>${text}</b></div>`;
@@ -3769,7 +3789,11 @@ function reportDetail(r, x) {
   if (r.late != null) facts.push(["i-clock", r.late >= 8 ? `后期比开局低 ${r.late}%` : "前后期帧率稳定"]);
   if (on.cap>=20 && r.avg>=on.cap*.96 && r.avg<=on.cap*1.04)
     facts.push(["i-gauge", "平均帧率接近驱动上限"]);
-  if (r.clock && r.clock.length > 11) { const n = Math.floor(r.clock.length / 4), first = mean(r.clock.slice(0, n).map(c => c[1])), last = mean(r.clock.slice(-n).map(c => c[1])); if (last < first * .92) facts.push(["i-warn", `处理器后期降频 ${first.toFixed(1)} → ${last.toFixed(1)} GHz`]); }
+  if (r.clock && r.clock.length >= 5) {
+    const n = Math.floor(r.clock.length / 4);
+    const first = mean(r.clock.slice(0, n).map(c => c[1])), last = mean(r.clock.slice(-n).map(c => c[1]));
+    if (last < first * .92) facts.push(["i-cpu", sampledCpu+" · 前后段频率估算 "+first.toFixed(2)+" → "+last.toFixed(2)+" GHz"]);
+  }
   const load = (r.load || []).filter(([name]) => !/^(League of Legends|LoL-Optimize)(\.exe)?$/i.test(name)), all = load.reduce((a, b) => a + b[1], 0);
   const lobby = load.reduce((sum, [name, cores]) => sum + (/^LeagueClient(?:Ux(?:Render)?)?(\.exe)?$/i.test(name) ? cores : 0), 0);
   if (typeof on.closeLobby === "boolean") facts.push(["i-gamepad","对局时关闭大厅偏好 · "+(on.closeLobby ? "已开启" : "已关闭")]);

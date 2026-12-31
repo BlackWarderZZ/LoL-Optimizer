@@ -98,6 +98,41 @@ class Checks
         Check(CoachDiagnostics.Read(null,dir).enabled == null, "unrecognized tri-state value is never guessed");
         File.AppendAllText(main, settings+"{broken\n");
         Check(CoachDiagnostics.Read(null,dir).enabled == null, "truncated settings remain unknown");
+        string active = "[2027-01-01 01:26:31.000] [LCU]Entering party, queueId:3270, mapId:12, mode:kiwi\n" +
+            "[2027-01-01 01:26:32.000] [App]检查当前模式coach开关,id:3270,enabled:true\n" +
+            "[2027-01-01 01:26:32.000] [Game]Start Running Game Coach\n";
+        var launch = new DateTime(2027,1,1,1,27,12);
+        File.WriteAllText(main, active);
+        Check(CoachDiagnostics.Protect(dir, launch, 305), "coach armed before loading blocks match work");
+        Check(!CoachDiagnostics.Protect(dir, launch.AddMinutes(-4),305) && !CoachDiagnostics.Protect(dir, launch.AddMinutes(8),305),
+            "unrelated game outside the armed window is left alone");
+        File.AppendAllText(main, "[2027-01-01 01:27:08.000] [ChampSelect] phase=InProgress timer=\n" +
+            "[2027-01-01 01:27:18.000] [Overlay]Prepare overlay sent, gamePid:305\n");
+        Check(CoachDiagnostics.Protect(dir, launch, 305) && !CoachDiagnostics.Protect(dir, launch, 306),
+            "coach protection follows game identity");
+        Check(!CoachDiagnostics.Protect(dir, launch.AddHours(1),305), "old session cannot claim recycled PID");
+        File.WriteAllText(client, "2027-01-01 01:27:18 [GameOverlay] connecting to game pid 305\n" +
+            "2027-01-01 01:27:23 [Overlay]connect to game success\n" +
+            "2027-01-01 01:27:23 [tdm]reporting: coach_hextech_cards_render_success\n" +
+            "2027-01-01 01:27:26 [tdm]reporting: coach_hextech_augment_recommend\n" +
+            "2027-01-01 01:27:26 [tdm]reporting: coach_hextech_cards_render_fail\n");
+        d = CoachDiagnostics.Read(null, dir);
+        Check(d.matches[0].connected && d.matches[0].failedCards == 1 && d.matches[0].shownCards == 0,
+            "successful startup cannot mask failed recommendation");
+        File.AppendAllText(client, "2027-01-01 01:27:30 [tdm]reporting: coach_hextech_augment_recommend\n" +
+            "2027-01-01 01:27:31 [tdm]reporting: coach_hextech_cards_render_success\n");
+        File.AppendAllText(main, "[2027-01-01 01:27:43.000] [Game]Finished Running Game Coach\n");
+        File.AppendAllText(client, "2027-01-01 01:27:44 [tdm]reporting: coach_hextech_augment_recommend\n" +
+            "2027-01-01 01:27:44 [tdm]reporting: coach_hextech_cards_render_fail\n");
+        d = CoachDiagnostics.Read(null, dir);
+        Check(d.matches[0].shownCards == 1 && d.matches[0].failedCards == 1 && !CoachDiagnostics.Protect(dir, launch,305),
+            "cards and compatibility stop at game end");
+        File.WriteAllText(main, active.Replace("enabled:true","enabled:false").Replace("[Game]Start Running Game Coach",""));
+        Check(!CoachDiagnostics.Protect(dir,launch,305), "disabled coach preserves regular optimizer");
+        File.WriteAllText(main, active + "[2027-01-01 01:27:01.000] [LCU]Entering party, queueId:420, mapId:11, mode:classic\n");
+        Check(!CoachDiagnostics.Protect(dir,launch,305), "a later party clears the previous coach session");
+        File.WriteAllText(main, active.Replace("mode:kiwi","mode:default"));
+        Check(!CoachDiagnostics.Protect(dir,launch,305), "non-kiwi queue preserves regular optimizer");
         foreach (string name in new[] { main, overlay, Path.Combine(dir, "coach_client.log") }) File.Delete(name);
     }
 
