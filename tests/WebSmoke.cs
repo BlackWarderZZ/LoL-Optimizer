@@ -387,11 +387,22 @@ class WebSmoke
 
     static async Task CheckGraphicsPreset(object web, Form window)
     {
+        await WaitForValue(web, @"(()=> {
+          const card=$('coachCard');
+          onCoach({}); if(!card.hidden) return false;
+          onCoach({components:true,enabled:false,match:'off',settingsAt:'2026-12-31 02:04:37',matchAt:'2026-12-30 22:19:21',
+            requestAt:'2026-12-25 20:05:01',overlayStarted:false});
+          if(card.hidden || !card.textContent.includes('该局未开启') || !card.textContent.includes('未见同期启动记录')) return false;
+          onCoach({components:true,enabled:true,match:'requested',requestAt:'2026-12-25 20:05:01',overlayStarted:true});
+          return card.textContent.includes('有覆盖层启动记录') && !card.textContent.includes('该局未开启');
+        })()", "true");
+        Console.WriteLine("PASS coach status separates current preferences from past attempts");
         const string sample = @"(()=> {
           const r={source:'frames',avg:180,from:0,every:1,length:29,away:[[8,9]],fps:Array(30).fill(200),peak:Array(30).fill(6),
             load:[['League of Legends',2],['LoL-Optimize.exe',1],['Tool',.5],['LeagueClientUx',.33],['LeagueClientUxRender',.11]],low5:[190,null,null,80,120,20]};
           r.fps[7]=5; r.fps[12]=null; r.fps[16]=80; r.fps[26]=2;
           const html=reportDetail(r,{});
+          if (html.includes('对局时关闭大厅偏好') || !reportDetail({...r,on:{closeLobby:false},activity:Array(12).fill({span:2.5,lobby:0})},{}).includes('大厅采样平均占用 0.00')) return false;
           if (!html.includes('0:15 · 176 FPS') || !html.includes('1% Low 80') || html.includes('League of Legends') ||
             html.includes('LoL-Optimize') || !html.includes('Tool 0.50') || !html.includes('大厅进程平均占用 0.44') || !html.includes('没有后台') ||
             frameWindow(r,7) || frameWindow(r,12) || frameWindow(r,26) || lowWindows({...r,source:'log'})) return false;

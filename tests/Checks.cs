@@ -32,6 +32,46 @@ class Checks
         Console.WriteLine("PASS " + name);
     }
 
+    static void CheckCoach(string dir)
+    {
+        var d = CoachDiagnostics.Read(null, dir);
+        Check(d.enabled == null && d.matchAt == null && d.components == null, "no CN logs or installation stays unknown");
+        string main = Path.Combine(dir, "AI_Coach.txt"), overlay = Path.Combine(dir, "overlay.txt");
+        string settings = "[2026-12-30 22:18:01.000] [Electron]Process Settings Data:";
+        string history = "[2026-12-25 20:03:30.000] [LCU]Entering party, queueId:2400, mapId:12, mode:kiwi\n" +
+            "[2026-12-25 20:03:31.000] [Game]Start Running Game Coach\n" +
+            "[2026-12-25 20:04:52.000] [ChampSelect] phase=InProgress timer=\n" +
+            "[2026-12-25 20:05:01.000] [Overlay]Prepare overlay sent, gamePid:1\n";
+        File.WriteAllText(main, history);
+        File.WriteAllText(overlay, "[2026-12-25 20:06:02.000] Overlay Started, Version:1\n");
+        d = CoachDiagnostics.Read(dir, dir);
+        Check(d.components == false && d.match == "requested" && !d.overlayStarted, "late overlay and incomplete files do not prove startup");
+        File.AppendAllText(overlay, "[2026-12-25 20:05:06.000] Overlay Started, Version:1\n");
+        File.AppendAllText(main,
+            "[2026-12-30 22:17:00.000] [LCU]Entering party, queueId:2400, mapId:12, mode:kiwi\n" +
+            "[2026-12-30 22:17:01.000] [App]当前用户未开启coach功能\n" +
+            "[2026-12-30 22:17:31.000] [ChampSelect] phase=InProgress timer=\n" +
+            "[2026-12-30 22:17:32.000] [LCU]Entering party, queueId:3100, mapId:12, mode:default\n" +
+            "[2026-12-30 22:17:33.000] [ChampSelect] phase=InProgress timer=\n" +
+            "[2026-12-30 22:17:34.000] [Overlay]Prepare overlay sent, gamePid:2\n" +
+            settings + "{\"aiCoachKiwiSwitch\":\"1\",\"aiCoachSwitch\":\"0\",\"other\":\"TestSecret\"}\n");
+        File.WriteAllText(Path.Combine(dir, "coach_client.log"),
+            "2026-12-30 22:18:03 [Page]设置页关闭，触发settings同步\n2026-12-30 22:18:04 [User]退出时settings同步到云端成功\n");
+        d = CoachDiagnostics.Read(null, dir);
+        Check(d.enabled == true && d.syncAt != null && d.match == "off" && d.matchAt == "2026-12-30 22:17:31",
+            "new settings separate from previous match and other queues");
+        Check(d.overlayStarted && d.requestAt == "2026-12-25 20:05:01", "overlay paired only to its own request");
+        Check(!new System.Web.Script.Serialization.JavaScriptSerializer().Serialize(d).Contains("TestSecret"), "no raw coach data in web payload");
+        File.AppendAllText(main, settings.Replace("22:18:01", "22:19:00") + "{\"aiCoachKiwiSwitch\":\"0\",\"aiCoachSwitch\":1}\n");
+        d = CoachDiagnostics.Read(null,dir);
+        Check(d.enabled == false && d.syncAt == null, "per-mode switch off and stale sync ignored");
+        File.AppendAllText(main, settings+"{\"aiCoachKiwiSwitch\":\"2\"}\n");
+        Check(CoachDiagnostics.Read(null,dir).enabled == null, "unrecognized tri-state value is never guessed");
+        File.AppendAllText(main, settings+"{broken\n");
+        Check(CoachDiagnostics.Read(null,dir).enabled == null, "truncated settings remain unknown");
+        foreach (string name in new[] { main, overlay, Path.Combine(dir, "coach_client.log") }) File.Delete(name);
+    }
+
     static void CheckActivity()
     {
         var start = DateTime.UtcNow;
@@ -60,6 +100,20 @@ class Checks
         CheckActivity();
         string path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString());
         Directory.CreateDirectory(path);
+        CheckCoach(path);
+        string fakeGame = Path.Combine(path, "Game"), config = Path.Combine(path, @"LeagueClient\Config");
+        Directory.CreateDirectory(config);
+        string prefs = Path.Combine(config,"LCULocalPreferences.yaml");
+        const string key = "lol-user-experience:\n    data:\n        closeLeagueClientDuringGame: ";
+        File.WriteAllText(prefs, key + "true");
+        Check(MatchMachine.CloseLobby(fakeGame) == true, "CN lobby preference on");
+        File.WriteAllText(prefs, key + "false");
+        Check(MatchMachine.CloseLobby(fakeGame) == false, "CN lobby preference off");
+        File.WriteAllText(prefs, key + "auto");
+        Check(MatchMachine.CloseLobby(fakeGame) == null, "unsupported lobby preference remains unknown");
+        File.Delete(prefs);
+        Directory.Delete(config);
+        Directory.Delete(Path.GetDirectoryName(config));
         string p = path + "\\settings.ini";
         var a = new AffinityPreferences(p)
         {

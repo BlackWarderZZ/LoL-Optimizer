@@ -141,6 +141,40 @@ internal sealed class MatchMachine : IDisposable
         using (var reader = new StreamReader(stream)) return reader.ReadToEnd();
     }
 
+    // Read the active installation only. The preference does not tell us whether the lobby really exited.
+    internal static bool? CloseLobby(string game)
+    {
+        if (String.IsNullOrEmpty(game)) return null;
+        try
+        {
+            string root = Path.GetDirectoryName(game.TrimEnd('\\','/'));
+            if (String.IsNullOrEmpty(root)) return null;
+            string path = Path.Combine(root, @"LeagueClient\Config\LCULocalPreferences.yaml");
+            if (!File.Exists(path)) path = Path.Combine(root, @"Config\LCULocalPreferences.yaml");
+            if (!File.Exists(path) || new FileInfo(path).Length > 128 * 1024) return null;
+            bool section = false, data = false;
+            bool? result = null;
+            foreach (string line in ReadShared(path).Split('\n'))
+            {
+                var value = line.Trim();
+                if (value.Length == 0 || value.StartsWith("#")) continue;
+                int indent = line.Length - line.TrimStart().Length;
+                if (indent == 0) { section = value == "lol-user-experience:"; data = false; }
+                else if (indent == 4) data = section && value == "data:";
+                else if (data && indent == 8 && value.StartsWith("closeLeagueClientDuringGame:", StringComparison.Ordinal))
+                {
+                    bool flag;
+                    if (result.HasValue || !Boolean.TryParse(value.Substring(value.IndexOf(':') + 1).Trim(), out flag)) return null;
+                    result = flag;
+                }
+            }
+            return result;
+        }
+        catch (IOException) { return null; }
+        catch (UnauthorizedAccessException) { return null; }
+        catch (ArgumentException) { return null; }
+    }
+
     // Saved game preferences only. Never infer active presentation mode or driver overrides.
     internal static Dictionary<string,int> VideoSettings(string game)
     {

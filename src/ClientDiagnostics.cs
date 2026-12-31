@@ -12,7 +12,7 @@ internal static class ClientDiagnostics
 
     private static readonly Dictionary<string,string> Vendors = new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase)
     {
-        {"LolAICoach","国服 AI 教练 / 海斗候选"}, {"icreateLol","国服 iCreate"}, {"CrossProxy","Cross"},
+        {"LolAICoach","国服智能助手"}, {"AICoachApp","国服智能助手"}, {"icreateLol","国服 iCreate"}, {"CrossProxy","Cross"},
         {"wegame","WeGame"}, {"GamePP","游戏加加"}, {"GamePPService","游戏加加"}, {"GamePPMain","游戏加加"},
         {"Overwolf","Overwolf"}, {"OverwolfBrowser","Overwolf"}, {"Blitz","Blitz"}, {"Porofessor","Porofessor"},
         {"OP.GG","OP.GG"}, {"Mobalytics","Mobalytics"}, {"LeagueofGraphs","League of Graphs"},

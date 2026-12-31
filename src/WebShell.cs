@@ -20,7 +20,7 @@ using Microsoft.Web.WebView2.WinForms;
 // and changes them through the handlers below, so preload and binding logic are untouched.
 internal sealed partial class PreloadWindow
 {
-    internal const string Version = "1.1.5";
+    internal const string Version = "1.1.6";
     internal static readonly string DataDir = ResolveDataDir();
     internal static readonly List<string> WebLog = new List<string>();
 
@@ -591,6 +591,7 @@ internal sealed partial class PreloadWindow
         if (index == 7) PostGraphicsPreset();
         if (index == 3 || index == 8) PostAdvanced();
         if (index == 4 || index == 8) RefreshTools();
+        if (index == 4) RefreshCoach();
         if (index == 1 || index == 6) ReportClients();
         if (index == 6) PostStartup();
         if (index == 0 || index == 5) RefreshReview();
@@ -1247,7 +1248,7 @@ internal sealed partial class PreloadWindow
             case "nvApp": InstalledApps.OpenNvidiaSettings(); break;
             case "rtss": InstalledApps.Open(InstalledApps.Rtss()); break;
             case "afterburner": InstalledApps.Open(InstalledApps.Afterburner()); break;
-            case "scan": RefreshTools(); break;
+            case "scan": RefreshTools(); if (page == 4) RefreshCoach(); break;
             case "cross":
                 string crossDir = ClientDiagnostics.ComponentFolder(ClientDiagnostics.Find(directory.Text, false), "Cross");
                 if (crossDir == null) throw new DirectoryNotFoundException("未找到 Cross 目录");
@@ -1304,6 +1305,27 @@ internal sealed partial class PreloadWindow
     }
 
     // ---------- tools page (process and file probes run off the UI thread) ----------
+
+    private bool coachLoading;
+    private async void RefreshCoach()
+    {
+        if (coachLoading) return;
+        coachLoading = true;
+        string game = directory.Text;
+        try
+        {
+            var data = Msg("coach");
+            data["status"] = await Task.Run(() =>
+            {
+                var cn = ClientDiagnostics.Find(game, false);
+                var logs = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), @"LolAICoach\logs");
+                return CoachDiagnostics.Read(ClientDiagnostics.ComponentFolder(cn, "Cross"), logs);
+            });
+            if (page == 4 && webReady && !IsDisposed) Post(data);
+        }
+        catch (Exception ex) { WebLog.Add("coach: " + ex.GetType().Name); }
+        finally { coachLoading = false; }
+    }
 
     private async void RefreshTools()
     {

@@ -57,8 +57,14 @@ internal sealed partial class PreloadWindow
     {
         try
         {
-            var made = await Task.Run(() => new MatchMachine(core));
-            if (followed == key && machine == null && !IsDisposed) machine = made; else made.Dispose();
+            string game = followedGame;
+            var sample = await Task.Run(() => new { close = MatchMachine.CloseLobby(game), computer = new MatchMachine(core) });
+            if (followed == key && machine == null && !IsDisposed)
+            {
+                machine = sample.computer;
+                if (sample.close.HasValue) followedWith["closeLobby"] = sample.close.Value;
+            }
+            else sample.computer.Dispose();
         }
         catch (Exception ex) { WebLog.Add("machine: " + ex.Message); }
     }

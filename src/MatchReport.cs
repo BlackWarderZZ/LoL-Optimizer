@@ -393,7 +393,9 @@ internal static class MatchReports
             if (keys.Any(k => !on.ContainsKey(k) || on[k] == null)) continue;
             object driver;
             on.TryGetValue("driver",out driver);
-            string key = json.Serialize(new object[] { r.game, r.map, driver, r.filter, keys.Select(k => on[k]).ToArray() });
+            object closeLobby;
+            on.TryGetValue("closeLobby",out closeLobby);
+            string key = json.Serialize(new object[] { r.game, r.map, driver, r.filter, closeLobby, keys.Select(k => on[k]).ToArray() });
             List<MatchReport> set;
             if (!groups.TryGetValue(key, out set)) groups[key] = set = new List<MatchReport>();
             set.Add(r);

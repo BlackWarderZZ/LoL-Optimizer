@@ -927,6 +927,11 @@ html[data-motion="reduced"] *, html[data-motion="reduced"] *::before, html[data-
           <div class="txt"><b>检测到的覆盖层与监控工具<i class="help" data-help="scan"><svg class="i"><use href="#i-info"/></svg></i></b><span id="detected">检测中…</span></div></div>
         <p class="note" style="margin-top:10px">进程在运行不代表正在游戏里叠加画面。快捷键和 RTSS 显示开关即时生效，这些软件重启后以它们自己的设置为准。</p>
         <div class="fold-list">
+          <details class="fold card" id="coachCard" open hidden>
+            <summary><span class="ico"><svg class="i"><use href="#i-user"/></svg></span><span class="sum-txt">海斗助手 · 国服<small id="coachBadge"></small></span></summary>
+            <div class="rows" id="coachRows" aria-live="polite"></div>
+            <p class="note" id="coachNote"></p>
+          </details>
           <details class="fold card" open><summary><span class="ico"><svg class="i"><use href="#i-monitor"/></svg></span><span class="sum-txt">MSI Afterburner<small id="rtssBadge">检测中…</small></span></summary><div id="rtssRows" class="rows"></div></details>
           <details class="fold card" open><summary><span class="ico"><svg class="i"><use href="#i-gpu"/></svg></span><span class="sum-txt">NVIDIA<small>覆盖面板、性能统计、游戏滤镜</small></span></summary><div id="toolRows" class="rows"></div></details>
           <details class="fold card" open><summary><span class="ico"><svg class="i"><use href="#i-layers"/></svg></span><span class="sum-txt">其他工具<small>国服 Cross、Windows 捕获</small></span></summary><div id="appRows" class="rows"></div></details>
@@ -1132,7 +1137,7 @@ const PAGES = [
 const ACCENTS = [["aurora", "松绿", "#0c6b58"], ["sea", "海蓝", "#2563eb"], ["violet", "紫罗兰", "#6d3fd1"], ["emerald", "翡翠", "#15803d"], ["ember", "琥珀橙", "#c2410c"], ["rose", "玫红", "#be123c"], ["ice", "天蓝", "#0369a1"]];
 const OVERLAY_CATALOG = [
   ["游戏加加", "国内", "帧率显示、硬件监控和截图覆盖层", "i-gauge"], ["WeGame", "国内", "游戏内覆盖、截图与录像", "i-gamepad"],
-  ["国服 AI 教练 / 海斗候选", "国内", "WeGame 对局助手的覆盖层", "i-user"], ["国服 iCreate", "国内", "腾讯对局录制与精彩时刻", "i-record"],
+  ["国服智能助手", "国内", "WeGame 对局助手的覆盖层", "i-user"], ["国服 iCreate", "国内", "腾讯对局录制与精彩时刻", "i-record"],
   ["KOOK", "国内", "语音软件的游戏内覆盖层", "i-wave"], ["YY 语音", "国内", "语音软件的游戏内覆盖层", "i-wave"],
   ["Discord", "海外", "语音软件的游戏内覆盖层", "i-wave"], ["Steam", "海外", "Steam 游戏内界面（Shift+Tab）", "i-gamepad"],
   ["Xbox Game Bar", "系统", "Windows 自带覆盖层（Win+G）", "i-window"], ["AMD Adrenalin", "显卡", "AMD 驱动的性能覆盖层", "i-gpu"],
@@ -1157,6 +1162,31 @@ function setText(el, v) {
 function setSw(el, on, enabled) { if (!el) return; el.setAttribute("aria-checked", on ? "true" : "false"); el.disabled = enabled === false; }
 
 const translations = {
+  "对局时关闭大厅偏好": ["對局時關閉大廳偏好","試合中にロビーを閉じる設定","Close client during game preference"],
+  "大厅采样平均占用": ["大廳取樣平均佔用","ロビーの平均 CPU 使用量（サンプル）","Sampled lobby CPU average"],
+  "国服智能助手": ["國服智慧助手", "中国版スマートアシスタント", "CN Smart Assistant"],
+  "海斗助手 · 国服": ["海鬥助手 · 國服", "メイヘムアシスタント · 中国版", "ARAM Mayhem assistant · CN"],
+  "已找到助手文件": ["已找到助手檔案", "ファイル検出済み", "Assistant files found"],
+  "助手文件不全": ["助手檔案不全", "ファイル不足", "Missing assistant files"],
+  "未定位国服 Cross": ["未定位國服 Cross", "中国版 Cross が見つかりません", "CN Cross folder not found"],
+  "上次记录的海斗开关": ["上次記錄的海鬥開關", "前回の設定", "Last recorded switch"],
+  "海克斯大乱斗开关": ["海克斯大亂鬥開關", "メイヘムの設定", "ARAM Mayhem switch"],
+  "页面同步成功": ["設定同步成功", "設定同期成功", "Settings sync succeeded"],
+  "最近一局海斗": ["最近一場海鬥", "直近のメイヘム", "Last ARAM Mayhem match"],
+  "该局未开启": ["該場未開啟", "試合時オフ", "Off for that match"],
+  "助手进程已启动": ["助手已啟動", "アシスタント起動済み", "Coach started"],
+  "已请求显示": ["已請求顯示", "表示要求済み", "Display requested"],
+  "上次请求显示": ["上次請求顯示", "前回の表示要求", "Last display request"],
+  "有覆盖层启动记录": ["有覆蓋層啟動記錄", "起動記録あり", "Overlay start logged"],
+  "未见同期启动记录": ["未見同期啟動記錄", "同時刻の起動記録なし", "No matching overlay start"],
+  "未确认": ["未確認", "未確認", "Unconfirmed"],
+  "暂无记录": ["暫無記錄", "記録なし", "No record"],
+  "请用 WeGame 修复游戏，保留 Cross 文件夹。": ["請用 WeGame 修復遊戲，保留 Cross 資料夾。", "Cross を残して WeGame で修復してください。", "Repair the game in WeGame. Keep the Cross folder."],
+  "大厅左下角「更多 → 智能助手」开启海克斯大乱斗，关闭设置页后回到这里核对。": ["在大廳左下角「更多 → 智慧助手」開啟海克斯大亂鬥，關閉設定頁後回到這裡核對。", "ロビー左下の「その他 → スマートアシスタント」でメイヘムをオンにし、設定を閉じてここで確認します。", "Turn on ARAM Mayhem under More → Smart Assistant in the lobby, close the settings panel and return here to verify."],
+  "若进局仍不显示，可单独退出 RTSS 对比一局，先保留大厅和录制设置。": ["若進入對局後仍未顯示，可單獨退出 RTSS 比較一場，保留大廳和錄製設定。", "表示されない場合はロビーと録画設定を維持し、RTSS のみ終了して比較してください。", "If still missing, try a match with RTSS exited. Keep lobby and recording settings unchanged."],
+  "进局后若看不到助手，请核对助手的显示和提示设置。": ["進入對局後若看不到助手，請核對助手的顯示和提示設定。", "試合中に表示されない場合は表示とヒントの設定を確認してください。", "If missing in-game, check assistant display and tip settings."],
+  "本机日志可能来自其他账号，启动记录不能确认画面可见。": ["本機記錄可能來自其他帳號，啟動記錄無法確認畫面可見。", "別アカウントの記録も含みます。起動記録だけでは表示を確認できません。", "Local logs can span accounts. Startup alone does not prove visibility."],
+  "已关闭": ["已關閉", "オフ", "Disabled"],
   "客户端": ["用戶端", "クライアント", "Client"],
   "自动搜索": ["自動搜尋", "自動検索", "Search automatically"],
   "搜索常用安装目录和已登记的游戏位置": ["搜尋常用安裝目錄和已登記的遊戲位置", "標準フォルダーと登録済みの場所を検索", "Scan common and registered game locations"],
@@ -2232,6 +2262,11 @@ const textSources = new WeakMap();
 const attrSources = new WeakMap();
 // Newest first. Add an entry for every release: release.ps1 stops when the current version is missing.
 const CHANGES = [
+  { v: "1.1.6", items: [
+    ["复盘可点选低帧时段，核对局部 1% Low、大厅占用和 NVIDIA 功耗。逐帧记录会在本地保存采样和最忙的后台进程名。", "Inspect local 1% lows, lobby CPU and NVIDIA power in match reports. Frame recording saves samples and top background process names locally.", "低 FPS 区間の 1% Low、ロビー負荷、NVIDIA 消費電力を確認できます。計測値と負荷最大のプロセス名はローカル保存されます。"],
+    ["覆盖层页新增国服海斗助手检查，区分开关、对局启动和覆盖层记录。", "Check CN ARAM Mayhem assistant preferences, match activity and overlay startup separately.", "中国版メイヘムの設定、試合、オーバーレイ起動を個別に確認できます。"],
+    ["一键优化只改 Windows 三项。驱动设置独立调整，核心比较可选空闲时运行。", "One-click tuning covers three Windows options. Adjust driver settings separately and optionally compare cores while idle.", "一括設定は Windows の 3 項目だけです。ドライバーの個別調整とアイドル時のコア比較に対応しました。"]
+  ] },
   { v: "1.1.5", items: [
     ["逐帧记录更快送达，减少稳定绑核后的重复扫描。保留原来的目标核心和开关。", "Faster frame event delivery reduces repeated thread scans. Your CPU and switches are preserved.", "フレーム記録の遅れを減らし、固定が安定した後の再スキャンを削減しました。選択した CPU と設定は引き継がれます。"],
     ["修正连续卡顿的峰值时间。悬停查看卡顿前后的提交核心和提交耗时，复盘中会提示绑核冲突。", "Fixed peak timing for clustered hitches. Hover to see presenting CPUs and Present duration. Match reports flag affinity conflicts.", "連続するカクつきのピーク時刻を修正しました。グラフにカーソルを合わせると前後の CPU と処理時間を確認できます。固定の競合も表示します。"]
@@ -3465,6 +3500,26 @@ function onSystem(m) {
   $("btnRestoreAll").disabled=!!m.playing || !m.rows.some(r=>r.saved);
   rowsInto("storageRows", m.storage || [], 1);
 }
+function onCoach(d) {
+  const card = $("coachCard");
+  card.hidden = !d || (d.components == null && !d.settingsAt && !d.matchAt && !d.requestAt);
+  if (card.hidden) return;
+  const flag = d.enabled === true ? "已开启" : d.enabled === false ? "已关闭" : "未确认";
+  const files = d.components === true ? "已找到助手文件" : d.components === false ? "助手文件不全" : "未定位国服 Cross";
+  const row = (name, when, value, warn) => '<div class="row'+(warn ? ' caution' : '')+'"><div class="txt"><b>'+esc(name)+
+    '</b><span>'+esc(when || "暂无记录")+'</span></div><div class="tail"><span class="tag'+(warn ? ' warn' : '')+'">'+esc(value)+'</span></div></div>';
+  setText($("coachBadge"), files+" · 上次记录的海斗开关 "+flag);
+  const result = {off:"该局未开启",started:"助手进程已启动",requested:"已请求显示"}[d.match] || "未确认";
+  const sync = d.syncAt ? " · 页面同步成功 "+(d.syncAt.slice(0,10) === (d.settingsAt || "").slice(0,10) ? d.syncAt.slice(11) : d.syncAt) : "";
+  $("coachRows").innerHTML = row("海克斯大乱斗开关", (d.settingsAt || "暂无记录")+sync, flag, d.enabled === false) +
+    row("最近一局海斗", d.matchAt, result, false) +
+    row("上次请求显示", d.requestAt, !d.requestAt ? "暂无记录" : d.overlayStarted ? "有覆盖层启动记录" : "未见同期启动记录", !!d.requestAt && !d.overlayStarted);
+  const hint = d.components === false ? "请用 WeGame 修复游戏，保留 Cross 文件夹。" :
+    d.enabled !== true ? "大厅左下角「更多 → 智能助手」开启海克斯大乱斗，关闭设置页后回到这里核对。" :
+    d.match === "requested" && !d.overlayStarted ? "若进局仍不显示，可单独退出 RTSS 对比一局，先保留大厅和录制设置。" :
+    "进局后若看不到助手，请核对助手的显示和提示设置。";
+  setText($("coachNote"), hint+" 本机日志可能来自其他账号，启动记录不能确认画面可见。");
+}
 function onTools(m) {
   S.tools = m;
   const detected=Array.isArray(m.detected)?m.detected.join(" · "):m.detected;
@@ -3696,7 +3751,11 @@ function reportDetail(r, x) {
   if (r.clock && r.clock.length > 11) { const n = Math.floor(r.clock.length / 4), first = mean(r.clock.slice(0, n).map(c => c[1])), last = mean(r.clock.slice(-n).map(c => c[1])); if (last < first * .92) facts.push(["i-warn", `处理器后期降频 ${first.toFixed(1)} → ${last.toFixed(1)} GHz`]); }
   const load = (r.load || []).filter(([name]) => !/^(League of Legends|LoL-Optimize)(\.exe)?$/i.test(name)), all = load.reduce((a, b) => a + b[1], 0);
   const lobby = load.reduce((sum, [name, cores]) => sum + (/^LeagueClient(?:Ux(?:Render)?)?(\.exe)?$/i.test(name) ? cores : 0), 0);
-  if (lobby >= .01) facts.push(["i-cpu", "大厅进程平均占用 "+lobby.toFixed(2)+" 个逻辑核"]);
+  if (typeof on.closeLobby === "boolean") facts.push(["i-gamepad","对局时关闭大厅偏好 · "+(on.closeLobby ? "已开启" : "已关闭")]);
+  const samples = (r.activity || []).filter(p => p.span > 0 && p.span <= 5 && Number.isFinite(p.lobby));
+  const span = samples.reduce((sum,p) => sum+p.span,0);
+  if (span >= 30) facts.push(["i-cpu","大厅采样平均占用 "+(samples.reduce((sum,p) => sum+p.span*p.lobby,0)/span).toFixed(2)+" 个逻辑核"]);
+  else if (lobby >= .01) facts.push(["i-cpu", "大厅进程平均占用 "+lobby.toFixed(2)+" 个逻辑核"]);
   if (all >= .1) facts.push(["i-layers", `后台占 ${all.toFixed(1)} 个核心：${list(load.slice(0, 3).filter(l => l[1] >= .03).map(l => `${l[0]} ${l[1].toFixed(2)}`))}`]);
   const used = [on.driver && ("NVIDIA "+on.driver),on.preload && "自动预读", on.bound ? `已绑核 CPU ${on.lastConfirmedCpu >= 0 ? on.lastConfirmedCpu : on.core}` : on.bind && "绑核未成功", on.bound && on.boost && "提升优先级", Number.isInteger(on.latency) && ("低延迟 · "+latencyLabel(on.latency)), Number.isInteger(on.cap) && ("驱动最高帧率 · "+driverCap(on.cap)), r.filter && `NVIDIA 滤镜 ${r.filter}`].filter(Boolean);
   if (on.quality) used.push(`画质：环境${QUALITY[on.quality[0]]}`, `特效${QUALITY[on.quality[1]]}`, `角色${QUALITY[on.quality[2]]}`, on.quality[3] ? `阴影${QUALITY[on.quality[3]]}` : "阴影关");
@@ -4334,6 +4393,7 @@ function receive(m) {
         m.nvidiaGpu===false ? "非 NVIDIA 显卡" : m.nvidia ? "NVIDIA 设置可打开" : "驱动入口未检测到", m.mouse || "鼠标品牌未识别"].join(" · "));
       break;
     case "clients": onClients(m); break;
+    case "coach": onCoach(m.status); break;
     case "tools": onTools(m); refreshManual(); break;
     case "review": onReview(m); break;
     case "report": onReport(m); break;
