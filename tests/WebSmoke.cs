@@ -226,6 +226,14 @@ class WebSmoke
         await WaitForValue(recovered,"document.title==='LoL Optimizer' && !!S.state && $('boot').classList.contains('gone')","true");
         if(retry.Visible)throw new Exception("Recovery surface still covers the loaded page");
         Console.WriteLine("PASS second crash offers native recovery and restarts the interface without exiting the app");
+        var recover = window.GetType().GetMethod("RecoverWebInterface",B);
+        recover.Invoke(window,new object[]{"test event"});
+        recover.Invoke(window,new object[]{"duplicate event"});
+        if(retry.Visible)throw new Exception("Duplicate notification counted as another crash");
+        for(int i=0;i<100 && !(bool)Field(window,"webReady");i++)await Task.Delay(100);
+        if(!(bool)Field(window,"webReady") || ReferenceEquals(Field(window,"web"),recovered))
+            throw new Exception("Automatic recovery did not reset after manual retry");
+        Console.WriteLine("PASS duplicate notifications after manual retry trigger one automatic recovery");
     }
 
     static void Crash(object web)
@@ -390,11 +398,16 @@ class WebSmoke
         await WaitForValue(web, @"(()=> {
           const card=$('coachCard');
           onCoach({}); if(!card.hidden) return false;
-          onCoach({components:true,enabled:false,match:'off',settingsAt:'2026-12-31 02:04:37',matchAt:'2026-12-30 22:19:21',
-            requestAt:'2026-12-25 20:05:01',overlayStarted:false});
-          if(card.hidden || !card.textContent.includes('该局未开启') || !card.textContent.includes('未见同期启动记录')) return false;
-          onCoach({components:true,enabled:true,match:'requested',requestAt:'2026-12-25 20:05:01',overlayStarted:true});
-          return card.textContent.includes('有覆盖层启动记录') && !card.textContent.includes('该局未开启');
+          onCoach({components:true,enabled:true,settingsAt:'2026-12-31 02:04:37',matches:[
+            {at:'2026-12-30 22:19:21',enabled:true,requestAt:'2026-12-30 22:19:32'},
+            {at:'2026-12-25 20:04:52',requestAt:'2026-12-25 20:05:01',overlayStarted:true,connected:true,rtss:true}]});
+          if(card.hidden || !card.textContent.includes('未见连接成功记录') || !card.textContent.includes('覆盖层已连接') ||
+              !card.textContent.includes('当时检测到 RTSS') || !card.textContent.includes('该局已开启')) return false;
+          onCoach({components:true,enabled:true,matches:[{at:'2026-12-31 00:15:00',timedOut:true,requestAt:'2026-12-31 00:15:10'}]});
+          if(!card.textContent.includes('覆盖层连接超时') || card.textContent.includes('未见连接成功记录')) return false;
+          onCoach({components:true,enabled:true,matches:[{at:'2026-12-31 01:00:00',enabled:false}]});
+          return card.textContent.includes('该局未开启') && !card.textContent.includes('覆盖层已连接') &&
+            !card.textContent.includes('当时检测到 RTSS') && $('coachBadge').textContent.includes('已开启');
         })()", "true");
         Console.WriteLine("PASS coach status separates current preferences from past attempts");
         const string sample = @"(()=> {

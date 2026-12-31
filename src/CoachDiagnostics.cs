@@ -3,19 +3,36 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Web.Script.Serialization;
 
 // Only the fields below cross the WebView boundary. Logs can include account data.
 internal sealed class CoachDiagnostics
 {
     public bool? components, enabled;
-    public string settingsAt, syncAt, matchAt, match, requestAt;
-    public bool overlayStarted;
+    public string settingsAt, syncAt;
+    public readonly List<Attempt> matches = new List<Attempt>(2);
+    private DateTime settingsChanged;
+
+    internal sealed class Attempt
+    {
+        public string at, requestAt;
+        public bool? enabled;
+        public bool started, overlayStarted, connected, timedOut, rtss;
+        internal int pid;
+        internal DateTime request, end = DateTime.MaxValue;
+        internal bool Includes(DateTime t)
+        {
+            return requestAt != null && t >= request && t < end && (t - request).TotalSeconds <= 60;
+        }
+    }
 
     private const string Stamp = "yyyy-MM-dd HH:mm:ss";
     private const string Settings = "[Electron]Process Settings Data:";
     private const string Party = "[LCU]Entering party,";
-    private const string HexParty = "[LCU]Entering party, queueId:2400, mapId:12, mode:kiwi";
+    private static readonly Regex HexParty = new Regex(@"\[LCU\]Entering party, queueId:([0-9]+), mapId:12, mode:kiwi\s*$");
+    private static readonly Regex Prepare = new Regex(@"\[Overlay\]Prepare overlay sent, gamePid:([0-9]+)\b");
+    private static readonly Regex Connecting = new Regex(@"\[GameOverlay\] connecting to game pid ([0-9]+)\b");
     private static string Display(DateTime t) { return t.ToString(Stamp, CultureInfo.InvariantCulture); }
 
     private static IEnumerable<string> Tail(string file, int bytes)
@@ -56,15 +73,17 @@ internal sealed class CoachDiagnostics
                 File.Exists(Path.Combine(cross, @"coach\aicoach64.dll"));
 
         Optional(() => d.Scan(Tail(Path.Combine(logs, "AI_Coach.txt"), 1024 * 1024)));
-        if (d.settingsAt != null) Optional(() => d.Sync(Tail(Path.Combine(logs, "coach_client.log"), 128 * 1024)));
-        if (d.requestAt != null) Optional(() => d.Overlay(Tail(Path.Combine(logs, "overlay.txt"), 256 * 1024)));
+        if (d.settingsAt != null || d.matches.Count > 0) Optional(() => d.Client(Tail(Path.Combine(logs, "coach_client.log"), 128 * 1024)));
+        if (d.matches.Exists(m => m.requestAt != null)) Optional(() => d.Overlay(Tail(Path.Combine(logs, "overlay.txt"), 256 * 1024)));
         return d;
     }
 
     private void Scan(IEnumerable<string> lines)
     {
-        bool hex = false, inGame = false, started = false, off = false;
-        string lastSettings = null;
+        string check = null, lastSettings = null;
+        bool started = false;
+        bool? modeEnabled = null;
+        Attempt current = null;
         DateTime time, entered = default(DateTime);
         foreach (string line in lines)
         {
@@ -72,32 +91,47 @@ internal sealed class CoachDiagnostics
             int at = line.IndexOf(Settings, StringComparison.Ordinal);
             if (at >= 0 && Time(line, 1, out time))
             {
+                string next = line.Substring(at + Settings.Length);
+                if (next != lastSettings) settingsChanged = time;
+                lastSettings = next;
                 settingsAt = Display(time);
-                lastSettings = line.Substring(at + Settings.Length);
                 continue;
             }
-            if (line.Contains(Party))
+            bool party = line.Contains(Party);
+            if (party || line.Contains("[Game]Finished Running Game Coach") || line.Contains("phase=EndOfGame "))
             {
-                hex = line.EndsWith(HexParty, StringComparison.Ordinal) && Time(line, 1, out entered);
-                inGame = started = off = false;
+                if (current != null && Time(line, 1, out time)) current.end = time;
+                current = null;
+                check = null;
+                started = false;
+                modeEnabled = null;
+                if (party)
+                {
+                    var m = HexParty.Match(line);
+                    if (m.Success && Time(line, 1, out entered))
+                        check = "[App]检查当前模式coach开关,id:" + m.Groups[1].Value + ",enabled:";
+                }
                 continue;
             }
-            if (!hex) continue;
-            if (line.Contains("[App]当前用户未开启coach功能") || line.Contains("[App]检查当前模式coach开关,id:2400,enabled:false")) off = true;
-            if (line.Contains("[Game]Start Running Game Coach")) { started = true; off = false; }
-            if (line.Contains("[ChampSelect] phase=InProgress ") && !inGame && Time(line, 1, out time))
+            if (check == null) continue;
+            if (line.Contains("[App]当前用户未开启coach功能") || line.Contains(check + "false")) modeEnabled = false;
+            if (line.Contains(check + "true")) modeEnabled = true;
+            if (line.Contains("[Game]Start Running Game Coach")) started = true;
+            if (current == null && line.Contains("[ChampSelect] phase=InProgress ") && Time(line, 1, out time))
             {
-                if (time < entered || (time - entered).TotalMinutes > 30) { hex = false; continue; }
-                inGame = true;
-                matchAt = Display(time);
-                match = off ? "off" : started ? "started" : "unknown";
+                if (time < entered || (time - entered).TotalMinutes > 30) { check = null; continue; }
+                current = new Attempt { at = Display(time), enabled = modeEnabled, started = started };
+                if (matches.Count == 2) matches.RemoveAt(1);
+                matches.Insert(0, current);
             }
-            if (inGame && line.Contains("[Overlay]Prepare overlay sent,") && Time(line, 1, out time))
+            if (current == null || !line.Contains("[Overlay]Prepare overlay sent,")) continue;
+            int pid;
+            if (Int32.TryParse(Prepare.Match(line).Groups[1].Value, out pid) && pid > 0 && Time(line, 1, out time))
             {
-                requestAt = Display(time);
-                match = "requested";
+                current.pid = pid;
+                current.request = time;
+                current.requestAt = Display(time);
             }
-            if (line.Contains("[Game]Finished Running Game Coach") || line.Contains("phase=EndOfGame ")) hex = false;
         }
         if (lastSettings == null || lastSettings.Length > 16384) return;
         try
@@ -108,7 +142,7 @@ internal sealed class CoachDiagnostics
             if (values != null && values.TryGetValue("aiCoachKiwiSwitch", out value))
             {
                 string flag = Convert.ToString(value, CultureInfo.InvariantCulture);
-                if (flag == "0" || flag == "1") enabled = flag == "1";
+                if (flag == "0" || flag == "1" || flag == "2") enabled = flag != "0";
             }
         }
         catch (ArgumentException) { }
@@ -116,29 +150,56 @@ internal sealed class CoachDiagnostics
     }
 
     // A sync message is evidence about saving the page only, never proof of the cloud value.
-    private void Sync(IEnumerable<string> lines)
+    private void Client(IEnumerable<string> lines)
     {
         DateTime time, close = default(DateTime);
+        Attempt connecting = null;
+        DateTime connectingAt = default(DateTime);
         foreach (var line in lines)
         {
-            if (!Time(line, 0, out time) || String.CompareOrdinal(Display(time), settingsAt) < 0) continue;
+            if (!Time(line, 0, out time)) continue;
+            if (line.Contains("[GameOverlay] connecting to game pid "))
+            {
+                int pid;
+                connectingAt = time;
+                connecting = Int32.TryParse(Connecting.Match(line).Groups[1].Value, out pid)
+                    ? matches.Find(m => m.pid == pid && m.Includes(time)) : null;
+            }
+            if (connecting != null && line.Contains("[Overlay]connect to game success"))
+            {
+                if (time >= connectingAt && connecting.Includes(time)) connecting.connected = true;
+                connecting = null;
+            }
+            // The client's timer may expire just after a short match has ended.
+            if (connecting != null && line.Contains("[GameOverlay] connect failed: connect timeout"))
+            {
+                if (time >= connectingAt && (time - connectingAt).TotalSeconds <= 60)
+                    connecting.timedOut = true;
+                connecting = null;
+            }
+            if (settingsAt == null || time < settingsChanged) continue;
             if (line.Contains("设置页关闭，触发settings同步")) { close = time; syncAt = null; }
             if (line.Contains("退出时settings同步到云端成功") && time >= close && time - close <= TimeSpan.FromSeconds(30))
+            {
                 syncAt = Display(time);
+                close = default(DateTime);
+            }
         }
     }
 
     private void Overlay(IEnumerable<string> lines)
     {
-        DateTime request = DateTime.ParseExact(requestAt, Stamp, CultureInfo.InvariantCulture);
+        Attempt active = null;
         foreach (var line in lines)
         {
             DateTime t;
-            if (line.Contains("Overlay Started,") && Time(line, 1, out t) && t >= request && (t - request).TotalSeconds <= 60)
+            if (line.Contains("Overlay Started,") && Time(line, 1, out t))
             {
-                overlayStarted = true;
-                return;
+                active = matches.Find(m => m.Includes(t));
+                if (active != null) active.overlayStarted = true;
             }
+            if (active != null && line.Contains("third-party graphics hook detected: RTSSHooks") &&
+                Time(line, 1, out t) && active.Includes(t)) active.rtss = true;
         }
     }
 }

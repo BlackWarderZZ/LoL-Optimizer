@@ -35,7 +35,7 @@ class Checks
     static void CheckCoach(string dir)
     {
         var d = CoachDiagnostics.Read(null, dir);
-        Check(d.enabled == null && d.matchAt == null && d.components == null, "no CN logs or installation stays unknown");
+        Check(d.enabled == null && d.matches.Count == 0 && d.components == null, "no CN logs or installation stays unknown");
         string main = Path.Combine(dir, "AI_Coach.txt"), overlay = Path.Combine(dir, "overlay.txt");
         string settings = "[2026-12-30 22:18:01.000] [Electron]Process Settings Data:";
         string history = "[2026-12-25 20:03:30.000] [LCU]Entering party, queueId:2400, mapId:12, mode:kiwi\n" +
@@ -45,7 +45,7 @@ class Checks
         File.WriteAllText(main, history);
         File.WriteAllText(overlay, "[2026-12-25 20:06:02.000] Overlay Started, Version:1\n");
         d = CoachDiagnostics.Read(dir, dir);
-        Check(d.components == false && d.match == "requested" && !d.overlayStarted, "late overlay and incomplete files do not prove startup");
+        Check(d.components == false && d.matches[0].requestAt != null && !d.matches[0].overlayStarted, "late overlay and incomplete files do not prove startup");
         File.AppendAllText(overlay, "[2026-12-25 20:05:06.000] Overlay Started, Version:1\n");
         File.AppendAllText(main,
             "[2026-12-30 22:17:00.000] [LCU]Entering party, queueId:2400, mapId:12, mode:kiwi\n" +
@@ -58,14 +58,43 @@ class Checks
         File.WriteAllText(Path.Combine(dir, "coach_client.log"),
             "2026-12-30 22:18:03 [Page]设置页关闭，触发settings同步\n2026-12-30 22:18:04 [User]退出时settings同步到云端成功\n");
         d = CoachDiagnostics.Read(null, dir);
-        Check(d.enabled == true && d.syncAt != null && d.match == "off" && d.matchAt == "2026-12-30 22:17:31",
+        Check(d.enabled == true && d.syncAt != null && d.matches[0].enabled == false && d.matches[0].at == "2026-12-30 22:17:31",
             "new settings separate from previous match and other queues");
-        Check(d.overlayStarted && d.requestAt == "2026-12-25 20:05:01", "overlay paired only to its own request");
+        Check(d.matches[0].requestAt == null && d.matches[1].overlayStarted && d.matches[1].requestAt == "2026-12-25 20:05:01", "overlay paired only to its own request");
         Check(!new System.Web.Script.Serialization.JavaScriptSerializer().Serialize(d).Contains("TestSecret"), "no raw coach data in web payload");
         File.AppendAllText(main, settings.Replace("22:18:01", "22:19:00") + "{\"aiCoachKiwiSwitch\":\"0\",\"aiCoachSwitch\":1}\n");
         d = CoachDiagnostics.Read(null,dir);
         Check(d.enabled == false && d.syncAt == null, "per-mode switch off and stale sync ignored");
-        File.AppendAllText(main, settings+"{\"aiCoachKiwiSwitch\":\"2\"}\n");
+        string kiwi = settings.Replace("22:18:01","22:20:00")+"{\"aiCoachKiwiSwitch\":\"2\"}\n";
+        File.AppendAllText(main, kiwi + kiwi.Replace("22:20:00","22:20:09") +
+            "[2026-12-30 22:20:09.000] [LCU]Entering party, queueId:3270, mapId:12, mode:kiwi\n" +
+            "[2026-12-30 22:20:09.100] [App]检查当前模式coach开关,id:3270,enabled:true\n" +
+            "[2026-12-30 22:20:10.000] [ChampSelect] phase=InProgress timer=\n" +
+            "[2026-12-30 22:20:11.000] [Overlay]Prepare overlay sent, gamePid:43212\n" +
+            "[2026-12-30 22:20:21.000] [Game]Finished Running Game Coach\n");
+        string client = Path.Combine(dir, "coach_client.log");
+        File.AppendAllText(client, "2026-12-30 22:20:01 [Page]设置页关闭，触发settings同步\n" +
+            "2026-12-30 22:20:02 [User]退出时settings同步到云端成功\n" +
+            "2026-12-30 22:20:11 [GameOverlay] connecting to game pid 432123\n" +
+            "2026-12-30 22:20:12 [Overlay]connect to game success\n");
+        File.AppendAllText(overlay, "[2026-12-30 22:20:23.000] Overlay Started, Version:1\n");
+        d = CoachDiagnostics.Read(null,dir);
+        Check(d.enabled == true && d.syncAt == "2026-12-30 22:20:02", "kiwi 2 enabled and repeated read retains page sync");
+        Check(d.matches.Count == 2 && d.matches[0].enabled == true && d.matches[0].requestAt == "2026-12-30 22:20:11" &&
+            !d.matches[0].connected && !d.matches[0].overlayStarted, "3270 request excludes different PID and post-match startup");
+        File.AppendAllText(client, "2026-12-30 22:20:13 [GameOverlay] connecting to game pid 43212\n" +
+            "2026-12-30 22:20:14 [Overlay]connect to game success\n");
+        File.AppendAllText(overlay, "[2026-12-30 22:20:14.000] Overlay Started, Version:1\n" +
+            "[2026-12-30 22:20:14.001] third-party graphics hook detected: RTSSHooks64.dll\n");
+        d = CoachDiagnostics.Read(null,dir);
+        Check(d.matches[0].connected && d.matches[0].rtss && !d.matches[1].rtss &&
+            !new System.Web.Script.Serialization.JavaScriptSerializer().Serialize(d).Contains("43212"), "match-specific connection and RTSS warning, no PID in payload");
+        File.WriteAllText(client, "2026-12-30 22:20:11 [GameOverlay] connecting to game pid 43212\n" +
+            "2026-12-30 22:20:41 [GameOverlay] connect failed: connect timeout after 30000ms\n");
+        d = CoachDiagnostics.Read(null, dir);
+        Check(d.matches[0].timedOut && !d.matches[0].connected && !d.matches[1].timedOut,
+            "explicit timeout after match exit belongs to the pending connection");
+        File.AppendAllText(main, settings+"{\"aiCoachKiwiSwitch\":\"9\"}\n");
         Check(CoachDiagnostics.Read(null,dir).enabled == null, "unrecognized tri-state value is never guessed");
         File.AppendAllText(main, settings+"{broken\n");
         Check(CoachDiagnostics.Read(null,dir).enabled == null, "truncated settings remain unknown");

@@ -1172,18 +1172,24 @@ const translations = {
   "上次记录的海斗开关": ["上次記錄的海鬥開關", "前回の設定", "Last recorded switch"],
   "海克斯大乱斗开关": ["海克斯大亂鬥開關", "メイヘムの設定", "ARAM Mayhem switch"],
   "页面同步成功": ["設定同步成功", "設定同期成功", "Settings sync succeeded"],
+  "上一局海斗": ["上一場海鬥", "前回のメイヘム", "Previous ARAM Mayhem match"],
+  "该局已开启": ["該場已開啟", "試合時オン", "Enabled for match"],
+  "覆盖层已连接": ["覆蓋層已連線", "接続済み", "Overlay connected"],
+  "当时检测到 RTSS": ["當時偵測到 RTSS", "当時 RTSS を検出", "RTSS detected then"],
+  "请完整退出并重新启动国服客户端，再用新对局核对连接。": ["請完整退出並重新啟動國服用戶端，再用新對局核對連線。", "中国版クライアントを完全に終了し、再起動後の試合で接続を確認してください。", "Quit and restart the CN client, then check the connection in a new match."],
+  "覆盖层连接超时": ["覆蓋層連線逾時", "接続タイムアウト", "Overlay timed out"],
+  "未见连接成功记录": ["未見連線成功記錄", "接続成功の記録なし", "No connection confirmed"],
+  "未见显示请求": ["未見顯示請求", "表示要求なし", "No request logged"],
+  "曾有 RTSS 干扰警告。调整检测设置后，请用新对局核对。": ["曾有 RTSS 干擾警告。調整偵測設定後，請用新對局核對。", "過去に RTSS の干渉警告があります。設定変更後は新しい試合で確認してください。", "An earlier match logged an RTSS warning. Check a new match after changing detection settings."],
   "最近一局海斗": ["最近一場海鬥", "直近のメイヘム", "Last ARAM Mayhem match"],
   "该局未开启": ["該場未開啟", "試合時オフ", "Off for that match"],
   "助手进程已启动": ["助手已啟動", "アシスタント起動済み", "Coach started"],
   "已请求显示": ["已請求顯示", "表示要求済み", "Display requested"],
-  "上次请求显示": ["上次請求顯示", "前回の表示要求", "Last display request"],
   "有覆盖层启动记录": ["有覆蓋層啟動記錄", "起動記録あり", "Overlay start logged"],
-  "未见同期启动记录": ["未見同期啟動記錄", "同時刻の起動記録なし", "No matching overlay start"],
   "未确认": ["未確認", "未確認", "Unconfirmed"],
   "暂无记录": ["暫無記錄", "記録なし", "No record"],
   "请用 WeGame 修复游戏，保留 Cross 文件夹。": ["請用 WeGame 修復遊戲，保留 Cross 資料夾。", "Cross を残して WeGame で修復してください。", "Repair the game in WeGame. Keep the Cross folder."],
   "大厅左下角「更多 → 智能助手」开启海克斯大乱斗，关闭设置页后回到这里核对。": ["在大廳左下角「更多 → 智慧助手」開啟海克斯大亂鬥，關閉設定頁後回到這裡核對。", "ロビー左下の「その他 → スマートアシスタント」でメイヘムをオンにし、設定を閉じてここで確認します。", "Turn on ARAM Mayhem under More → Smart Assistant in the lobby, close the settings panel and return here to verify."],
-  "若进局仍不显示，可单独退出 RTSS 对比一局，先保留大厅和录制设置。": ["若進入對局後仍未顯示，可單獨退出 RTSS 比較一場，保留大廳和錄製設定。", "表示されない場合はロビーと録画設定を維持し、RTSS のみ終了して比較してください。", "If still missing, try a match with RTSS exited. Keep lobby and recording settings unchanged."],
   "进局后若看不到助手，请核对助手的显示和提示设置。": ["進入對局後若看不到助手，請核對助手的顯示和提示設定。", "試合中に表示されない場合は表示とヒントの設定を確認してください。", "If missing in-game, check assistant display and tip settings."],
   "本机日志可能来自其他账号，启动记录不能确认画面可见。": ["本機記錄可能來自其他帳號，啟動記錄無法確認畫面可見。", "別アカウントの記録も含みます。起動記録だけでは表示を確認できません。", "Local logs can span accounts. Startup alone does not prove visibility."],
   "已关闭": ["已關閉", "オフ", "Disabled"],
@@ -2262,6 +2268,10 @@ const textSources = new WeakMap();
 const attrSources = new WeakMap();
 // Newest first. Add an entry for every release: release.ps1 stops when the current version is missing.
 const CHANGES = [
+  { v: "1.1.7", items: [
+    ["修复国服海斗开关和队列识别，分局显示最近两次连接与 RTSS 警告。", "Fixed CN ARAM Mayhem detection. Connection history and RTSS warnings now cover two matches.", "中国版メイヘムの判定を修正し、直近2試合の接続と RTSS 警告を表示します。"],
+    ["合并同一次界面故障的重复通知，手动重试后恢复自动重载。", "Ignore duplicate WebView failures and reset automatic recovery after a manual retry.", "同じ画面障害の重複通知を無視し、手動再試行後に自動復旧をリセットします。"]
+  ] },
   { v: "1.1.6", items: [
     ["复盘可点选低帧时段，核对局部 1% Low、大厅占用和 NVIDIA 功耗。逐帧记录会在本地保存采样和最忙的后台进程名。", "Inspect local 1% lows, lobby CPU and NVIDIA power in match reports. Frame recording saves samples and top background process names locally.", "低 FPS 区間の 1% Low、ロビー負荷、NVIDIA 消費電力を確認できます。計測値と負荷最大のプロセス名はローカル保存されます。"],
     ["覆盖层页新增国服海斗助手检查，区分开关、对局启动和覆盖层记录。", "Check CN ARAM Mayhem assistant preferences, match activity and overlay startup separately.", "中国版メイヘムの設定、試合、オーバーレイ起動を個別に確認できます。"],
@@ -3502,21 +3512,32 @@ function onSystem(m) {
 }
 function onCoach(d) {
   const card = $("coachCard");
-  card.hidden = !d || (d.components == null && !d.settingsAt && !d.matchAt && !d.requestAt);
+  card.hidden = !d || (d.components == null && !d.settingsAt && !(d.matches && d.matches.length));
   if (card.hidden) return;
   const flag = d.enabled === true ? "已开启" : d.enabled === false ? "已关闭" : "未确认";
   const files = d.components === true ? "已找到助手文件" : d.components === false ? "助手文件不全" : "未定位国服 Cross";
   const row = (name, when, value, warn) => '<div class="row'+(warn ? ' caution' : '')+'"><div class="txt"><b>'+esc(name)+
     '</b><span>'+esc(when || "暂无记录")+'</span></div><div class="tail"><span class="tag'+(warn ? ' warn' : '')+'">'+esc(value)+'</span></div></div>';
   setText($("coachBadge"), files+" · 上次记录的海斗开关 "+flag);
-  const result = {off:"该局未开启",started:"助手进程已启动",requested:"已请求显示"}[d.match] || "未确认";
   const sync = d.syncAt ? " · 页面同步成功 "+(d.syncAt.slice(0,10) === (d.settingsAt || "").slice(0,10) ? d.syncAt.slice(11) : d.syncAt) : "";
+  const matches = d.matches || [];
+  const history = matches.map((m,i) => {
+    const details = [m.at];
+    if (m.enabled === true) details.push("该局已开启");
+    if (m.requestAt) details.push("已请求显示 "+m.requestAt.slice(11));
+    if (m.rtss) details.push("当时检测到 RTSS");
+    const result = m.connected ? "覆盖层已连接" : m.timedOut ? "覆盖层连接超时" :
+      m.overlayStarted ? "有覆盖层启动记录" :
+      m.requestAt ? "未见连接成功记录" : m.enabled === false ? "该局未开启" :
+      m.started ? "助手进程已启动" : m.enabled ? "未见显示请求" : "未确认";
+    return row(i ? "上一局海斗" : "最近一局海斗", details.join(" · "), result, !!m.requestAt && !m.connected);
+  }).join("");
   $("coachRows").innerHTML = row("海克斯大乱斗开关", (d.settingsAt || "暂无记录")+sync, flag, d.enabled === false) +
-    row("最近一局海斗", d.matchAt, result, false) +
-    row("上次请求显示", d.requestAt, !d.requestAt ? "暂无记录" : d.overlayStarted ? "有覆盖层启动记录" : "未见同期启动记录", !!d.requestAt && !d.overlayStarted);
+    (history || row("最近一局海斗", null, "未确认", false));
   const hint = d.components === false ? "请用 WeGame 修复游戏，保留 Cross 文件夹。" :
-    d.enabled !== true ? "大厅左下角「更多 → 智能助手」开启海克斯大乱斗，关闭设置页后回到这里核对。" :
-    d.match === "requested" && !d.overlayStarted ? "若进局仍不显示，可单独退出 RTSS 对比一局，先保留大厅和录制设置。" :
+    d.enabled === false ? "大厅左下角「更多 → 智能助手」开启海克斯大乱斗，关闭设置页后回到这里核对。" :
+    matches[0] && matches[0].timedOut ? "请完整退出并重新启动国服客户端，再用新对局核对连接。" :
+    matches.some(m => m.rtss) ? "曾有 RTSS 干扰警告。调整检测设置后，请用新对局核对。" :
     "进局后若看不到助手，请核对助手的显示和提示设置。";
   setText($("coachNote"), hint+" 本机日志可能来自其他账号，启动记录不能确认画面可见。");
 }

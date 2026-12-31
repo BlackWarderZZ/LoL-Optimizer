@@ -20,7 +20,7 @@ using Microsoft.Web.WebView2.WinForms;
 // and changes them through the handlers below, so preload and binding logic are untouched.
 internal sealed partial class PreloadWindow
 {
-    internal const string Version = "1.1.6";
+    internal const string Version = "1.1.7";
     internal static readonly string DataDir = ResolveDataDir();
     internal static readonly List<string> WebLog = new List<string>();
 
@@ -177,7 +177,11 @@ internal sealed partial class PreloadWindow
         webStartupTimer.Tick += delegate { ShowWebProblem("界面加载超时。你可以重新加载界面。", "startup timeout: page did not acknowledge its first state"); };
     }
 
-    private async void RetryWebInterface() { await StartWeb(); }
+    private async void RetryWebInterface()
+    {
+        lastAutoReload = DateTime.MinValue;
+        await StartWeb();
+    }
 
     // The page is one local document, so the parts of the browser that serve web sites are left out.
     private const string BrowserSwitches = "--enable-features=NetworkServiceInProcess2 " +
@@ -216,6 +220,7 @@ internal sealed partial class PreloadWindow
         var previous = web;
         WebView2 view = null;
         web = null;
+        recoveryPending = false;
         webStartupTimer.Start();
         try
         {
@@ -364,19 +369,25 @@ internal sealed partial class PreloadWindow
         }
     }
 
+    private bool recoveryPending;
     private DateTime lastAutoReload = DateTime.MinValue;
 
     // The browser process can exit underneath us (runtime update, GPU driver reset, crash). Rebuild once on our own;
     // only a second failure within a minute asks the user.
     internal void RecoverWebInterface(string diagnostic)
     {
-        if (IsDisposed || Disposing) return;
+        // ProcessFailed and a failed message post can describe the same dead view.
+        if (IsDisposed || Disposing || recoveryPending) return;
+        recoveryPending = true;
         webReady = false;
         if ((DateTime.Now - lastAutoReload).TotalSeconds > 60)
         {
             lastAutoReload = DateTime.Now;
             LogWebProblem(diagnostic + " (auto reload)");
-            BeginInvoke(new Action(RetryWebInterface));
+            var failed = web;
+            BeginInvoke(new Action(async delegate {
+                if (ReferenceEquals(web, failed)) await StartWeb();
+            }));
         }
         else ShowWebProblem("界面连续两次异常退出。你可以重新加载界面。", diagnostic);
     }
